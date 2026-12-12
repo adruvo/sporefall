@@ -1,0 +1,196 @@
+keys,en,sk
+GAME_TITLE,Sporefall,Sporefall
+GAME_TAGLINE,Grow. Cut. Consume the dish.,Rasť. Strihaj. Pohlť celú misku.
+MENU_PLAY,Play,Hrať
+MENU_SETTINGS,Settings,Nastavenia
+MENU_QUIT,Quit,Ukončiť
+MENU_DEMO_BADGE,Demo,Demo
+COMMON_BACK,Back,Späť
+COMMON_CANCEL,Cancel,Zrušiť
+QUIT_TITLE,Quit the game?,Ukončiť hru?
+QUIT_TEXT,Your progress is saved.,Tvoj postup je uložený.
+QUIT_CONFIRM,Quit,Ukončiť
+HINT_SELECT,Select,Vybrať
+HINT_BACK,Back,Späť
+HINT_QUIT,Quit,Ukončiť
+HINT_CHANGE,Change,Zmeniť
+HINT_RESUME,Resume,Pokračovať
+HINT_PAUSE,Pause,Pauza
+SETTINGS_TITLE,Settings,Nastavenia
+SETTINGS_AUDIO,Audio,Zvuk
+SETTINGS_MASTER,Master volume,Celková hlasitosť
+SETTINGS_MUSIC,Music,Hudba
+SETTINGS_SFX,Sound effects,Zvukové efekty
+SETTINGS_DISPLAY,Display,Obraz
+SETTINGS_WINDOW_MODE,Window mode,Režim okna
+SETTINGS_WINDOW_WINDOWED,Windowed,V okne
+SETTINGS_WINDOW_BORDERLESS,Borderless,Bez okrajov
+SETTINGS_WINDOW_FULLSCREEN,Fullscreen,Celá obrazovka
+SETTINGS_VSYNC,Vertical sync,Vertikálna synchronizácia
+SETTINGS_UI_SCALE,Interface size,Veľkosť rozhrania
+SETTINGS_ACCESSIBILITY,Game and accessibility,Hra a prístupnosť
+SETTINGS_LANGUAGE,Language,Jazyk
+SETTINGS_LANGUAGE_SYSTEM,System,Podľa systému
+SETTINGS_REDUCED_MOTION,Reduced motion,Obmedziť pohyb
+SETTINGS_SCREEN_SHAKE,Screen shake,Otrasy obrazovky
+SETTINGS_COLOR_SAFE,Color-safe palette,Paleta pre farbosleposť
+SETTINGS_CONTROLS,Controls,Ovládanie
+SETTINGS_PRESS_KEY,Press a key...,Stlač kláves...
+SETTINGS_RESET_CONTROLS,Reset controls,Obnoviť ovládanie
+SETTINGS_RESET,Reset all,Obnoviť všetko
+SETTINGS_RESET_TITLE,Reset all settings?,Obnoviť všetky nastavenia?
+SETTINGS_RESET_TEXT,"Volume, display, language and controls return to their defaults.","Hlasitosť, obraz, jazyk aj ovládanie sa vrátia na pôvodné hodnoty."
+SETTINGS_RESET_CONFIRM,Reset,Obnoviť
+ACTION_MOVE_UP,Cursor up,Kurzor hore
+ACTION_MOVE_DOWN,Cursor down,Kurzor dole
+ACTION_MOVE_LEFT,Cursor left,Kurzor vľavo
+ACTION_MOVE_RIGHT,Cursor right,Kurzor vpravo
+ACTION_ACTION_PRIMARY,Pull (hold) / burst (tap),Ťahať (drž) / rozprsknúť (ťukni)
+ACTION_ACTION_SECONDARY,Prune,Strihať
+ACTION_PAUSE,Pause,Pauza
+PAUSE_TITLE,Paused,Pauza
+PAUSE_RESUME,Resume,Pokračovať
+PAUSE_TO_MENU,Main menu,Hlavné menu
+PAUSE_TO_MENU_TITLE,Return to the main menu?,Vrátiť sa do hlavného menu?
+PAUSE_TO_MENU_TEXT,The run ends now. The biomass grown so far is kept.,Beh sa hneď skončí. Narastená biomasa ti zostane.
+PAUSE_TO_MENU_CONFIRM,End run,Ukončiť beh
+GAME_PAUSE,Pause,Pauza
+TOAST_SAVE_RECOVERED,Save restored from backup.,Uložená hra obnovená zo zálohy.
+TOAST_SAVE_RESET,The save file was damaged. Starting fresh.,Uložená hra bola poškodená. Začíname odznova.
+TOAST_SAVE_FAILED,Saving failed.,Ukladanie zlyhalo.
+TOAST_SETTINGS_RESET,Settings reset.,Nastavenia obnovené.
+TOAST_CONTROLS_RESET,Controls reset.,Ovládanie obnovené.
+MENU_CONTINUE,Continue,Pokračovať
+MENU_PROGRESS,{dish}: best {best}%,{dish}: rekord {best} %
+MENU_BANK,Biomass {bank} - {mutations} mutations,Biomasa {bank} - mutácie: {mutations}
+GAME_MUTATIONS,Mutations,Mutácie
+HUD_RUN,Run {run},Beh {run}
+HUD_BANK,Bank {bank},Zásoba {bank}
+HUD_CHAIN,Chain x{chain},Reťaz x{chain}
+HUD_GOAL,Goal {goal}% - best {best}%,Cieľ {goal} % - rekord {best} %
+HUD_BIOMASS,Biomass,Biomasa
+HUD_TIME,Time,Čas
+HUD_COVERED,Dish covered,Pokrytie misky
+HUD_ENERGY,Energy,Energia
+HUD_BURST,Spore burst,Výtrusy
+HUD_DISH_PREV,< Dish,< Miska
+HUD_DISH_NEXT,Dish >,Miska >
+HINT_DROP,Click the dish to drop your spore,Klikni do misky a zasaď výtrus
+HINT_STEER,Hold to pull the hyphae toward you,Drž a ťahaj hýfy k sebe
+HINT_BURST,Tap a thick patch to burst it into spores,Ťukni na hustý porast a rozprskne sa na výtrusy
+HINT_PRUNE,Swipe fast across branches to prune them and feed the rest,"Rýchlym ťahom odstrihni vetvy, nakŕmia ostatné"
+HINT_RIVAL,Grow into the core of the rival colony to dissolve it,Prerasť do jadra cudzej kolónie a rozpustíš ju
+HINT_BUY,Buy,Kúpiť
+HINT_GROW,Start run,Spustiť beh
+HINT_PULL,Pull / burst,Ťahať / výtrusy
+HINT_CUT,Prune,Strihať
+HINT_AIM,Aim,Mieriť
+BANNER_CONSUMED,Dish consumed,Miska pohltená
+BANNER_TIME,Time,Čas
+SUMMARY_TITLE,Run over,Koniec behu
+SUMMARY_TITLE_CONSUMED,Dish consumed,Miska pohltená
+SUMMARY_COVERAGE,Dish covered,Pokrytie misky
+SUMMARY_BIOMASS,Biomass grown,Narastená biomasa
+SUMMARY_CHAIN,Longest chain,Najdlhšia reťaz
+SUMMARY_KILLS,Rival colonies dissolved,Rozpustené cudzie kolónie
+SUMMARY_RECORD,Record,Rekord
+SUMMARY_MUTATIONS,Mutations,Mutácie
+SUMMARY_AGAIN,Grow again,Rásť znova
+END_KICKER,Dish consumed,Miska pohltená
+END_KICKER_DEMO,End of the demo,Koniec dema
+END_TITLE,Nothing left but you,"Nezostalo nič, len ty"
+END_TEXT_DEMO,"The first dish is yours. Four more wait in the full game: a UV chamber, stranger rivals, forty more mutations and a way out of the lab. Your progress carries over.","Prvá miska je tvoja. V plnej hre čakajú ďalšie štyri: UV komora, čudnejší súperi, štyridsať ďalších mutácií a cesta von z laboratória. Tvoj postup sa prenesie."
+END_TEXT_NEXT,The lab moved you to the UV chamber. A lamp sweeps the dish and burns what it touches. New mutations have awakened.,"Laboratórium ťa presunulo do UV komory. Lampa krúži nad miskou a spáli, čoho sa dotkne. Prebudili sa nové mutácie."
+END_TEXT_SLICE,This is as far as this build goes. More dishes are growing.,Táto verzia končí tu. Ďalšie misky už rastú.
+END_WISHLIST,Wishlist the full game,Pridať plnú hru na zoznam želaní
+END_NEXT_DISH,Enter the UV chamber,Vstúpiť do UV komory
+END_KEEP_GROWING,Keep growing,Rásť ďalej
+TOAST_STORE_SOON,The store page opens here once it is live.,"Stránka v obchode sa tu otvorí, keď bude spustená."
+WEB_TITLE,Mutations,Mutácie
+WEB_BANK,Biomass {bank},Biomasa {bank}
+WEB_BUY,Buy,Kúpiť
+WEB_GROW,Start next run,Spustiť ďalší beh
+WEB_RULE_BADGE,Changes the rules,Mení pravidlá
+WEB_LEVEL,Level {level} of {max},Úroveň {level} z {max}
+WEB_EFFECT,Now {now}  ->  next {next},Teraz {now}  ->  potom {next}
+WEB_EFFECT_MAX,Now {now},Teraz {now}
+WEB_COST,Cost {cost},Cena {cost}
+WEB_MAXED,Fully grown,Plne vyvinuté
+WEB_UNKNOWN,Unknown mutation,Neznáma mutácia
+WEB_HIDDEN,Grow a neighbouring mutation to reveal this one.,Vypestuj susednú mutáciu a táto sa odhalí.
+WEB_LOCKED_DISH,Dormant. It awakens in a later dish.,Spí. Prebudí sa v neskoršej miske.
+ARM_GROWTH,Growth,Rast
+ARM_FEEDING,Feeding,Výživa
+ARM_SPORES,Spores,Výtrusy
+ARM_WAR,Warfare,Boj
+ARM_CONTROL,Control,Ovládanie
+DISH_NAME_0,Dish 1 - Agar plate,Miska 1 - Agarová platňa
+DISH_NAME_1,Dish 2 - UV chamber,Miska 2 - UV komora
+NEWS_0_0,A fresh agar plate.,Čerstvá agarová platňa.
+NEWS_0_1,The lab noticed you: a rival culture was added.,Laboratórium si ťa všimlo: pribudla cudzia kultúra.
+NEWS_0_2,New in the dish: an antibiotic disc and a sugar crystal.,Nové v miske: antibiotický disk a kryštál cukru.
+NEWS_0_3,"The lab doubles down: two rivals, two antibiotic discs.","Laboratórium pritvrdilo: dvaja súperi, dva antibiotické disky."
+NEWS_0_4,Full containment: three aggressive rival cultures.,Úplná izolácia: tri agresívne cudzie kultúry.
+NEWS_1_0,The UV chamber. Stay out of the light.,UV komora. Drž sa mimo svetla.
+NEWS_1_1,The lamp burns hotter.,Lampa páli silnejšie.
+NEWS_1_2,More rivals moved into the chamber.,Do komory sa nasťahovali ďalší súperi.
+NEWS_1_3,The lamp burns hotter again.,Lampa páli ešte silnejšie.
+NEWS_1_4,The chamber is at full power.,Komora beží na plný výkon.
+MUT_VIGOR_NAME,Hyphal vigor,Vitalita hýf
+MUT_VIGOR_DESC,Tips live longer before they tire.,Hroty vydržia rásť dlhšie.
+MUT_PACE_NAME,Rapid extension,Rýchly rast
+MUT_PACE_DESC,Tips grow faster.,Hroty rastú rýchlejšie.
+MUT_DENSE_NAME,Dense mat,Hustý porast
+MUT_DENSE_DESC,The mat behind the tips thickens faster.,Porast za hrotmi hustne rýchlejšie.
+MUT_TIPS_NAME,Crowded front,Široký front
+MUT_TIPS_DESC,More tips can grow at the same time.,Naraz môže rásť viac hrotov.
+MUT_FORK_NAME,Apical dominance,Apikálna dominancia
+MUT_FORK_DESC,Branches fork at a narrow angle and keep almost all their strength: long straight strands instead of a bush.,Vetvy sa rozdvojujú v ostrom uhle a nestrácajú silu: dlhé rovné vlákna namiesto kríka.
+MUT_MAT_NAME,Exponential mat,Exponenciálny porast
+MUT_MAT_DESC,"The bigger the colony, the faster it thickens. Growth feeds growth.","Čím väčšia kolónia, tým rýchlejšie hustne. Rast živí rast."
+MUT_APPETITE_NAME,Appetite,Apetít
+MUT_APPETITE_DESC,Nutrients give more biomass.,Živiny dávajú viac biomasy.
+MUT_SENSE_NAME,Chemotaxis,Chemotaxia
+MUT_SENSE_DESC,Tips smell nearby nutrients and bend toward them by themselves.,Hroty cítia blízke živiny a samy sa k nim stáčajú.
+MUT_SPROUT_NAME,Nutrient bloom,Rozkvet
+MUT_SPROUT_DESC,Each eaten nutrient sprouts more new tips.,Z každej zjedenej živiny vyrazí viac nových hrotov.
+MUT_COMBO_NAME,Feeding frenzy,Hodovanie
+MUT_COMBO_DESC,Chains last longer and each link is worth more.,Reťaze vydržia dlhšie a každý článok má väčšiu hodnotu.
+MUT_CHAIN_NAME,Chain reaction,Reťazová reakcia
+MUT_CHAIN_DESC,An eaten nutrient shoots a hypha straight to the nearest one and eats it too.,Zjedená živina vystrelí hýfu rovno k najbližšej a zje aj tú.
+MUT_RICH_NAME,Rich agar,Bohatý agar
+MUT_RICH_DESC,More nutrients in every dish.,V každej miske je viac živín.
+MUT_BURST_NAME,Spore count,Viac výtrusov
+MUT_BURST_DESC,A burst releases more spores.,Rozprsknutie uvoľní viac výtrusov.
+MUT_RANGE_NAME,Long flight,Dlhý let
+MUT_RANGE_DESC,Spores fly farther.,Výtrusy doletia ďalej.
+MUT_COOLDOWN_NAME,Quick sporulation,Rýchla sporulácia
+MUT_COOLDOWN_DESC,Bursts recharge faster.,Rozprsknutie sa nabíja rýchlejšie.
+MUT_JUMP_NAME,Jumping spores,Skákavé výtrusy
+MUT_JUMP_DESC,A tip that runs out of strength may fling a spore ahead and start again there.,"Hrot, ktorému dôjde sila, môže vymrštiť výtrus dopredu a začať tam znova."
+MUT_TWIN_NAME,Twin inoculation,Dvojitá inokulácia
+MUT_TWIN_DESC,Your first spore also lands mirrored on the other side of the dish.,Tvoj prvý výtrus dopadne zrkadlovo aj na opačnú stranu misky.
+MUT_ENZYMES_NAME,Lytic enzymes,Lytické enzýmy
+MUT_ENZYMES_DESC,Tips eat through rival bacteria faster.,Hroty sa cez cudzie baktérie prežerú rýchlejšie.
+MUT_BOUNTY_NAME,Scavenger,Mrchožrút
+MUT_BOUNTY_DESC,Dissolved rival colonies give more biomass.,Rozpustené cudzie kolónie dávajú viac biomasy.
+MUT_TOXIN_NAME,Toxin aura,Toxínová aura
+MUT_TOXIN_DESC,The mat itself poisons rival bacteria it touches and creeps into them.,"Samotný porast otravuje cudzie baktérie, ktorých sa dotýka, a vrastá do nich."
+MUT_SYMBIOSIS_NAME,Symbiosis,Symbióza
+MUT_SYMBIOSIS_DESC,A colony whose core you take joins you: all its cells turn into your mycelium.,"Kolónia, ktorej jadro obsadíš, sa pridá k tebe: všetky jej bunky sa zmenia na tvoje mycélium."
+MUT_RESIST_NAME,Resistance,Rezistencia
+MUT_RESIST_DESC,Antibiotic no longer kills. Tips chew through the discs and the mat dissolves them.,Antibiotikum už nezabíja. Hroty sa cez disky prehryzú a porast ich rozpustí.
+MUT_ENERGY_NAME,Deep reserves,Hlboké zásoby
+MUT_ENERGY_DESC,More energy for pulling the hyphae.,Viac energie na ťahanie hýf.
+MUT_PULL_NAME,Tropism,Tropizmus
+MUT_PULL_DESC,Pulling bends tips harder and reaches farther.,Ťahanie stáča hroty silnejšie a dosiahne ďalej.
+MUT_REGEN_NAME,Metabolism,Metabolizmus
+MUT_REGEN_DESC,Energy comes back faster.,Energia sa obnovuje rýchlejšie.
+MUT_CUT_NAME,Clean cut,Čistý rez
+MUT_CUT_DESC,Pruned mass feeds the remaining tips better and returns more energy.,Odstrihnutá hmota lepšie nakŕmi zvyšné hroty a vráti viac energie.
+MUT_TIME_NAME,Slow clock,Pomalé hodiny
+MUT_TIME_DESC,The run lasts longer.,Beh trvá dlhšie.
+MUT_DARK_NAME,Photophobia,Fotofóbia
+MUT_DARK_DESC,Tips outside the lamp light grow half again as fast.,Hroty mimo svetla lampy rastú o polovicu rýchlejšie.
+MUT_MELANIN_NAME,Melanin,Melanín
+MUT_MELANIN_DESC,The lamp burns less of the colony.,Lampa spáli z kolónie menej.

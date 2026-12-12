@@ -1,0 +1,419 @@
+class_name Game
+extends Control
+## The lab bench: one dish, one run at a time. Reads the pointer, steps the sim at a fixed
+## rate, shows it, and walks the loop run -> summary -> mutations -> next run. All rules
+## are in src/sim.
+
+enum Mode { READY, RUNNING, TAKEOVER, SUMMARY }
+
+const PAD_SPEED: float = 80.0
+const TAKEOVER_SECONDS: float = 2.8
+const SUMMARY_DELAY: float = 0.7
+const STEER_HINT_SECONDS: float = 1.2
+
+var _sim: DishSim
+var _mode: Mode = Mode.READY
+var _dish: int = 0
+var _ticker: FixedTick = FixedTick.new(DishSim.TICKS_PER_SECOND)
+var _shake: ScreenShake = ScreenShake.new()
+var _gesture: GestureReader = GestureReader.new()
+var _fx: RunFx
+var _clock: float = 0.0
+var _pad_mode: bool = false
+var _pad_cursor: Vector2 = Vector2(DishGrid.CENTER, DishGrid.CENTER)
+var _pointer: Vector2 = Vector2(DishGrid.CENTER, DishGrid.CENTER)
+var _takeover_time: float = 0.0
+var _steered_seconds: float = 0.0
+var _result: RunResult
+var _beaten: PackedStringArray = PackedStringArray()
+var _was_consumed_before: bool = false
+var _pause_menu: PauseMenu
+var _leaving: bool = false
+
+var _content: Control
+var _view: DishView
+var _hud: GameHud
+
+
+func _ready() -> void:
+	var backdrop: Backdrop = Backdrop.new()
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(backdrop)
+	_content = Control.new()
+	_content.name = "Content"
+	_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_content)
+	_view = DishView.new()
+	_view.name = "Dish"
+	_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_view.offset_left = GameHud.PANEL_WIDTH + GameHud.EDGE
+	_view.offset_right = -GameHud.PANEL_WIDTH - GameHud.EDGE
+	_view.offset_top = 26.0
+	_view.offset_bottom = -26.0
+	_content.add_child(_view)
+	_hud = GameHud.new()
+	_content.add_child(_hud)
+	_hud.pause_pressed.connect(open_pause)
+	_hud.mutations_pressed.connect(open_mutations)
+	_hud.dish_step_pressed.connect(_on_dish_step)
+	_fx = RunFx.new(_view.overlay, _shake, get_tree())
+	Audio.play_ambience()
+	_new_run()
+
+
+func _process(delta: float) -> void:
+	_clock += delta
+	_move_pad_cursor(delta)
+	_gesture.idle(_clock)
+	match _mode:
+		Mode.RUNNING:
+			_play(delta)
+		Mode.TAKEOVER:
+			_takeover_time += delta
+			var share: float = clampf(_takeover_time / TAKEOVER_SECONDS, 0.0, 1.0)
+			_view.takeover = share
+			if not Juice.reduced_motion:
+				_shake.add_trauma(delta * 1.2 * (1.0 - share))
+			if share >= 1.0:
+				_show_summary()
+	_shake.strength = Settings.data.screen_shake
+	_view.shake_offset = _shake.update(delta)
+	_hud.refresh(_sim, SaveProfile.biomass(Save.data))
+	_update_pointer()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"pause") and _pause_menu == null:
+		get_viewport().set_input_as_handled()
+		open_pause()
+		return
+	if _mode != Mode.READY and _mode != Mode.RUNNING:
+		return
+	if event.is_action_pressed(&"action_primary"):
+		_use_pad()
+		_pointer_button(true, false)
+	elif event.is_action_released(&"action_primary"):
+		_pointer_button(false, false)
+	elif event.is_action_pressed(&"action_secondary"):
+		_use_pad()
+		if _mode == Mode.READY:
+			open_mutations()
+		else:
+			_pointer_button(true, true)
+	elif event.is_action_released(&"action_secondary"):
+		_pointer_button(false, true)
+
+
+## Mouse and touch land here: the scene root is the control under the dish.
+func _gui_input(event: InputEvent) -> void:
+	if _mode != Mode.READY and _mode != Mode.RUNNING:
+		return
+	if event is InputEventMouseMotion:
+		var motion: InputEventMouseMotion = event
+		_pad_mode = false
+		_pointer = _to_grid(motion.position)
+		_gesture.move(_pointer, _clock)
+	elif event is InputEventMouseButton:
+		var button: InputEventMouseButton = event
+		var cut: bool = button.button_index == MOUSE_BUTTON_RIGHT
+		if button.button_index != MOUSE_BUTTON_LEFT and not cut:
+			return
+		_pad_mode = false
+		_pointer = _to_grid(button.position)
+		_pointer_button(button.pressed, cut)
+
+
+func _notification(what: int) -> void:
+	# Pause when the window loses focus or the app goes to the background.
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		if is_node_ready() and not DevTools.is_automated() and _mode == Mode.RUNNING:
+			open_pause()
+
+
+func sim() -> DishSim:
+	return _sim
+
+
+func mode() -> Mode:
+	return _mode
+
+
+func dish_view() -> DishView:
+	return _view
+
+
+func is_pause_open() -> bool:
+	return _pause_menu != null
+
+
+## Screen position of a grid point, for scripted playtests that click the dish.
+func grid_to_screen(grid_point: Vector2) -> Vector2:
+	return _view.get_global_transform_with_canvas() * _view.grid_to_local(grid_point)
+
+
+func open_pause() -> void:
+	if _pause_menu != null or _leaving or SceneRouter.is_transitioning:
+		return
+	if _mode == Mode.SUMMARY or _mode == Mode.TAKEOVER:
+		return
+	_gesture.cancel()
+	get_tree().paused = true
+	Events.pause_changed.emit(true)
+	_pause_menu = PauseMenu.new()
+	_pause_menu.resumed.connect(_on_resumed)
+	_pause_menu.menu_requested.connect(_on_menu_requested)
+	UiOverlay.open(_content, _pause_menu, self)
+
+
+## Opens the mutation web. Only between runs: before the spore drops or after a summary.
+func open_mutations() -> void:
+	if _mode == Mode.RUNNING or _mode == Mode.TAKEOVER or _has_overlay():
+		return
+	_mode = Mode.SUMMARY
+	var web: MutationWeb = MutationWeb.new()
+	web.closed.connect(_new_run)
+	_hud.visible = false
+	UiOverlay.open(_content, web, self)
+
+
+## Grid position of a point given in this control's coordinates.
+func _to_grid(local_point: Vector2) -> Vector2:
+	var to_view: Transform2D = (
+		_view.get_global_transform().affine_inverse() * get_global_transform()
+	)
+	return _view.local_to_grid(to_view * local_point)
+
+
+func _has_overlay() -> bool:
+	return _content.focus_behavior_recursive == Control.FOCUS_BEHAVIOR_DISABLED
+
+
+## Highest dish this build lets the player enter. The demo stops at the first one.
+func _max_dish() -> int:
+	if not Platform.entitlements.is_full_game():
+		return 0
+	return SaveProfile.top_dish(Save.data)
+
+
+func _new_run() -> void:
+	_dish = mini(SaveProfile.current_dish(Save.data), _max_dish())
+	var dish_runs: int = SaveProfile.dish_runs(Save.data, _dish)
+	var tier: int = DishDefs.tier_for_runs(dish_runs)
+	var params: RunParams = MutationRules.params(SaveProfile.mutation_levels(Save.data))
+	var seed_value: int = hash([GameConfig.GAME_ID, SaveProfile.runs(Save.data), _dish])
+	_sim = DishSim.new(DishDefs.spec(_dish, tier), params, SimRng.new(seed_value))
+	_was_consumed_before = SaveProfile.dish_consumed(Save.data, _dish)
+	_view.sim = _sim
+	_view.dimmed = 0.0
+	_hud.visible = true
+	_mode = Mode.READY
+	_ticker.reset()
+	_gesture.cancel()
+	_steered_seconds = 0.0
+	_hud.set_run_info(
+		_dish,
+		SaveProfile.runs(Save.data) + 1,
+		_sim.spec.goal,
+		SaveProfile.dish_best(Save.data, _dish),
+		_max_dish() > 0
+	)
+	_hud.set_ready_mode(true)
+	_hud.set_hint("HINT_DROP")
+	if tier > 0 and SaveProfile.mark_hint(Save.data, "news_%d_%d" % [_dish, tier]):
+		Events.toast_requested.emit(DishDefs.tier_news_key(_dish, tier))
+
+
+func _play(delta: float) -> void:
+	_sim.set_steer(_gesture.is_steering(), _pointer.x, _pointer.y)
+	if _sim.is_steering():
+		_steered_seconds += delta
+	var cuts: PackedVector2Array = _gesture.take_cuts()
+	for index: int in range(0, cuts.size() - 1, 2):
+		_view.overlay.add_trail_point(cuts[index])
+		_view.overlay.add_trail_point(cuts[index + 1])
+		_sim.prune(cuts[index], cuts[index + 1])
+	if _gesture.take_tap():
+		_try_burst(_gesture.tap_position)
+	for tick: int in _ticker.advance(delta):
+		_sim.step()
+	_fx.consume(_sim)
+	_update_hint()
+	if _sim.phase == DishSim.Phase.ENDED:
+		_on_run_ended()
+
+
+func _try_burst(at: Vector2) -> void:
+	if _sim.burst(at.x, at.y):
+		SaveProfile.mark_hint(Save.data, "did_burst")
+		return
+	_view.overlay.add_ring(at, 4.0, Color(Palette.TEXT_DIM, 0.8), 0.3)
+
+
+func _pointer_button(pressed: bool, cut: bool) -> void:
+	if not pressed:
+		_gesture.release(_pointer, _clock)
+		return
+	if _mode == Mode.READY:
+		if not cut and _sim.drop_spore(_pointer.x, _pointer.y):
+			_mode = Mode.RUNNING
+			_hud.set_ready_mode(false)
+			_fx.consume(_sim)
+		elif not cut:
+			Audio.play_ui(&"ui_error")
+		return
+	_gesture.press(_pointer, _clock, cut)
+
+
+func _use_pad() -> void:
+	if not _pad_mode:
+		_pad_mode = true
+		_pad_cursor = _clamp_to_dish(_pointer)
+	_pointer = _pad_cursor
+
+
+func _move_pad_cursor(delta: float) -> void:
+	if _mode != Mode.READY and _mode != Mode.RUNNING:
+		return
+	if _has_overlay() or get_tree().paused:
+		return
+	var move: Vector2 = Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
+	if move == Vector2.ZERO:
+		return
+	_use_pad()
+	_pad_cursor = _clamp_to_dish(_pad_cursor + move * PAD_SPEED * delta)
+	_pointer = _pad_cursor
+	_gesture.move(_pointer, _clock)
+
+
+func _clamp_to_dish(point: Vector2) -> Vector2:
+	var middle: Vector2 = Vector2(DishGrid.CENTER, DishGrid.CENTER)
+	return middle + (point - middle).limit_length(DishGrid.RADIUS - 1.0)
+
+
+func _update_pointer() -> void:
+	var overlay: DishOverlay = _view.overlay
+	overlay.pointer_grid = _pointer
+	overlay.pointer_energy = _sim.energy / maxf(_sim.params.energy_max, 1.0)
+	var inside: bool = DishGrid.inside_dish(_pointer.x, _pointer.y)
+	if _has_overlay() or not inside or (_mode != Mode.READY and _mode != Mode.RUNNING):
+		overlay.pointer = DishOverlay.Pointer.HIDDEN
+	elif _mode == Mode.READY:
+		var free: bool = _sim.can_drop(_pointer.x, _pointer.y)
+		overlay.pointer = DishOverlay.Pointer.DROP if free else DishOverlay.Pointer.DROP_BLOCKED
+	elif _gesture.cutting:
+		overlay.pointer = DishOverlay.Pointer.CUT
+	elif _sim.is_steering():
+		overlay.pointer = DishOverlay.Pointer.STEER
+	elif not _gesture.pressed and _sim.can_burst(_pointer.x, _pointer.y):
+		overlay.pointer = DishOverlay.Pointer.BURST
+	else:
+		overlay.pointer = DishOverlay.Pointer.IDLE
+
+
+## Teaches by doing: one hint at a time, each gone for good once the player did it.
+func _update_hint() -> void:
+	var data: Dictionary = Save.data
+	if not SaveProfile.hint_seen(data, "did_steer"):
+		_hud.set_hint("HINT_STEER")
+		if _steered_seconds >= STEER_HINT_SECONDS:
+			SaveProfile.mark_hint(data, "did_steer")
+	elif not SaveProfile.hint_seen(data, "did_burst"):
+		_hud.set_hint("HINT_BURST" if _sim.ticks > 150 else "")
+	elif not SaveProfile.hint_seen(data, "did_prune"):
+		_hud.set_hint("HINT_PRUNE" if _sim.ticks > 240 else "")
+		if _sim.cells_pruned > 0:
+			SaveProfile.mark_hint(data, "did_prune")
+	elif _sim.threats.colonies_alive > 0 and not SaveProfile.hint_seen(data, "did_kill"):
+		_hud.set_hint("HINT_RIVAL")
+		if _sim.colonies_killed > 0:
+			SaveProfile.mark_hint(data, "did_kill")
+	else:
+		_hud.set_hint("")
+
+
+func _on_run_ended() -> void:
+	_gesture.cancel()
+	_hud.set_hint("")
+	_result = RunResult.from_sim(_sim)
+	_beaten = SaveProfile.record_run(Save.data, _result)
+	Save.save_game()
+	Platform.backend.add_stat_int(GameConfig.STAT_RUNS, 1)
+	Platform.backend.add_stat_int(GameConfig.STAT_BIOMASS, _result.earned)
+	if _result.consumed:
+		Platform.backend.unlock_achievement(GameConfig.ACHIEVEMENT_FIRST_DISH)
+	Platform.backend.store_stats()
+	if _result.consumed:
+		_mode = Mode.TAKEOVER
+		_takeover_time = 0.0
+		_shake.add_trauma(1.0)
+		HitStop.trigger(get_tree(), 0.12)
+		Audio.play_sfx(&"takeover")
+		_hud.show_banner("BANNER_CONSUMED", Palette.MYCELIUM_HOT)
+		var middle: Vector2 = Vector2(DishGrid.CENTER, DishGrid.CENTER)
+		for ring: int in 4:
+			_view.overlay.add_ring(middle, 60.0 + 30.0 * float(ring), Palette.ACCENT_BRIGHT, 1.6)
+		_view.overlay.add_sparks(middle, 160, Palette.MYCELIUM_HOT, 90.0)
+		return
+	_mode = Mode.SUMMARY
+	Audio.play_sfx(&"time_up")
+	_hud.show_banner("BANNER_TIME", Palette.TEXT)
+	await get_tree().create_timer(SUMMARY_DELAY, true, false, true).timeout
+	if not _leaving:
+		_show_summary()
+
+
+func _show_summary() -> void:
+	_mode = Mode.SUMMARY
+	_hud.hide_banner()
+	_view.dimmed = 0.5
+	var summary: RunSummary = RunSummary.create(_result, _beaten)
+	summary.mutations_requested.connect(_after_summary.bind(true))
+	summary.again_requested.connect(_after_summary.bind(false))
+	UiOverlay.open(_content, summary, self)
+
+
+func _after_summary(to_mutations: bool) -> void:
+	if _result.consumed and not _was_consumed_before:
+		var ending: EndScreen = EndScreen.create(_result.dish)
+		ending.finished.connect(_after_ending)
+		UiOverlay.open(_content, ending, self)
+		return
+	if to_mutations:
+		_mode = Mode.READY
+		open_mutations()
+	else:
+		_new_run()
+
+
+func _after_ending(next_dish: bool) -> void:
+	if next_dish:
+		SaveProfile.set_current_dish(Save.data, mini(_result.dish + 1, _max_dish()))
+		Save.save_game()
+	_mode = Mode.READY
+	open_mutations()
+
+
+func _on_dish_step(direction: int) -> void:
+	if _mode != Mode.READY:
+		return
+	var wanted: int = clampi(_dish + direction, 0, _max_dish())
+	if wanted == _dish:
+		return
+	SaveProfile.set_current_dish(Save.data, wanted)
+	_new_run()
+
+
+func _on_resumed() -> void:
+	_pause_menu = null
+	get_tree().paused = false
+	Events.pause_changed.emit(false)
+
+
+func _on_menu_requested() -> void:
+	_leaving = true
+	if _mode == Mode.RUNNING:
+		_sim.finish_now()
+		SaveProfile.record_run(Save.data, RunResult.from_sim(_sim))
+	Save.save_game()
+	SceneRouter.go_to_menu()

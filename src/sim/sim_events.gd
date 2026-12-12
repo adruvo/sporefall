@@ -1,0 +1,78 @@
+class_name SimEvents
+extends RefCounted
+## Things that happened during the last ticks, for the view to turn into pops, numbers and
+## sounds. The sim never waits for the view: it appends, the view reads and clears.
+
+enum Kind {
+	DROP,
+	NUTRIENT,
+	COLONY_DEAD,
+	BURST,
+	SPORE_LAND,
+	FIZZ,
+	PRUNE,
+	ZAP,
+	JUMP,
+	BURN,
+	CONSUMED,
+	BITE,
+	TIME_UP,
+}
+
+const STRIDE: int = 5
+const MAX_EVENTS: int = 256
+
+var count: int = 0
+
+var _kinds: PackedInt32Array = PackedInt32Array()
+var _data: PackedFloat32Array = PackedFloat32Array()
+
+
+func _init() -> void:
+	_kinds.resize(MAX_EVENTS)
+	_data.resize(MAX_EVENTS * STRIDE)
+
+
+## position is in grid cells. value and second depend on the kind (gain, chain, target).
+func add(
+	kind: Kind, x: float, y: float, value: float = 0.0, x2: float = 0.0, y2: float = 0.0
+) -> void:
+	if count >= MAX_EVENTS:
+		return
+	_kinds[count] = kind
+	var at: int = count * STRIDE
+	_data[at] = x
+	_data[at + 1] = y
+	_data[at + 2] = value
+	_data[at + 3] = x2
+	_data[at + 4] = y2
+	count += 1
+
+
+func clear() -> void:
+	count = 0
+
+
+func kind_at(index: int) -> Kind:
+	return _kinds[index] as Kind
+
+
+func position_at(index: int) -> Vector2:
+	return Vector2(_data[index * STRIDE], _data[index * STRIDE + 1])
+
+
+func value_at(index: int) -> float:
+	return _data[index * STRIDE + 2]
+
+
+func second_at(index: int) -> Vector2:
+	return Vector2(_data[index * STRIDE + 3], _data[index * STRIDE + 4])
+
+
+## How many events of one kind are waiting. Used by tests and the bot.
+func count_of(kind: Kind) -> int:
+	var total: int = 0
+	for index: int in count:
+		if _kinds[index] == kind:
+			total += 1
+	return total

@@ -1,0 +1,397 @@
+class_name DishOverlay
+extends Control
+## Everything drawn on top of the dish shader: nutrient nodes, rival cores, tip sparks,
+## spores in flight, the pointer, the coverage ring and short lived effects.
+
+enum Pointer { HIDDEN, IDLE, DROP, DROP_BLOCKED, STEER, CUT, BURST }
+
+const MAX_SPARKS: int = 420
+const TEXT_SECONDS: float = 1.1
+const TRAIL_SECONDS: float = 0.35
+
+var view: DishView
+var pointer: Pointer = Pointer.HIDDEN
+var pointer_grid: Vector2 = Vector2(DishGrid.CENTER, DishGrid.CENTER)
+## 0 to 1, drawn as an arc around the pointer.
+var pointer_energy: float = 1.0
+var show_ring: bool = true
+var show_tips: bool = true
+
+var _time: float = 0.0
+var _glow: GradientTexture2D
+var _font: Font
+var _ring_at: PackedVector2Array = PackedVector2Array()
+var _ring_age: PackedFloat32Array = PackedFloat32Array()
+var _ring_life: PackedFloat32Array = PackedFloat32Array()
+var _ring_size: PackedFloat32Array = PackedFloat32Array()
+var _ring_color: PackedColorArray = PackedColorArray()
+var _spark_at: PackedVector2Array = PackedVector2Array()
+var _spark_speed: PackedVector2Array = PackedVector2Array()
+var _spark_age: PackedFloat32Array = PackedFloat32Array()
+var _spark_life: PackedFloat32Array = PackedFloat32Array()
+var _spark_color: PackedColorArray = PackedColorArray()
+var _text: PackedStringArray = PackedStringArray()
+var _text_at: PackedVector2Array = PackedVector2Array()
+var _text_age: PackedFloat32Array = PackedFloat32Array()
+var _text_size: PackedInt32Array = PackedInt32Array()
+var _text_color: PackedColorArray = PackedColorArray()
+var _trail: PackedVector2Array = PackedVector2Array()
+var _trail_age: PackedFloat32Array = PackedFloat32Array()
+var _zap_from: PackedVector2Array = PackedVector2Array()
+var _zap_to: PackedVector2Array = PackedVector2Array()
+var _zap_age: PackedFloat32Array = PackedFloat32Array()
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_font = ThemeBuilder.display_font(700)
+	var gradient: Gradient = Gradient.new()
+	gradient.set_color(0, Color(1.0, 1.0, 1.0, 1.0))
+	gradient.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
+	gradient.add_point(0.35, Color(1.0, 1.0, 1.0, 0.35))
+	_glow = GradientTexture2D.new()
+	_glow.gradient = gradient
+	_glow.fill = GradientTexture2D.FILL_RADIAL
+	_glow.fill_from = Vector2(0.5, 0.5)
+	_glow.fill_to = Vector2(1.0, 0.5)
+	_glow.width = 64
+	_glow.height = 64
+
+
+func reset() -> void:
+	_ring_at.clear()
+	_ring_age.clear()
+	_ring_life.clear()
+	_ring_size.clear()
+	_ring_color.clear()
+	_spark_at.clear()
+	_spark_speed.clear()
+	_spark_age.clear()
+	_spark_life.clear()
+	_spark_color.clear()
+	_text.clear()
+	_text_at.clear()
+	_text_age.clear()
+	_text_size.clear()
+	_text_color.clear()
+	_trail.clear()
+	_trail_age.clear()
+	_zap_from.clear()
+	_zap_to.clear()
+	_zap_age.clear()
+
+
+## Expanding ring at a grid position. size is the final radius in cells.
+func add_ring(grid_point: Vector2, size_cells: float, color: Color, seconds: float = 0.5) -> void:
+	_ring_at.append(grid_point)
+	_ring_age.append(0.0)
+	_ring_life.append(seconds)
+	_ring_size.append(size_cells)
+	_ring_color.append(color)
+
+
+## Burst of sparks flying out of a grid position. speed in cells per second.
+func add_sparks(grid_point: Vector2, count: int, color: Color, speed: float = 22.0) -> void:
+	var wanted: int = count / 3 if Juice.reduced_motion else count
+	for index: int in wanted:
+		if _spark_at.size() >= MAX_SPARKS:
+			return
+		var angle: float = _rng.randf_range(0.0, TAU)
+		_spark_at.append(grid_point)
+		_spark_speed.append(Vector2.RIGHT.rotated(angle) * speed * _rng.randf_range(0.25, 1.0))
+		_spark_age.append(0.0)
+		_spark_life.append(_rng.randf_range(0.35, 0.8))
+		_spark_color.append(color)
+
+
+## Number or word that floats up from a grid position.
+func add_text(grid_point: Vector2, text: String, color: Color, font_size: int = 30) -> void:
+	_text.append(text)
+	_text_at.append(grid_point)
+	_text_age.append(0.0)
+	_text_size.append(font_size)
+	_text_color.append(color)
+
+
+## One more point of the blade trail while the player prunes.
+func add_trail_point(grid_point: Vector2) -> void:
+	_trail.append(grid_point)
+	_trail_age.append(0.0)
+
+
+func add_zap(from: Vector2, to: Vector2) -> void:
+	_zap_from.append(from)
+	_zap_to.append(to)
+	_zap_age.append(0.0)
+
+
+func effect_count() -> int:
+	return _ring_at.size() + _spark_at.size() + _text.size() + _zap_from.size()
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	_age(_ring_age, delta)
+	_age(_spark_age, delta)
+	_age(_text_age, delta)
+	_age(_trail_age, delta)
+	_age(_zap_age, delta)
+	for index: int in _spark_at.size():
+		_spark_at[index] += _spark_speed[index] * delta
+		_spark_speed[index] *= 1.0 - minf(delta * 2.5, 1.0)
+	_drop_old()
+	queue_redraw()
+
+
+func _age(ages: PackedFloat32Array, delta: float) -> void:
+	for index: int in ages.size():
+		ages[index] += delta
+
+
+func _drop_old() -> void:
+	for index: int in range(_ring_at.size() - 1, -1, -1):
+		if _ring_age[index] >= _ring_life[index]:
+			_ring_at.remove_at(index)
+			_ring_age.remove_at(index)
+			_ring_life.remove_at(index)
+			_ring_size.remove_at(index)
+			_ring_color.remove_at(index)
+	for index: int in range(_spark_at.size() - 1, -1, -1):
+		if _spark_age[index] >= _spark_life[index]:
+			_spark_at.remove_at(index)
+			_spark_speed.remove_at(index)
+			_spark_age.remove_at(index)
+			_spark_life.remove_at(index)
+			_spark_color.remove_at(index)
+	for index: int in range(_text.size() - 1, -1, -1):
+		if _text_age[index] >= TEXT_SECONDS:
+			_text.remove_at(index)
+			_text_at.remove_at(index)
+			_text_age.remove_at(index)
+			_text_size.remove_at(index)
+			_text_color.remove_at(index)
+	while not _trail.is_empty() and _trail_age[0] >= TRAIL_SECONDS:
+		_trail.remove_at(0)
+		_trail_age.remove_at(0)
+	for index: int in range(_zap_from.size() - 1, -1, -1):
+		if _zap_age[index] >= 0.4:
+			_zap_from.remove_at(index)
+			_zap_to.remove_at(index)
+			_zap_age.remove_at(index)
+
+
+func _draw() -> void:
+	if view == null or view.sim == null:
+		return
+	var sim: DishSim = view.sim
+	var cell: float = view.cell_size()
+	if show_ring:
+		_draw_progress(sim, cell)
+	_draw_nodes(sim, cell)
+	_draw_cores(sim, cell)
+	if show_tips:
+		_draw_tips(sim, cell)
+	_draw_spores(sim, cell)
+	_draw_effects(cell)
+	_draw_pointer(sim, cell)
+
+
+func _glow_at(center: Vector2, radius: float, color: Color) -> void:
+	var rect: Rect2 = Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0)
+	draw_texture_rect(_glow, rect, false, color)
+
+
+func _draw_progress(sim: DishSim, cell: float) -> void:
+	var center: Vector2 = view.grid_to_local(Vector2(DishGrid.CENTER, DishGrid.CENTER))
+	var radius: float = (DishGrid.CENTER + 2.6) * cell
+	var width: float = maxf(cell * 1.1, 4.0)
+	draw_arc(center, radius, 0.0, TAU, 96, Color(Palette.OUTLINE, 0.7), width, true)
+	var share: float = 1.0 if sim.consumed else sim.grid.coverage()
+	var start: float = -PI * 0.5
+	if share > 0.001:
+		var points: int = maxi(int(96.0 * share), 4)
+		draw_arc(center, radius, start, start + TAU * share, points, Palette.ACCENT, width, true)
+		var head: Vector2 = center + Vector2.RIGHT.rotated(start + TAU * share) * radius
+		_glow_at(head, width * 3.0, Color(Palette.ACCENT_BRIGHT, 0.9))
+	var goal: float = start + TAU * sim.spec.goal
+	var out: Vector2 = Vector2.RIGHT.rotated(goal)
+	draw_line(
+		center + out * (radius - width * 1.4),
+		center + out * (radius + width * 1.4),
+		Palette.TEXT,
+		maxf(cell * 0.6, 2.0),
+		true
+	)
+
+
+func _draw_nodes(sim: DishSim, cell: float) -> void:
+	var content: DishContent = sim.content
+	var color: Color = Palette.nutrient()
+	for node: int in content.node_count():
+		if sim.node_alive[node] == 0:
+			continue
+		var at: Vector2 = view.grid_to_local(Vector2(content.node_x[node], content.node_y[node]))
+		var radius: float = content.node_radius[node] * cell
+		var beat: float = 1.0
+		if not Juice.reduced_motion:
+			beat = 1.0 + 0.08 * sin(_time * 3.0 + float(node) * 1.3)
+		_glow_at(at, radius * 3.2 * beat, Color(color, 0.42))
+		if content.node_value[node] >= DishLayout.CRYSTAL_VALUE:
+			var points: PackedVector2Array = PackedVector2Array()
+			for corner: int in 6:
+				var angle: float = TAU * float(corner) / 6.0 + _time * 0.3
+				var reach: float = radius * (1.0 if corner % 2 == 0 else 0.62) * beat
+				points.append(at + Vector2.RIGHT.rotated(angle) * reach)
+			draw_colored_polygon(points, color.lightened(0.25))
+			draw_polyline(points + PackedVector2Array([points[0]]), Color.WHITE, 2.0, true)
+		else:
+			draw_circle(at, radius * 0.78 * beat, color, true, -1.0, true)
+			draw_circle(at, radius * 0.5 * beat, color.lightened(0.35), true, -1.0, true)
+		draw_circle(at - Vector2(radius, radius) * 0.25, radius * 0.18, Color(1, 1, 1, 0.9))
+
+
+func _draw_cores(sim: DishSim, cell: float) -> void:
+	var color: Color = Palette.rival()
+	for colony: int in range(1, sim.threats.colony_count() + 1):
+		if not sim.threats.is_colony_alive(colony):
+			continue
+		var at: Vector2 = view.grid_to_local(sim.threats.core_position(colony))
+		var beat: float = 0.0 if Juice.reduced_motion else sin(_time * 4.0 + float(colony))
+		_glow_at(at, cell * (7.0 + beat), Color(color, 0.5))
+		draw_circle(at, cell * 2.1, Color(0.12, 0.0, 0.08, 0.9), true, -1.0, true)
+		draw_arc(at, cell * 2.1, 0.0, TAU, 24, color.lightened(0.3), maxf(cell * 0.5, 2.0), true)
+		draw_circle(at, cell * (0.8 + 0.15 * beat), color.lightened(0.5), true, -1.0, true)
+
+
+func _draw_tips(sim: DishSim, cell: float) -> void:
+	var hot: Color = Palette.MYCELIUM_HOT
+	var full: float = maxf(sim.params.tip_life, 1.0)
+	for tip: int in sim.tip_count:
+		var at: Vector2 = view.grid_to_local(Vector2(sim.tip_x[tip], sim.tip_y[tip]))
+		var strength: float = clampf(sim.tip_life[tip] / full, 0.15, 1.0)
+		_glow_at(at, cell * (1.6 + 1.6 * strength), Color(hot, 0.55 + 0.4 * strength))
+
+
+func _draw_spores(sim: DishSim, cell: float) -> void:
+	var spores: SporeCloud = sim.spores
+	for spore: int in spores.count:
+		var progress: float = spores.progress_of(spore)
+		var ground: Vector2 = view.grid_to_local(spores.position_of(spore))
+		var reach: float = spores.from[spore].distance_to(spores.to[spore]) * cell
+		var at: Vector2 = ground - Vector2(0.0, sin(progress * PI) * reach * 0.28)
+		draw_circle(ground, cell * 0.8, Color(0.0, 0.0, 0.0, 0.35))
+		_glow_at(at, cell * 4.0, Color(Palette.SPORE, 0.8))
+		draw_circle(at, cell * 0.9, Palette.SPORE, true, -1.0, true)
+
+
+func _draw_effects(cell: float) -> void:
+	for index: int in _zap_from.size():
+		var fade: float = 1.0 - _zap_age[index] / 0.4
+		var from: Vector2 = view.grid_to_local(_zap_from[index])
+		var to: Vector2 = view.grid_to_local(_zap_to[index])
+		draw_line(from, to, Color(Palette.nutrient(), fade * 0.5), cell * 3.0 * fade, true)
+		draw_line(from, to, Color(1.0, 1.0, 1.0, fade), cell * 0.9, true)
+	for index: int in _ring_at.size():
+		var share: float = _ring_age[index] / _ring_life[index]
+		var eased: float = 1.0 - pow(1.0 - share, 3.0)
+		var at: Vector2 = view.grid_to_local(_ring_at[index])
+		var color: Color = Color(_ring_color[index], 1.0 - share)
+		var radius: float = maxf(_ring_size[index] * eased * cell, 1.0)
+		var segments: int = clampi(int(radius * 0.4), 24, 160)
+		draw_arc(at, radius, 0.0, TAU, segments, color, maxf(cell * (1.4 - share), 1.5), true)
+	for index: int in _spark_at.size():
+		var share: float = _spark_age[index] / _spark_life[index]
+		var at: Vector2 = view.grid_to_local(_spark_at[index])
+		_glow_at(at, cell * (2.2 - 1.4 * share), Color(_spark_color[index], 1.0 - share))
+	if _trail.size() >= 2:
+		for index: int in range(1, _trail.size()):
+			var fade: float = 1.0 - _trail_age[index] / TRAIL_SECONDS
+			var from: Vector2 = view.grid_to_local(_trail[index - 1])
+			var to: Vector2 = view.grid_to_local(_trail[index])
+			draw_line(from, to, Color(Palette.negative(), fade * 0.45), cell * 3.2 * fade, true)
+			draw_line(from, to, Color(1.0, 1.0, 1.0, fade), cell * 0.9 * fade + 1.0, true)
+	for index: int in _text.size():
+		var share: float = _text_age[index] / TEXT_SECONDS
+		var rise: float = (1.0 - pow(1.0 - share, 2.0)) * cell * 9.0
+		var grow: float = 1.0 + 0.5 * maxf(0.0, 1.0 - share * 6.0)
+		var font_size: int = int(float(_text_size[index]) * grow * cell / 4.7)
+		var at: Vector2 = view.grid_to_local(_text_at[index]) - Vector2(0.0, rise + cell * 4.0)
+		var width: float = (
+			_font.get_string_size(_text[index], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		)
+		var alpha: float = clampf((1.0 - share) * 2.5, 0.0, 1.0)
+		var origin: Vector2 = at - Vector2(width * 0.5, 0.0)
+		draw_string_outline(
+			_font,
+			origin,
+			_text[index],
+			HORIZONTAL_ALIGNMENT_LEFT,
+			-1,
+			font_size,
+			maxi(font_size / 4, 4),
+			Color(0.0, 0.05, 0.04, alpha * 0.85)
+		)
+		draw_string(
+			_font,
+			origin,
+			_text[index],
+			HORIZONTAL_ALIGNMENT_LEFT,
+			-1,
+			font_size,
+			Color(_text_color[index], alpha)
+		)
+
+
+func _draw_pointer(sim: DishSim, cell: float) -> void:
+	if pointer == Pointer.HIDDEN:
+		return
+	var at: Vector2 = view.grid_to_local(pointer_grid)
+	var beat: float = 0.0 if Juice.reduced_motion else fmod(_time, 1.0)
+	match pointer:
+		Pointer.DROP, Pointer.DROP_BLOCKED:
+			var ok: bool = pointer == Pointer.DROP
+			var color: Color = Palette.ACCENT_BRIGHT if ok else Palette.negative()
+			_glow_at(at, cell * 9.0, Color(color, 0.35))
+			draw_arc(
+				at, cell * (3.0 + 2.0 * beat), 0.0, TAU, 32, Color(color, 1.0 - beat), 2.5, true
+			)
+			draw_arc(at, cell * 3.0, 0.0, TAU, 32, color, 2.5, true)
+			draw_circle(at, cell * 0.9, color, true, -1.0, true)
+		Pointer.STEER:
+			var color: Color = Palette.ACCENT_BRIGHT
+			_glow_at(at, cell * 12.0, Color(Palette.ACCENT, 0.3))
+			for ring: int in 3:
+				var phase: float = fmod(beat + float(ring) / 3.0, 1.0)
+				var radius: float = cell * lerpf(16.0, 3.0, phase)
+				draw_arc(at, radius, 0.0, TAU, 40, Color(color, phase * 0.8), 2.5, true)
+			draw_circle(at, cell * 1.0, color, true, -1.0, true)
+		Pointer.CUT:
+			draw_circle(at, cell * 1.2, Color.WHITE, true, -1.0, true)
+			_glow_at(at, cell * 6.0, Color(Palette.negative(), 0.5))
+		Pointer.BURST:
+			var color: Color = Palette.SPORE
+			var radius: float = sim.params.burst_radius * cell
+			for dash: int in 12:
+				var from_angle: float = TAU * float(dash) / 12.0 + _time * 1.5
+				draw_arc(at, radius, from_angle, from_angle + 0.3, 6, color, 3.0, true)
+			_glow_at(at, radius * 1.8, Color(color, 0.25))
+		Pointer.IDLE:
+			draw_arc(at, cell * 2.6, 0.0, TAU, 28, Color(Palette.TEXT, 0.75), 2.0, true)
+			draw_circle(at, cell * 0.6, Color(Palette.TEXT, 0.9), true, -1.0, true)
+	if pointer != Pointer.DROP and pointer != Pointer.DROP_BLOCKED:
+		var energy_color: Color = Palette.ACCENT if pointer_energy > 0.25 else Palette.negative()
+		var from_angle: float = -PI * 0.5
+		var radius: float = cell * 4.6
+		draw_arc(at, radius, 0.0, TAU, 32, Color(0.0, 0.0, 0.0, 0.35), 4.0, true)
+		if pointer_energy > 0.01:
+			draw_arc(
+				at,
+				radius,
+				from_angle,
+				from_angle + TAU * pointer_energy,
+				32,
+				energy_color,
+				4.0,
+				true
+			)

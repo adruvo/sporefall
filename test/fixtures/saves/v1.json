@@ -1,0 +1,1 @@
+{"version": 1, "biomass": 140, "total_biomass": 900, "runs": 6, "dish": 0, "mutations": {"vigor": 2, "appetite": 1}, "dishes": {"0": {"runs": 6, "best": 0.41, "consumed": false}}, "records": {"biomass": 210, "coverage": 0.41, "chain": 5, "kills": 1}, "hints": ["did_steer"], "ending_seen": false}
