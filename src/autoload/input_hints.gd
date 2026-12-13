@@ -2,6 +2,8 @@ extends Node
 ## Tracks which input device the player used last so hints can show the right glyphs.
 
 var device: int = InputGlyphs.Device.KEYBOARD
+## Set while the Mobile autoload sends a key that no keyboard sent (Android back).
+var locked: bool = false
 
 
 func _ready() -> void:
@@ -11,6 +13,8 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if locked:
+		return
 	var seen: int = InputGlyphs.device_for_event(event)
 	if seen >= 0:
 		set_device(seen)

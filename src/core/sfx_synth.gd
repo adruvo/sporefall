@@ -246,5 +246,6 @@ static func _loop(buffer: PackedFloat32Array, peak: float) -> AudioStreamWAV:
 	var stream: AudioStreamWAV = to_stream(buffer, BED_RATE)
 	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	stream.loop_begin = 0
-	stream.loop_end = buffer.size()
+	# The last frame that is played. One more reads past the buffer and crashes Android.
+	stream.loop_end = buffer.size() - 1
 	return stream

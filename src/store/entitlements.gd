@@ -83,5 +83,10 @@ func purchase_full_game() -> void:
 	_iap.purchase(_unlock_product)
 
 
+## Asks the store again what was bought (new phone, reinstall).
+func restore_purchases() -> void:
+	_iap.restore_purchases()
+
+
 func _on_ownership_changed() -> void:
 	changed.emit()

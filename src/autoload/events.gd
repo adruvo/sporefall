@@ -12,3 +12,5 @@ signal input_device_changed(device: int)
 signal pause_changed(paused: bool)
 ## Ownership changed (purchase, DLC, restore).
 signal entitlements_changed
+## The notch or the system bars moved (phones). See SafeArea.
+signal safe_area_changed

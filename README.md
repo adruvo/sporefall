@@ -43,6 +43,7 @@ tools\coverage_report.cmd         every non-view class has a test
 tools\autoplay.cmd                scripted playtest, screenshots in out\autoplay
 tools\autoplay.cmd 1280x800       the same at Steam Deck size
 tools\bench.cmd 3000              frame time of a full, busy dish
+tools\android.cmd debug           Android debug APK, then: tools\android.cmd run
 tools\export.cmd                  Windows + Linux builds in build\
 tools\export.cmd demo             demo builds (feature tag "demo")
 ```
@@ -60,6 +61,7 @@ repository root.
   was checked against the real client
 - [docs/release.md](docs/release.md): Steam demo and DLC, SteamPipe, Google Play unlock,
   what needs the owner's accounts
+- [docs/mobile.md](docs/mobile.md): Android and iOS builds, signing, the purchase
 - [CLAUDE.md](CLAUDE.md): conventions for coding agents
 
 ## Third party

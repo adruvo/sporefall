@@ -34,6 +34,7 @@ SETTINGS_LANGUAGE_SYSTEM,System,Podľa systému
 SETTINGS_REDUCED_MOTION,Reduced motion,Obmedziť pohyb
 SETTINGS_SCREEN_SHAKE,Screen shake,Otrasy obrazovky
 SETTINGS_COLOR_SAFE,Color-safe palette,Paleta pre farbosleposť
+SETTINGS_HAPTICS,Vibration,Vibrácie
 SETTINGS_CONTROLS,Controls,Ovládanie
 SETTINGS_PRESS_KEY,Press a key...,Stlač kláves...
 SETTINGS_RESET_CONTROLS,Reset controls,Obnoviť ovládanie

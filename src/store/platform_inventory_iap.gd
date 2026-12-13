@@ -40,6 +40,7 @@ func purchase(product_id: String) -> void:
 
 func restore_purchases() -> void:
 	_platform.refresh_inventory()
+	restore_finished.emit(true)
 
 
 func owns(product_id: String) -> bool:

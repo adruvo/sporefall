@@ -44,7 +44,7 @@ func _ready() -> void:
 	_content = Control.new()
 	_content.name = "Content"
 	_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	SafeArea.keep(_content)
 	add_child(_content)
 	_view = DishView.new()
 	_view.name = "Dish"
@@ -136,7 +136,8 @@ func _notification(what: int) -> void:
 	# Pause when the window loses focus or the app goes to the background.
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
 		if is_node_ready() and not DevTools.is_automated() and _mode == Mode.RUNNING:
-			open_pause()
+			# Deferred: the tree cannot take the menu while it passes the notification on.
+			open_pause.call_deferred()
 
 
 func sim() -> DishSim:

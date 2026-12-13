@@ -148,6 +148,24 @@ func test_tap_on_dense_growth_bursts() -> void:
 	assert_bool(SaveProfile.hint_seen(Save.data, "did_burst")).is_true()
 
 
+func test_leaving_the_app_opens_a_visible_pause_menu_and_back_closes_it() -> void:
+	var runner: GdUnitSceneRunner = scene_runner(GAME)
+	var game: Game = await _start(runner)
+	await _action(runner, &"action_primary")
+	await _action(runner, &"action_primary", false)
+	DevTools.force_automated = false
+	# The way the engine sends it: to the whole tree, which is locked meanwhile.
+	get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_PAUSED)
+	await runner.simulate_frames(4)
+	DevTools.force_automated = true
+	assert_bool(game.is_pause_open()).is_true()
+	assert_object(runner.find_child("PauseMenu", true, false)).is_not_null()
+	Mobile.press_back()
+	await runner.simulate_frames(3)
+	assert_bool(game.is_pause_open()).is_false()
+	assert_bool(get_tree().paused).is_false()
+
+
 func test_pause_stops_the_run_and_resume_continues() -> void:
 	var runner: GdUnitSceneRunner = scene_runner(GAME)
 	var game: Game = await _start(runner)

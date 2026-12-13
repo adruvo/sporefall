@@ -17,7 +17,10 @@ config/use_custom_user_dir=true
 config/custom_user_dir_name="Sporefall"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 boot_splash/bg_color=Color(0.008, 0.024, 0.027, 1)
-boot_splash/show_image=false
+boot_splash/show_image=true
+boot_splash/image="res://assets/icon/splash.png"
+boot_splash/stretch_mode=0
+config/icon="res://assets/icon/icon.png"
 
 [audio]
 
@@ -31,6 +34,7 @@ Platform="*res://src/autoload/platform.gd"
 Save="*res://src/autoload/save.gd"
 Audio="*res://src/autoload/audio.gd"
 InputHints="*res://src/autoload/input_hints.gd"
+Mobile="*res://src/autoload/mobile.gd"
 SceneRouter="*res://src/autoload/scene_router.gd"
 
 [debug]
@@ -50,8 +54,13 @@ window/size/viewport_width=1920
 window/size/viewport_height=1080
 window/size/window_width_override=1600
 window/size/window_height_override=900
+window/handheld/orientation=4
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/mobile_export/plugin.cfg")
 
 [gui]
 

@@ -8,6 +8,11 @@ extends RefCounted
 signal products_received(products: Array[StoreProduct])
 signal purchase_finished(product_id: String, success: bool)
 signal ownership_changed
+## The store accepted the order but the money is not there yet (cash, parental approval).
+## Nothing is unlocked; ownership_changed fires when the payment goes through.
+signal purchase_pending(product_id: String)
+## Answer to restore_purchases(). reached is false when the store could not be asked.
+signal restore_finished(reached: bool)
 
 
 func backend_name() -> String:
@@ -29,6 +34,15 @@ func purchase(_product_id: String) -> void:
 ## Asks the store again what the player owns (new device, reinstall).
 func restore_purchases() -> void:
 	pass
+
+
+## The app came back to the front: a purchase may have finished outside of it.
+func refresh() -> void:
+	pass
+
+
+func is_pending(_product_id: String) -> bool:
+	return false
 
 
 func owns(_product_id: String) -> bool:

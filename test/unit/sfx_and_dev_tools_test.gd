@@ -117,7 +117,7 @@ func test_chord_and_ambient_loop() -> void:
 	assert_int(chord.data.size()).is_greater(100)
 	var loop: AudioStreamWAV = SfxSynth.ambient_loop(0.5)
 	assert_int(loop.loop_mode).is_equal(AudioStreamWAV.LOOP_FORWARD)
-	assert_int(loop.loop_end).is_equal(loop.data.size() / 2)
+	assert_int(loop.loop_end).is_equal(loop.data.size() / 2 - 1)
 
 
 func test_zero_duration_still_gives_a_valid_stream() -> void:

@@ -163,25 +163,15 @@ text readable, gamepad glyphs shown, no launcher, on-screen keyboard for text en
 - Upload key and Play App Signing, store listing, content rating, data safety form.
 - For new personal accounts: the closed test with testers before production access.
 
-### What is in the repository and what is not
+### State
 
-In: `Entitlements.Model.FREE_WITH_UNLOCK` is chosen on mobile (`OS.has_feature("mobile")`),
-`is_full_game()` asks the `IapBackend` for `GameConfig.FULL_UNLOCK_PRODUCT`,
-`purchase_full_game()` starts the purchase, `restore_purchases()` exists in the interface.
+Export presets, signing through secrets, CI jobs, the Play Billing adapter and its tests are
+in, see [mobile.md](mobile.md). No real purchase was made yet: that needs the Play Console.
+`Entitlements.Model.FREE_WITH_UNLOCK` is chosen on mobile, and `is_full_game()` asks the
+`IapBackend` for `GameConfig.FULL_UNLOCK_PRODUCT`.
 
-Not in: an Android export preset and a Play Billing adapter. To add them:
-
-1. Install the Android build template and add an Android preset (package name, signing).
-2. Add the official Godot Google Play Billing plugin for Godot 4.
-3. Write `src/store/play_billing_iap.gd` extending `IapBackend`: query the product, start
-   the billing flow, acknowledge the purchase (unacknowledged purchases are refunded after
-   3 days), query owned purchases on start for restore.
-4. Return it from `Platform._create_iap()` when the plugin singleton exists.
-5. Create the product in Play Console as a one-time, non-consumable product with the id
-   in `GameConfig.FULL_UNLOCK_PRODUCT`. Test with license testers.
-
-Until that adapter exists, mobile builds use `NullIap`, where purchases succeed only in
-debug builds.
+Create the product as a one-time, non-consumable product with that id and test with license
+testers before production.
 
 ## Before every release
 

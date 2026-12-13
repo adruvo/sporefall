@@ -15,6 +15,7 @@ const SETTINGS_SCENE: PackedScene = preload("res://src/ui/settings/settings_scre
 
 
 func _ready() -> void:
+	SafeArea.keep(_content)
 	_play.pressed.connect(_on_play)
 	_settings.pressed.connect(_on_settings)
 	_quit.pressed.connect(_on_quit)
@@ -80,8 +81,6 @@ func _on_settings() -> void:
 
 
 func _on_quit() -> void:
-	if not _quit.visible:
-		return
 	var dialog: ConfirmDialog = ConfirmDialog.create("QUIT_TITLE", "QUIT_TEXT", "QUIT_CONFIRM")
 	UiOverlay.open(_content, dialog, self)
 	dialog.finished.connect(_on_quit_answer)

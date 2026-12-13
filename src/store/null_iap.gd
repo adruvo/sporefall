@@ -35,6 +35,7 @@ func purchase(product_id: String) -> void:
 
 func restore_purchases() -> void:
 	ownership_changed.emit()
+	restore_finished.emit(true)
 
 
 func owns(product_id: String) -> bool:

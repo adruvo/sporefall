@@ -34,7 +34,8 @@ func show_message(text: String) -> void:
 	_panel.modulate.a = 0.0
 	_panel.reset_size()
 	var width: float = _panel.get_combined_minimum_size().x
-	var rest: Vector2 = Vector2((size.x - width) * 0.5, TOP_MARGIN)
+	var top: float = TOP_MARGIN + SafeArea.insets(self).y
+	var rest: Vector2 = Vector2((size.x - width) * 0.5, top)
 	var slide: float = 0.0 if Juice.reduced_motion else 40.0
 	_panel.position = rest - Vector2(0.0, slide)
 	if _tween != null and _tween.is_valid():

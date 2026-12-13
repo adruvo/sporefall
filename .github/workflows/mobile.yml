@@ -1,0 +1,274 @@
+# Android and iOS builds, the same file in every game. See docs/mobile.md.
+# Every push: debug APK. By hand (Actions > Mobile > Run workflow): signed AAB, iOS.
+# Nothing here uploads to a store, except the TestFlight step, which needs both the
+# checkbox and the Apple secrets.
+name: Mobile
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      android_release:
+        description: Signed AAB for Google Play
+        type: boolean
+        default: true
+      ios:
+        description: Compile the iOS project without signing
+        type: boolean
+        default: true
+      testflight:
+        description: Also sign and send the iOS build to TestFlight
+        type: boolean
+        default: false
+
+concurrency:
+  group: mobile-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: 4.7.2
+  NO_STEAM: "1"
+  GRADLE_OPTS: -Dorg.gradle.daemon=false
+
+jobs:
+  android-debug:
+    name: Android debug APK
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Godot
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: ${{ env.GODOT_VERSION }}
+          use-dotnet: false
+          include-templates: true
+
+      - name: Fetch plugins
+        run: |
+          sh tools/fetch_godotsteam.sh
+          sh tools/fetch_play_billing.sh
+
+      - name: Gradle downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-godot-${{ env.GODOT_VERSION }}-${{ hashFiles('addons/mobile_export/plugin.gd') }}
+
+      - name: Debug key (made here, worth nothing)
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/debug.keystore" -storepass android \
+            -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 \
+            -validity 365 -dname "CN=Android Debug"
+
+      - name: Export
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ runner.temp }}/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+        run: |
+          mkdir -p build/android
+          godot --headless --path . --import || true
+          # Maven Central answers "too many requests" to busy runners now and then.
+          for attempt in 1 2 3; do
+            godot --headless --path . --install-android-build-template --export-debug "Android Debug" || true
+            if ls build/android/*.apk >/dev/null 2>&1; then break; fi
+            echo "No build yet, attempt $attempt of 3"
+            sleep 60
+          done
+          ls -la build/android
+          test -s build/android/*-debug.apk
+
+      - name: Check the APK
+        run: |
+          aapt2="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2"
+          "$aapt2" dump badging build/android/*-debug.apk | tee badging.txt | grep -E "^package|[sS]dkVersion|native-code"
+          grep -q "targetSdkVersion:'36'" badging.txt
+          grep -q "arm64-v8a" badging.txt
+          grep -q "com.android.vending.BILLING" badging.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-debug
+          path: build/android/*-debug.apk
+          retention-days: 14
+
+  android-release:
+    name: Android signed AAB
+    if: github.event_name == 'workflow_dispatch' && inputs.android_release
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+      KEYSTORE_USER: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_USER }}
+      KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+    steps:
+      - name: Is there an upload key
+        id: key
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_USER" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=No signed AAB::Add the secrets ANDROID_UPLOAD_KEYSTORE_BASE64, ANDROID_UPLOAD_KEYSTORE_USER and ANDROID_UPLOAD_KEYSTORE_PASSWORD, see docs/mobile.md."
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.key.outputs.ready == 'true'
+
+      - uses: actions/setup-java@v5
+        if: steps.key.outputs.ready == 'true'
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Godot
+        if: steps.key.outputs.ready == 'true'
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: ${{ env.GODOT_VERSION }}
+          use-dotnet: false
+          include-templates: true
+
+      - name: Fetch plugins
+        if: steps.key.outputs.ready == 'true'
+        run: |
+          sh tools/fetch_godotsteam.sh
+          sh tools/fetch_play_billing.sh
+
+      - name: Gradle downloads
+        if: steps.key.outputs.ready == 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-godot-${{ env.GODOT_VERSION }}-${{ hashFiles('addons/mobile_export/plugin.gd') }}
+
+      - name: Export
+        if: steps.key.outputs.ready == 'true'
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ runner.temp }}/upload.keystore
+        run: |
+          export GODOT_ANDROID_KEYSTORE_RELEASE_USER="$KEYSTORE_USER"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$KEYSTORE_PASSWORD"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$GODOT_ANDROID_KEYSTORE_RELEASE_PATH"
+          # Google Play wants a higher number every time.
+          sed -i "s/^version\/code=.*/version\/code=$GITHUB_RUN_NUMBER/" export_presets.cfg
+          mkdir -p build/android
+          godot --headless --path . --import || true
+          # Maven Central answers "too many requests" to busy runners now and then.
+          for attempt in 1 2 3; do
+            godot --headless --path . --install-android-build-template --export-release "Android Play" || true
+            if ls build/android/*.aab >/dev/null 2>&1; then break; fi
+            echo "No build yet, attempt $attempt of 3"
+            sleep 60
+          done
+          jarsigner -verify build/android/*.aab | grep -q "jar verified"
+          ls -la build/android
+
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.keystore"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.key.outputs.ready == 'true'
+        with:
+          name: android-release
+          path: build/android/*.aab
+          retention-days: 14
+
+  ios:
+    name: iOS (compiled, not signed)
+    if: github.event_name == 'workflow_dispatch' && (inputs.ios || inputs.testflight)
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Godot
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: ${{ env.GODOT_VERSION }}
+          use-dotnet: false
+          include-templates: true
+
+      - name: Export the Xcode project
+        run: |
+          if [ -n "$APPLE_TEAM_ID" ]; then
+            sed -i '' "s/^application\/app_store_team_id=.*/application\/app_store_team_id=\"$APPLE_TEAM_ID\"/" export_presets.cfg
+          fi
+          sed -i '' "s/^application\/version=.*/application\/version=\"$GITHUB_RUN_NUMBER\"/" export_presets.cfg
+          mkdir -p build/ios
+          godot --headless --path . --import || true
+          godot --headless --path . --export-release "iOS"
+          ls -la build/ios
+          test -d build/ios/*.xcodeproj
+
+      - name: Compile for devices without signing
+        run: |
+          project="$(ls -d build/ios/*.xcodeproj)"
+          scheme="$(basename "$project" .xcodeproj)"
+          xcodebuild -version
+          set -o pipefail
+          xcodebuild -project "$project" -scheme "$scheme" -configuration Release \
+            -sdk iphoneos -destination "generic/platform=iOS" -derivedDataPath build/derived \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build \
+            | tee xcodebuild.log | tail -40
+          app="$(ls -d build/derived/Build/Products/Release-iphoneos/*.app)"
+          du -sh "$app"
+          lipo -info "$app/$scheme"
+          ls "$app" | head -40
+
+      - name: Upload the build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-log
+          path: xcodebuild.log
+          if-no-files-found: ignore
+
+      # Prepared, never run so far: needs a paid Apple account and an app record.
+      - name: Sign and send to TestFlight
+        if: inputs.testflight
+        run: |
+          if [ -z "$APPLE_TEAM_ID" ] || [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ] || [ -z "$ASC_KEY_P8" ]; then
+            echo "::notice title=No TestFlight build::Add the secrets APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8, see docs/mobile.md."
+            exit 0
+          fi
+          key="$RUNNER_TEMP/asc_key.p8"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$ASC_KEY_P8" > "$key"
+          project="$(ls -d build/ios/*.xcodeproj)"
+          scheme="$(basename "$project" .xcodeproj)"
+          auth="-allowProvisioningUpdates -authenticationKeyPath $key -authenticationKeyID $ASC_KEY_ID -authenticationKeyIssuerID $ASC_ISSUER_ID"
+          xcodebuild -project "$project" -scheme "$scheme" -configuration Release \
+            -destination "generic/platform=iOS" -archivePath build/game.xcarchive \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            CODE_SIGN_IDENTITY="Apple Development" PROVISIONING_PROFILE_SPECIFIER="" \
+            $auth archive | tail -20
+          options="$RUNNER_TEMP/export.plist"
+          /usr/libexec/PlistBuddy -c "Add :method string app-store-connect" \
+            -c "Add :destination string upload" -c "Add :signingStyle string automatic" \
+            -c "Add :teamID string $APPLE_TEAM_ID" "$options"
+          xcodebuild -exportArchive -archivePath build/game.xcarchive \
+            -exportOptionsPlist "$options" -exportPath build/testflight $auth | tail -20

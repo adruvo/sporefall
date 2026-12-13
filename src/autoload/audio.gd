@@ -5,6 +5,16 @@ extends Node
 ## Building the layered effects and the two beds takes about a second, so it happens on a
 ## worker thread. Until it is done those sounds are silent; interface sounds work at once.
 
+## What a phone does with its vibrator next to a sound.
+const HAPTICS: Dictionary[StringName, Haptics.Kind] = {
+	&"drop": Haptics.Kind.LIGHT,
+	&"burst": Haptics.Kind.HEAVY,
+	&"colony": Haptics.Kind.LIGHT,
+	&"buy": Haptics.Kind.LIGHT,
+	&"surge": Haptics.Kind.MEDIUM,
+	&"takeover": Haptics.Kind.HEAVY,
+	&"time_up": Haptics.Kind.HEAVY,
+}
 const SFX_PLAYERS: int = 12
 const UI_PLAYERS: int = 4
 const MUSIC_FADE_SECONDS: float = 0.6
@@ -95,6 +105,8 @@ func has_sound(sound: StringName) -> bool:
 
 func play_sfx(sound: StringName, pitch_variation: float = 0.0) -> void:
 	_next_sfx = _play(_sfx_players, _next_sfx, sound, pitch_variation)
+	if HAPTICS.has(sound):
+		Haptics.play(HAPTICS[sound])
 
 
 func play_ui(sound: StringName) -> void:

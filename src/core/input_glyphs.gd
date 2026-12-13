@@ -6,6 +6,7 @@ extends RefCounted
 enum Device { KEYBOARD, GAMEPAD, TOUCH }
 
 const STICK_DEADZONE: float = 0.5
+const PHONE_KEYS: Array[Key] = [KEY_BACK, KEY_MENU, KEY_VOLUMEDOWN, KEY_VOLUMEUP, KEY_VOLUMEMUTE]
 const PAD_BUTTONS: Dictionary[int, String] = {
 	JOY_BUTTON_A: "A",
 	JOY_BUTTON_B: "B",
@@ -25,10 +26,12 @@ const PAD_BUTTONS: Dictionary[int, String] = {
 
 
 ## Device an event belongs to, or -1 when the event should not switch hints (mouse motion,
-## stick noise).
+## stick noise, the mouse click Godot makes from a touch).
 static func device_for_event(event: InputEvent) -> int:
 	if event is InputEventKey:
-		return Device.KEYBOARD
+		# Phones send their own buttons as keys; that does not mean a keyboard is there.
+		var key: InputEventKey = event
+		return -1 if key.keycode in PHONE_KEYS else Device.KEYBOARD
 	if event is InputEventJoypadButton:
 		return Device.GAMEPAD
 	if event is InputEventJoypadMotion:
@@ -37,7 +40,7 @@ static func device_for_event(event: InputEvent) -> int:
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:
 		return Device.TOUCH
 	if event is InputEventMouseButton:
-		return Device.KEYBOARD
+		return -1 if event.device == InputEvent.DEVICE_ID_EMULATION else Device.KEYBOARD
 	return -1
 
 

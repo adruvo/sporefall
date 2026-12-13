@@ -3,6 +3,8 @@ extends Node
 ## Game code uses Platform.backend / Platform.iap / Platform.entitlements only.
 
 const NULL_STORAGE_PATH: String = "user://platform_local.json"
+## What Google Play said the player owns, so the full game also works offline.
+const OWNED_PATH: String = "user://purchases.cfg"
 
 var backend: PlatformBackend
 var iap: IapBackend
@@ -35,6 +37,8 @@ func _process(_delta: float) -> void:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_RESUMED and iap != null:
+		iap.refresh()
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and backend != null:
 		backend.shutdown()
 
@@ -45,9 +49,18 @@ func _exit_tree() -> void:
 		backend.shutdown()
 
 
-## Steam builds sell items through the Steam Inventory Service. Everything else gets the
-## local stand-in until a store adapter for that platform is added (see docs/release.md).
+## Steam builds sell items through the Steam Inventory Service, Android builds through
+## Google Play. Everything else gets the local stand-in, where nothing can be bought in a
+## release build. --fake-store picks the stand-in in a debug build on a phone.
 func _create_iap() -> IapBackend:
 	if backend is SteamBackend:
 		return PlatformInventoryIap.new(backend, GameConfig.STORE_ITEMS)
+	var fake: bool = DevTools.user_arguments().has("--fake-store") and OS.is_debug_build()
+	if PlayBillingIap.available() and not fake:
+		var products: PackedStringArray = [GameConfig.FULL_UNLOCK_PRODUCT]
+		var play: PlayBillingIap = PlayBillingIap.new(
+			Engine.get_singleton(PlayBillingIap.SINGLETON), products, OWNED_PATH
+		)
+		play.start()
+		return play
 	return NullIap.new()

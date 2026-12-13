@@ -1,6 +1,7 @@
 class_name HintBar
 extends HBoxContainer
 ## Row of input hints ("Enter Select", "A Select") that follows the last used device.
+## Empty on touch; a HintPanel around it then draws nothing.
 
 var _actions: Array[StringName] = []
 var _labels: Array[String] = []
@@ -65,3 +66,8 @@ func _rebuild() -> void:
 		var gap: Control = Control.new()
 		gap.custom_minimum_size = Vector2(20.0, 0.0)
 		add_child(gap)
+	var panel: Node = get_parent()
+	if panel is PanelContainer:
+		var holder: PanelContainer = panel
+		if holder.theme_type_variation == &"HintPanel":
+			holder.self_modulate.a = 0.0 if shown_glyphs().is_empty() else 1.0

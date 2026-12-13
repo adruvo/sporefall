@@ -63,6 +63,7 @@ func apply_all() -> void:
 	_apply_bindings()
 	Juice.reduced_motion = data.reduced_motion
 	Palette.color_safe = data.color_safe_palette
+	Haptics.enabled = data.haptics
 	Events.setting_changed.emit(&"")
 
 
@@ -123,6 +124,14 @@ func set_color_safe_palette(enabled: bool) -> void:
 	data.color_safe_palette = enabled
 	Palette.color_safe = enabled
 	_changed(&"color_safe_palette")
+
+
+func set_haptics(on: bool) -> void:
+	data.haptics = on
+	Haptics.enabled = on
+	if on:
+		Haptics.play(Haptics.Kind.LIGHT)
+	_changed(&"haptics")
 
 
 ## Language in use right now ("en", "sk").
