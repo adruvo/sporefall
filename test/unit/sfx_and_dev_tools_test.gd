@@ -37,10 +37,82 @@ func test_presets_exist() -> void:
 		assert_int(stream.data.size()).is_greater(100)
 
 
-func test_game_sounds_chord_and_ambient_loop() -> void:
-	var sounds: Dictionary[StringName, AudioStream] = SfxSynth.game_sounds()
-	for sound: StringName in [&"nutrient", &"drop", &"cut", &"burst", &"colony", &"takeover"]:
-		assert_bool(sounds.has(sound)).is_true()
+## Loudest sample, mean level and constant offset of a stream, all 0 to 1.
+func _measure(stream: AudioStreamWAV) -> Vector3:
+	var peak: int = 0
+	var squares: float = 0.0
+	var sum: float = 0.0
+	@warning_ignore("integer_division")
+	var frames: int = stream.data.size() / 2
+	for frame: int in frames:
+		var sample: int = stream.data.decode_s16(frame * 2)
+		peak = maxi(peak, absi(sample))
+		squares += float(sample) * float(sample)
+		sum += float(sample)
+	return Vector3(float(peak), sqrt(squares / float(frames)), absf(sum / float(frames))) / 32767.0
+
+
+func test_every_game_sound_hits_its_level_without_clipping() -> void:
+	var sounds: Dictionary[StringName, AudioStream] = GameSounds.build()
+	assert_int(sounds.size()).is_equal(GameSounds.PEAKS.size())
+	for sound: StringName in sounds:
+		var stream: AudioStreamWAV = sounds[sound]
+		var level: Vector3 = _measure(stream)
+		var note: String = (
+			"%s: peak %.3f mean %.3f offset %.4f" % [sound, level.x, level.y, level.z]
+		)
+		assert_float(level.x).override_failure_message(note).is_less(0.75)
+		assert_float(level.x).override_failure_message(note).is_equal_approx(
+			GameSounds.PEAKS[sound], 0.03
+		)
+		# Neither a lone click nor a wall of noise.
+		assert_float(level.y / level.x).override_failure_message(note).is_between(0.04, 0.5)
+		assert_float(level.z).override_failure_message(note).is_less(0.02)
+		assert_float(stream.get_length()).is_between(0.05, 4.0)
+		assert_int(absi(stream.data.decode_s16(stream.data.size() - 2))).is_less(60)
+
+
+func test_beds_are_quiet_and_loop_without_a_click() -> void:
+	for stream: AudioStreamWAV in [SfxSynth.ambient_loop(4.0), SfxSynth.growth_loop(2.0)]:
+		var level: Vector3 = _measure(stream)
+		assert_float(level.x).is_between(0.2, 0.35)
+		assert_float(level.y).is_between(0.02, 0.2)
+		assert_float(level.z).is_less(0.02)
+		# The step over the seam is no bigger than the biggest step inside the loop.
+		var data: PackedByteArray = stream.data
+		@warning_ignore("integer_division")
+		var frames: int = data.size() / 2
+		var biggest: int = 0
+		for frame: int in range(1, frames):
+			biggest = maxi(
+				biggest, absi(data.decode_s16(frame * 2) - data.decode_s16(frame * 2 - 2))
+			)
+		var seam: int = absi(data.decode_s16(0) - data.decode_s16(data.size() - 2))
+		assert_int(seam).is_less_equal(biggest)
+
+
+func test_eat_chain_climbs_in_pitch() -> void:
+	var last: float = 0.0
+	for chain: int in range(1, RunFx.CHAIN_NOTES.size() + 1):
+		var pitch: float = RunFx.chain_pitch(chain)
+		assert_float(pitch).is_greater(last)
+		last = pitch
+	assert_float(RunFx.chain_pitch(1)).is_equal(1.0)
+
+
+func test_voices_mix_into_a_buffer() -> void:
+	var buffer: PackedFloat32Array = SfxSynth.silence(0.1)
+	SfxSynth.pluck(buffer, 0.0, 440.0, 0.1, 3.0)
+	SfxSynth.swish(buffer, 0.02, 0.5, 400.0, 4000.0, 3.0)
+	var mixed: PackedFloat32Array = SfxSynth.normalize(buffer, 0.5)
+	var peak: float = 0.0
+	for value: float in mixed:
+		peak = maxf(peak, absf(value))
+	assert_float(peak).is_equal_approx(0.5, 0.01)
+	assert_float(mixed[mixed.size() - 1]).is_equal(0.0)
+
+
+func test_chord_and_ambient_loop() -> void:
 	var chord: AudioStreamWAV = SfxSynth.chord([220.0, 330.0], 0.05)
 	assert_int(chord.data.size()).is_greater(100)
 	var loop: AudioStreamWAV = SfxSynth.ambient_loop(0.5)

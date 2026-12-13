@@ -21,3 +21,7 @@ __pycache__/
 *.jks
 steam_appid.txt
 config.vdf
+# GodotSteam binaries hold Valve's Steamworks redistributables: fetched, never committed
+# (tools/fetch_godotsteam.cmd, docs/steam-integration.md)
+addons/godotsteam/win64/
+addons/godotsteam/linux64/

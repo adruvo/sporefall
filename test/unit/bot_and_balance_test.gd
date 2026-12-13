@@ -3,6 +3,7 @@ extends GdUnitTestSuite
 ## and that the economy of the slice stays inside sane bounds over many seeds.
 
 const SEEDS: int = 8
+const STYLE_SEEDS: int = 5
 
 
 func test_bot_drops_steers_and_bursts() -> void:
@@ -70,7 +71,7 @@ func test_dish_one_takes_a_slice_worth_of_runs() -> void:
 		var runs: int = bot.consumed_on_run[DishDefs.DISH_AGAR]
 		counts.append(runs)
 		assert_int(runs).override_failure_message("seed %d: %d" % [seed_value, runs]).is_between(
-			9, 22
+			8, 14
 		)
 		assert_int(bot.log_lines.size()).is_equal(bot.runs_played)
 		# Income grows over the campaign: the late runs pay far more than the first ones.
@@ -84,8 +85,32 @@ func test_dish_one_takes_a_slice_worth_of_runs() -> void:
 	print("balance: runs to consume dish 1 per seed = ", counts)
 
 
+## Average number of runs a play style needs for dish 1.
+func _runs_needed(style: BotPlayer.Style) -> float:
+	var total: int = 0
+	for seed_value: int in STYLE_SEEDS:
+		var bot: CampaignBot = CampaignBot.new(seed_value + 100, style)
+		var data: Dictionary = SaveMigrations.defaults()
+		bot.play_until_consumed(data, DishDefs.DISH_AGAR, 30)
+		total += bot.runs_played
+	return float(total) / float(STYLE_SEEDS)
+
+
+func test_active_play_beats_watching_and_pruning_pulls_its_weight() -> void:
+	var passive: float = _runs_needed(BotPlayer.Style.PASSIVE)
+	var no_prune: float = _runs_needed(BotPlayer.Style.NO_PRUNE)
+	var active: float = _runs_needed(BotPlayer.Style.ACTIVE)
+	var note: String = (
+		"runs: passive %.1f, no prune %.1f, active %.1f" % [passive, no_prune, active]
+	)
+	print("balance: ", note)
+	assert_float(active).override_failure_message(note).is_less(passive * 0.8)
+	assert_float(active).override_failure_message(note).is_less(no_prune * 0.9)
+	assert_float(no_prune).override_failure_message(note).is_less(passive)
+
+
 func test_dish_two_is_harder_and_still_playable() -> void:
-	var bot: CampaignBot = CampaignBot.new(900)
+	var bot: CampaignBot = CampaignBot.new(101)
 	var data: Dictionary = SaveMigrations.defaults()
 	assert_bool(bot.play_until_consumed(data, DishDefs.DISH_AGAR, 30)).is_true()
 	SaveProfile.set_current_dish(data, DishDefs.DISH_UV)
@@ -95,9 +120,11 @@ func test_dish_two_is_harder_and_still_playable() -> void:
 	assert_bool(result.consumed).is_false()
 	assert_float(result.coverage).is_between(0.1, 0.89)
 	assert_int(result.earned).is_greater(50)
-	# With melanin and the dark rule bought it falls within a few more runs.
+	# It is a chapter, not a bonus round: several runs and its own mutations.
 	bot.spend(data)
-	assert_bool(bot.play_until_consumed(data, DishDefs.DISH_UV, 8)).is_true()
+	var before: int = bot.runs_played
+	assert_bool(bot.play_until_consumed(data, DishDefs.DISH_UV, 20)).is_true()
+	assert_int(bot.runs_played - before).is_greater_equal(3)
 	assert_int(SaveProfile.mutation_level(data, "melanin")).is_greater(0)
 
 

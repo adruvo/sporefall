@@ -78,7 +78,7 @@ HUD_DISH_NEXT,Dish >,Miska >
 HINT_DROP,Click the dish to drop your spore,Klikni do misky a zasaď výtrus
 HINT_STEER,Hold to pull the hyphae toward you,Drž a ťahaj hýfy k sebe
 HINT_BURST,Tap a thick patch to burst it into spores,Ťukni na hustý porast a rozprskne sa na výtrusy
-HINT_PRUNE,Swipe fast across branches to prune them and feed the rest,"Rýchlym ťahom odstrihni vetvy, nakŕmia ostatné"
+HINT_PRUNE,Swipe fast across old thick veins: the sap makes the edge surge,"Rýchlym ťahom prestrihni staré hrubé žily, miazga rozbehne okraj"
 HINT_RIVAL,Grow into the core of the rival colony to dissolve it,Prerasť do jadra cudzej kolónie a rozpustíš ju
 HINT_BUY,Buy,Kúpiť
 HINT_GROW,Start run,Spustiť beh
@@ -101,7 +101,6 @@ END_KICKER_DEMO,End of the demo,Koniec dema
 END_TITLE,Nothing left but you,"Nezostalo nič, len ty"
 END_TEXT_DEMO,"The first dish is yours. Four more wait in the full game: a UV chamber, stranger rivals, forty more mutations and a way out of the lab. Your progress carries over.","Prvá miska je tvoja. V plnej hre čakajú ďalšie štyri: UV komora, čudnejší súperi, štyridsať ďalších mutácií a cesta von z laboratória. Tvoj postup sa prenesie."
 END_TEXT_NEXT,The lab moved you to the UV chamber. A lamp sweeps the dish and burns what it touches. New mutations have awakened.,"Laboratórium ťa presunulo do UV komory. Lampa krúži nad miskou a spáli, čoho sa dotkne. Prebudili sa nové mutácie."
-END_TEXT_SLICE,This is as far as this build goes. More dishes are growing.,Táto verzia končí tu. Ďalšie misky už rastú.
 END_WISHLIST,Wishlist the full game,Pridať plnú hru na zoznam želaní
 END_NEXT_DISH,Enter the UV chamber,Vstúpiť do UV komory
 END_KEEP_GROWING,Keep growing,Rásť ďalej
@@ -131,11 +130,11 @@ NEWS_0_1,The lab noticed you: a rival culture was added.,Laboratórium si ťa v�
 NEWS_0_2,New in the dish: an antibiotic disc and a sugar crystal.,Nové v miske: antibiotický disk a kryštál cukru.
 NEWS_0_3,"The lab doubles down: two rivals, two antibiotic discs.","Laboratórium pritvrdilo: dvaja súperi, dva antibiotické disky."
 NEWS_0_4,Full containment: three aggressive rival cultures.,Úplná izolácia: tri agresívne cudzie kultúry.
-NEWS_1_0,The UV chamber. Stay out of the light.,UV komora. Drž sa mimo svetla.
-NEWS_1_1,The lamp burns hotter.,Lampa páli silnejšie.
-NEWS_1_2,More rivals moved into the chamber.,Do komory sa nasťahovali ďalší súperi.
-NEWS_1_3,The lamp burns hotter again.,Lampa páli ešte silnejšie.
-NEWS_1_4,The chamber is at full power.,Komora beží na plný výkon.
+NEWS_1_0,The UV chamber. The plates throw a shadow the lamp cannot reach.,UV komora. Za platňami je tieň a tam lampa nedosiahne.
+NEWS_1_1,Sun blooms. They open only in the light: grow over them and wait for the lamp.,"Slnečné kvety. Otvoria sa iba vo svetle: obrasť ich a počkaj na lampu."
+NEWS_1_2,Flash marks. Burst the marked patch before it is scorched and it throws extra spores.,Značky záblesku. Rozprskni označené miesto skôr než zhorí a vyletí viac výtrusov.
+NEWS_1_3,Light fed rivals. They rush while the lamp is on them and rest in the dark.,Svetlom živení súperi. Pod lampou sa ženú a v tme odpočívajú.
+NEWS_1_4,A second lamp. The dark now comes in two halves.,Druhá lampa. Tma má odteraz dve polovice.
 MUT_VIGOR_NAME,Hyphal vigor,Vitalita hýf
 MUT_VIGOR_DESC,Tips live longer before they tire.,Hroty vydržia rásť dlhšie.
 MUT_PACE_NAME,Rapid extension,Rýchly rast
@@ -187,10 +186,28 @@ MUT_PULL_DESC,Pulling bends tips harder and reaches farther.,Ťahanie stáča hr
 MUT_REGEN_NAME,Metabolism,Metabolizmus
 MUT_REGEN_DESC,Energy comes back faster.,Energia sa obnovuje rýchlejšie.
 MUT_CUT_NAME,Clean cut,Čistý rez
-MUT_CUT_DESC,Pruned mass feeds the remaining tips better and returns more energy.,Odstrihnutá hmota lepšie nakŕmi zvyšné hroty a vráti viac energie.
+MUT_CUT_DESC,A cut through old veins starts a longer surge and returns more energy.,Rez cez staré žily spustí dlhší príval a vráti viac energie.
 MUT_TIME_NAME,Slow clock,Pomalé hodiny
 MUT_TIME_DESC,The run lasts longer.,Beh trvá dlhšie.
 MUT_DARK_NAME,Photophobia,Fotofóbia
 MUT_DARK_DESC,Tips outside the lamp light grow half again as fast.,Hroty mimo svetla lampy rastú o polovicu rýchlejšie.
 MUT_MELANIN_NAME,Melanin,Melanín
 MUT_MELANIN_DESC,The lamp burns less of the colony.,Lampa spáli z kolónie menej.
+FX_SURGE,Surge!,Príval!
+FX_ESCAPE,Escaped!,Únik!
+MUT_PHOTO_NAME,Photosynthesis,Fotosyntéza
+MUT_PHOTO_DESC,Light that melanin holds back is not wasted: it refills your energy.,"Svetlo, ktoré melanín zadrží, nevyjde nazmar: dopĺňa ti energiu."
+MUT_NECTAR_NAME,Sun nectar,Slnečný nektár
+MUT_NECTAR_DESC,Sun blooms give more biomass.,Slnečné kvety dávajú viac biomasy.
+MUT_NOON_NAME,Long noon,Dlhé poludnie
+MUT_NOON_DESC,Sun blooms stay open longer after the light has passed.,Slnečné kvety ostanú po prechode svetla dlhšie otvorené.
+MUT_ASH_NAME,Ash spores,Popolové výtrusy
+MUT_ASH_DESC,Burnt mycelium may throw a spore that starts again somewhere else.,"Spálené mycélium môže vymrštiť výtrus, ktorý začne inde odznova."
+MUT_UMBRA_NAME,Wide umbra,Široký tieň
+MUT_UMBRA_DESC,Every plate throws a wider shadow.,Každá platňa vrhá širší tieň.
+MUT_CAPACITOR_NAME,Capacitor,Kondenzátor
+MUT_CAPACITOR_DESC,A flash that hits the colony charges it: full energy and a surge.,"Záblesk, ktorý zasiahne kolóniu, ju nabije: plná energia a príval."
+MUT_LENS_NAME,Biofilm lens,Biofilmová šošovka
+MUT_LENS_DESC,Your film bends the light away. Every lamp beam gets narrower.,Tvoj film ohýba svetlo preč. Lúč každej lampy sa zúži.
+END_TITLE_UV,You drink the light,Piješ svetlo
+END_TEXT_UV,The chamber is dark and the lamps are overgrown. Somewhere a door to a cold room stands open. That dish is still growing and comes in a later build.,"V komore je tma a lampy zarástli. Niekde ostali otvorené dvere do chladnej miestnosti. Tá miska ešte rastie a príde v ďalšej verzii."

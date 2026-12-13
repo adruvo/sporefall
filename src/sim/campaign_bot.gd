@@ -11,20 +11,22 @@ var earned_per_run: PackedInt32Array = PackedInt32Array()
 var coverage_per_run: PackedFloat32Array = PackedFloat32Array()
 
 var _seed: int = 0
+var _style: BotPlayer.Style = BotPlayer.Style.ACTIVE
 
 
-func _init(seed_value: int) -> void:
+func _init(seed_value: int, style: BotPlayer.Style = BotPlayer.Style.ACTIVE) -> void:
 	_seed = seed_value
+	_style = style
 
 
 ## Plays one run of the current dish with a bot and books it. Returns the result.
 func play_run(data: Dictionary) -> RunResult:
 	var dish: int = SaveProfile.current_dish(data)
-	var tier: int = DishDefs.tier_for_runs(SaveProfile.dish_runs(data, dish))
+	var tier: int = DishDefs.tier_for_runs(SaveProfile.dish_runs(data, dish), dish)
 	var params: RunParams = MutationRules.params(SaveProfile.mutation_levels(data))
 	var rng: SimRng = SimRng.new(_seed * 1000 + runs_played)
 	var sim: DishSim = DishSim.new(DishDefs.spec(dish, tier), params, rng)
-	var bot: BotPlayer = BotPlayer.new(SimRng.new(_seed * 7919 + runs_played))
+	var bot: BotPlayer = BotPlayer.new(SimRng.new(_seed * 7919 + runs_played), _style)
 	var guard: int = params.run_ticks + 10
 	while sim.phase != DishSim.Phase.ENDED and guard > 0:
 		guard -= 1

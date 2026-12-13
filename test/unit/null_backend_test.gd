@@ -254,3 +254,16 @@ func test_broken_storage_file_is_ignored() -> void:
 	var second: NullBackend = _backend(_path)
 	second.fetch_top(BOARD)
 	assert_int(_received.size()).is_equal(0)
+
+
+func test_store_page_and_rich_presence_are_local() -> void:
+	var backend: NullBackend = _backend()
+	assert_bool(backend.open_store_page()).is_false()
+	assert_bool(backend.set_rich_presence("status", "Menu")).is_true()
+	assert_str(backend.rich_presence()["status"]).is_equal("Menu")
+	backend.clear_rich_presence()
+	assert_dict(backend.rich_presence()).is_empty()
+	var base: PlatformBackend = PlatformBackend.new()
+	assert_bool(base.open_store_page()).is_false()
+	assert_bool(base.set_rich_presence("a", "b")).is_false()
+	base.clear_rich_presence()

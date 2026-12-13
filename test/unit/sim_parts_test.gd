@@ -43,6 +43,7 @@ func test_dish_defs_tiers_escalate() -> void:
 	assert_int(DishDefs.tier_for_runs(0)).is_equal(0)
 	assert_int(DishDefs.tier_for_runs(3)).is_equal(1)
 	assert_int(DishDefs.tier_for_runs(500)).is_equal(DishDefs.MAX_TIER)
+	assert_int(DishDefs.tier_for_runs(3, DishDefs.DISH_UV)).is_equal(3)
 	var first: DishSpec = DishDefs.spec(DishDefs.DISH_AGAR, 0)
 	var last: DishSpec = DishDefs.spec(DishDefs.DISH_AGAR, 99)
 	assert_int(first.rivals).is_equal(0)
@@ -123,9 +124,11 @@ func test_rivals_grow_up_to_their_cap_and_bite_mycelium() -> void:
 			grid.set_mycelium(cell, 0, 0)
 	var mycelium_before: int = grid.mycelium_cells
 	var rivals_before: int = grid.rival_cells
-	var front: CellQueue = CellQueue.new(DishGrid.CELLS)
+	var chamber: UvChamber = UvChamber.new(
+		grid, spec, RunParams.new(), DishContent.new(), SimRng.new(4), SimEvents.new()
+	)
 	for tick: int in 3000:
-		threats.step(front)
+		threats.step(chamber)
 	assert_int(grid.rival_cells).is_greater(rivals_before)
 	assert_int(grid.mycelium_cells).is_less(mycelium_before)
 	var cap: int = int(float(grid.dish_cells) * DishThreats.COLONY_CAP_SHARE)
@@ -152,36 +155,3 @@ func test_kill_colony_clears_or_joins() -> void:
 	assert_int(grid.tex_b[joined[0] * 4 + 2]).is_equal(255)
 	assert_int(threats.colonies_alive).is_equal(0)
 	assert_int(grid.rival_cells).is_equal(0)
-
-
-func test_uv_lamp_turns_and_burns_only_inside_its_wedge() -> void:
-	var spec: DishSpec = DishDefs.spec(DishDefs.DISH_UV, 0)
-	spec.rivals = 0
-	spec.antibiotics = 0
-	var parts: Array = _threats(spec)
-	var grid: DishGrid = parts[0]
-	var threats: DishThreats = parts[1]
-	for cell: int in DishGrid.CELLS:
-		grid.set_mycelium(cell, 0, 0)
-	var full: int = grid.mycelium_cells
-	var start_angle: float = threats.uv_angle
-	var middle: Vector2 = Vector2(DishGrid.CENTER, DishGrid.CENTER)
-	var inside: Vector2 = middle + Vector2.RIGHT.rotated(start_angle) * 40.0
-	var outside: Vector2 = middle + Vector2.RIGHT.rotated(start_angle + PI) * 40.0
-	assert_bool(threats.in_uv(inside.x, inside.y)).is_true()
-	assert_bool(threats.in_uv(outside.x, outside.y)).is_false()
-	var front: CellQueue = CellQueue.new(DishGrid.CELLS)
-	for tick: int in 20:
-		threats.step(front)
-	assert_float(threats.uv_angle).is_not_equal(start_angle)
-	assert_int(grid.mycelium_cells).is_less(full)
-	assert_int(front.count).is_greater(0)
-	assert_int(grid.kind[DishGrid.index_of(outside.x, outside.y)]).is_equal(DishGrid.MYCELIUM)
-	threats.uv_resist = 1.0
-	var held: int = grid.mycelium_cells
-	for tick: int in 20:
-		threats.step(front)
-	assert_int(grid.mycelium_cells).is_equal(held)
-	var dark: Array = _threats(DishDefs.spec(DishDefs.DISH_AGAR, 0))
-	var dark_threats: DishThreats = dark[1]
-	assert_bool(dark_threats.in_uv(100.0, 96.0)).is_false()

@@ -21,9 +21,20 @@ func test_steam_that_fails_to_init_falls_back() -> void:
 	assert_bool(steam.calls.has("steamInitEx")).is_true()
 
 
-func test_this_build_has_no_steam_extension() -> void:
-	# The repository never bundles GodotSteam, so the real factory must pick the fallback.
-	assert_bool(PlatformFactory.steam_available()).is_false()
+func test_no_steam_switch() -> void:
+	assert_bool(PlatformFactory.steam_disabled(PackedStringArray(), "")).is_false()
+	assert_bool(PlatformFactory.steam_disabled(PackedStringArray(["--no-steam"]), "")).is_true()
+	assert_bool(PlatformFactory.steam_disabled(PackedStringArray(["--x"]), "1")).is_true()
+	assert_bool(PlatformFactory.steam_disabled(PackedStringArray(["--x"]), "0")).is_false()
+
+
+func test_test_runs_use_the_null_backend() -> void:
+	# CI has no Steam client. Locally the runner sets NO_STEAM=1 (tools/run_tests.cmd)
+	# so unit tests never touch the player's real Steam account.
+	var disabled: bool = OS.get_environment(PlatformFactory.NO_STEAM_ENVIRONMENT) == "1"
+	if not disabled and PlatformFactory.steam_available():
+		# Started by hand with Steam allowed: nothing to assert about the real client.
+		return
 	assert_object(PlatformFactory.create(480, "")).is_instanceof(NullBackend)
 	assert_object(Platform.backend).is_instanceof(NullBackend)
 	assert_object(Platform.iap).is_instanceof(NullIap)

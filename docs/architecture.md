@@ -35,17 +35,22 @@ tests run thousands of ticks in milliseconds.
 ## The dish sim
 
 ```
-DishSim            one run: phases, tips, mat spread, nutrients, chain, zaps, payout
+DishSim            one run: phases, tips, mat spread, nutrients, payout
   DishGrid         192 x 192 cells in packed arrays plus the two RGBA8 buffers the shader reads
-  DishThreats      rival colonies (growth, bite, tough core), antibiotics, the UV lamp
+  VeinTree         which cells carry the colony: cheapest paths from the first spore, sliced per tick
+  Pruner           what a cut is worth, the surge after it, where a shoot breaks out
+  ChainReaction    finds food for tips that smell, queues the jumps of the chain mutation
+  DishThreats      rival colonies (growth, bite, tough core), antibiotics
+  UvChamber        dish 2: lamps, plate shadows, sun blooms, flash marks
   SporeCloud       spores in flight after a burst
   SimEvents        what happened this tick, for sound and effects; the view clears it
   CellQueue        ring queue of frontier cells without duplicates
+Overgrowth         after the run: the colony grows over the rest of the dish for the takeover
 DishSpec / DishLayout / DishContent   what a dish holds at a tier and where it is placed
 RunParams          every number and rule switch of a run; MutationRules.params builds it
 MutationRules      costs, reachability in the web, effect texts
 RunResult          what a finished run pays and which records it can beat
-BotPlayer / CampaignBot   a scripted player for the balance tests and the menu dish
+BotPlayer / CampaignBot   a scripted player (passive, no prune, active) for balance and the menu dish
 ```
 
 Growth has two parts. Hyphal tips are agents that walk, branch, tire and eat; they give the
@@ -54,8 +59,19 @@ fills in a mat at a rate that grows with the size of the colony, which is what m
 run cover the dish. Data lives in `src/data/`: `DishDefs` (dishes and tiers) and
 `MutationDefs` (the web).
 
+Channels of the two textures, the only data the shader gets per cell:
+
+| | R | G | B | A |
+| --- | --- | --- | --- | --- |
+| `tex_a` | mycelium | rival | antibiotic | scar of an eaten nutrient |
+| `tex_b` | way to the first spore | birth time | symbiont | vein strength |
+
+`tex_b` is zero without mycelium, so a blurred channel divided by the blurred mycelium has
+no seam at the edge. Both textures are full: a new value needs a channel that can be shared.
+
 The view (`src/game/`) is `Game` (input, loop, flow), `DishView` (uploads the two buffers
-and runs `dish.gdshader`), `DishOverlay` (nodes, tips, spores, rings, numbers, pointer),
+and runs `dish.gdshader`), `ChamberLayer` (lamps, plates, blooms, flash
+marks of dish 2), `DishOverlay` (nodes, tips, spores, rings, numbers, pointer),
 `RunFx` (turns `SimEvents` into sound, shake and particles), `GameHud`, `RunSummary`,
 `MutationWeb` and `EndScreen`. `GestureReader` in `src/core/` turns one pointer into the
 three verbs: hold = pull, fast swipe = cut, short tap = burst.
@@ -70,7 +86,7 @@ Order in `project.godot` matters (later ones use earlier ones).
 | `Settings` | `src/autoload/settings.gd` | Loads `user://settings.cfg` into `SettingsData`, applies it at boot and on change. |
 | `Platform` | `src/autoload/platform.gd` | Owns `backend`, `iap`, `entitlements`. Pumps SDK callbacks. |
 | `Save` | `src/autoload/save.gd` | Holds the loaded save dictionary; files are handled by `SaveStore`. |
-| `Audio` | `src/autoload/audio.gd` | Pooled SFX and UI players, music player, automatic button sounds. |
+| `Audio` | `src/autoload/audio.gd` | Pooled SFX and UI players, two ambient beds, limiter, automatic button sounds. `GameSounds` and `SfxSynth` build the sounds on a worker thread at boot. |
 | `InputHints` | `src/autoload/input_hints.gd` | Tracks the last used device for glyph hints. |
 | `SceneRouter` | `src/autoload/scene_router.gd` | Scene changes with a fade, global toast, dev tools hook. |
 
@@ -159,5 +175,6 @@ are stored as `InputEvent` objects in the config file, only for actions the play
 ## Dev tools
 
 `DevTools` reads arguments after `--` and attaches a tool node from `tools/`:
-`--autoplay=smoke` (scripted playtest with screenshots) and `--bench=N` (performance bench).
+`--autoplay=smoke` (scripted playtest with screenshots; `late` and `uv` play one late run of
+dish 1 or 2) and `--bench=N` (performance bench).
 The `tools/`, `test/`, `docs/`, `ci/` folders and gdUnit4 are excluded from exports.

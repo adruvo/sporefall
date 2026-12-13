@@ -48,6 +48,32 @@ static func rival() -> Color:
 	return Color("ff8a1e") if color_safe else Color("ff3d9a")
 
 
+## The colony, the gel and the glass have their own colors in every dish: luminous teal on
+## dark green agar first, then fluorescent lime on violet agar under the lamp.
+static func mycelium(dish: int) -> Color:
+	return Color("a4f23c") if dish == 1 else MYCELIUM
+
+
+static func mycelium_hot(dish: int) -> Color:
+	return Color("fbffd0") if dish == 1 else MYCELIUM_HOT
+
+
+static func mycelium_deep(dish: int) -> Color:
+	return Color("0f4a3c") if dish == 1 else Color("06404e")
+
+
+static func agar(dish: int) -> Color:
+	return Color("1a0d33") if dish == 1 else AGAR
+
+
+static func room(dish: int) -> Color:
+	return Color("2b1a55") if dish == 1 else BACKGROUND_GLOW
+
+
+static func glass(dish: int) -> Color:
+	return Color("b59cff") if dish == 1 else Color("8cd9d9")
+
+
 ## Color of one arm of the mutation web.
 static func arm(index: int) -> Color:
 	match index:

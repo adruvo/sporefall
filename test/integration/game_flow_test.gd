@@ -248,7 +248,7 @@ func test_consuming_dish_one_ends_the_slice_and_unlocks_dish_two() -> void:
 	web.close()
 	await runner.simulate_frames(3)
 	assert_int(game.sim().spec.dish).is_equal(DishDefs.DISH_UV)
-	assert_float(game.sim().spec.uv_width).is_greater(0.0)
+	assert_float(game.sim().chamber.width).is_greater(0.0)
 
 
 func test_demo_ends_with_the_wishlist_screen_and_stays_on_dish_one() -> void:

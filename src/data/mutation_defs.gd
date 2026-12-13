@@ -1,6 +1,7 @@
 class_name MutationDefs
 extends RefCounted
-## The mutation web of the slice: 29 nodes on five arms. 1.0 is planned at about 70.
+## The mutation web of the slice: 36 nodes on five arms, nine of them awake only from the
+## second dish on. 1.0 is planned at about 70.
 ## Rule nodes change how the colony behaves; the others scale a number per level.
 
 const P: MutationDef.Unit = MutationDef.Unit.PERCENT
@@ -60,8 +61,15 @@ static func _build() -> void:
 	_add("regen", K, 2.0, 0.27, ["energy"], 2, 32, 2.0, P, 50.0)
 	_add("cut", K, 3.0, -0.3, ["pull"], 2, 38, 2.0, P, 50.0)
 	_add("time", K, 3.0, 0.3, ["regen"], 2, 90, 2.4, S, 5.0)
-	_add("dark", G, 3.85, -0.05, ["fork"], 1, 260, 1.0, R, 0.0).dish_required = 1
-	_add("melanin", W, 3.85, 0.3, ["resist"], 2, 220, 2.0, P, 35.0).dish_required = 1
+	_add("dark", G, 3.85, -0.05, ["fork"], 1, 520, 1.0, R, 0.0).dish_required = 1
+	_add("melanin", W, 3.85, 0.3, ["resist"], 2, 440, 2.0, P, 30.0).dish_required = 1
+	_add("photo", G, 3.85, 0.3, ["mat"], 1, 600, 1.0, R, 0.0).dish_required = 1
+	_add("nectar", F, 3.85, -0.2, ["combo", "chain"], 2, 320, 2.0, P, 60.0).dish_required = 1
+	_add("noon", F, 3.85, 0.15, ["chain", "rich"], 2, 260, 2.0, S, 2.0).dish_required = 1
+	_add("ash", O, 3.85, 0.3, ["twin"], 1, 560, 1.0, R, 0.0).dish_required = 1
+	_add("umbra", W, 3.85, -0.3, ["symbiosis"], 2, 340, 2.0, P, 40.0).dish_required = 1
+	_add("capacitor", K, 3.85, -0.3, ["cut"], 1, 640, 1.0, R, 0.0).dish_required = 1
+	_add("lens", K, 3.85, 0.3, ["time"], 2, 480, 2.0, P, 15.0).dish_required = 1
 
 
 static func _add(

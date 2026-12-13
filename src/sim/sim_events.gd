@@ -17,6 +17,14 @@ enum Kind {
 	CONSUMED,
 	BITE,
 	TIME_UP,
+	## Sap freed by a cut reached the edge: from the cut to the new tip.
+	SHOOT,
+	## A cut that started a surge. value is the sap it freed.
+	SURGE,
+	BLOOM,
+	FLASH_MARK,
+	FLASH,
+	ESCAPE,
 }
 
 const STRIDE: int = 5

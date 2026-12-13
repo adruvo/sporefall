@@ -10,16 +10,19 @@ const DISH_COUNT: int = 2
 const MAX_TIER: int = 4
 ## Runs on a dish after which each tier starts.
 const TIER_RUNS: PackedInt32Array = [0, 2, 4, 7, 10]
+## The colony is strong by then, so the second dish shows its hazards faster.
+const TIER_RUNS_UV: PackedInt32Array = [0, 1, 2, 3, 5]
 
 
 static func name_key(dish: int) -> String:
 	return "DISH_NAME_%d" % clampi(dish, 0, DISH_COUNT - 1)
 
 
-static func tier_for_runs(runs: int) -> int:
+static func tier_for_runs(runs: int, dish: int = DISH_AGAR) -> int:
 	var tier: int = 0
-	for index: int in TIER_RUNS.size():
-		if runs >= TIER_RUNS[index]:
+	var steps: PackedInt32Array = TIER_RUNS_UV if dish == DISH_UV else TIER_RUNS
+	for index: int in steps.size():
+		if runs >= steps[index]:
 			tier = index
 	return tier
 
@@ -60,14 +63,19 @@ static func _fill_uv(result: DishSpec) -> void:
 	result.nutrients_small = 9 + tier
 	result.nutrients_medium = 5
 	result.nutrients_large = 3
-	result.crystals = 2 + mini(tier, 2)
-	result.rivals = 2 + mini(tier, 2)
+	result.crystals = [1, 1, 2, 2, 3][tier]
+	result.rivals = [1, 1, 2, 3, 3][tier]
 	result.rival_radius = 6.5
-	result.rival_growth = 0.8 + 0.2 * float(tier)
+	result.rival_growth = [0.8, 0.8, 1.0, 2.2, 2.6][tier]
 	result.rival_bite = 0.14
-	result.antibiotics = 2
-	result.antibiotic_radius = 9.0
-	result.uv_width = 0.85
+	result.light_rivals = tier >= 3
+	result.antibiotics = 1
+	result.antibiotic_radius = 8.0
+	result.shades = 3
+	result.blooms = [0, 3, 3, 4, 5][tier]
+	result.flash_period = [0, 0, 210, 190, 170][tier]
+	result.uv_lamps = 1 if tier < 4 else 2
+	result.uv_width = 0.85 if tier < 4 else 0.5
 	result.uv_speed = 0.011
-	result.uv_burn = 110.0 + 8.0 * float(tier)
+	result.uv_burn = 330.0 + 30.0 * float(tier)
 	result.goal = 0.9

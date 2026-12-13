@@ -131,9 +131,14 @@ func test_inventory_iap_over_fake_steam() -> void:
 	var platform: PlatformBackend = PlatformFactory.select(steam, 480, "")
 	var iap: PlatformInventoryIap = PlatformInventoryIap.new(platform, ITEMS)
 	_watch(iap)
+	for index: int in 3:
+		platform.tick()
 	iap.request_products()
+	platform.tick()
 	assert_int(_products.size()).is_equal(1)
 	iap.purchase("cosmetic_pack_1")
+	for index: int in 4:
+		platform.tick()
 	assert_array(_finished).is_equal([["cosmetic_pack_1", true]])
 	assert_bool(iap.owns("cosmetic_pack_1")).is_true()
 	assert_str(iap.backend_name()).is_equal("inventory:steam")
@@ -224,4 +229,6 @@ func test_game_config_ids_are_consistent() -> void:
 	assert_str(GameConfig.GAME_ID).is_not_empty()
 	assert_str(GameConfig.LEADERBOARD_DAILY).is_not_empty()
 	assert_int(GameConfig.STEAM_APP_ID).is_greater(0)
+	assert_bool(GameConfig.platform_writes_allowed(480)).is_false()
+	assert_bool(GameConfig.platform_writes_allowed(1234560)).is_true()
 	assert_array(Array(GameConfig.SUPPORTED_LOCALES)).contains(["en", "sk"])

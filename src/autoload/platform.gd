@@ -39,6 +39,12 @@ func _notification(what: int) -> void:
 		backend.shutdown()
 
 
+## Also covers get_tree().quit(), which sends no close request. shutdown() may run twice.
+func _exit_tree() -> void:
+	if backend != null:
+		backend.shutdown()
+
+
 ## Steam builds sell items through the Steam Inventory Service. Everything else gets the
 ## local stand-in until a store adapter for that platform is added (see docs/release.md).
 func _create_iap() -> IapBackend:

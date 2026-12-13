@@ -4,6 +4,7 @@ extends Node
 ## with vsync off. Prints frame times and the cost of one sim step.
 ##
 ## Run: tools\bench.cmd 900          (or: godot --path . -- --bench=900)
+##      tools\bench.cmd 900uv        the same for dish 2 with two lamps
 ## Works with --headless too (then only script time is measured, nothing is drawn).
 
 const WARMUP_FRAMES: int = 60
@@ -68,7 +69,8 @@ func _start_run() -> void:
 	var levels: Dictionary[String, int] = {}
 	for def: MutationDef in MutationDefs.all():
 		levels[def.id] = def.max_level
-	var spec: DishSpec = DishDefs.spec(DishDefs.DISH_AGAR, DishDefs.MAX_TIER)
+	var dish: int = DishDefs.DISH_UV if argument.ends_with("uv") else DishDefs.DISH_AGAR
+	var spec: DishSpec = DishDefs.spec(dish, DishDefs.MAX_TIER)
 	# The goal is out of reach so the dish stays full and busy until the clock ends.
 	spec.goal = 2.0
 	_sim = DishSim.new(spec, MutationRules.params(levels), SimRng.new(42 + _runs))

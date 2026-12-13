@@ -98,17 +98,23 @@ test/fixtures/       saves/v1.json ... one file per save version, broken files, 
 `test/unit/bot_and_balance_test.gd` plays whole campaigns headless with `CampaignBot`
 (a `BotPlayer` that drops, pulls toward food and bursts, and buys the cheapest mutation
 after every run) over 8 seeds and asserts: the first run pays enough for a first purchase,
-dish 1 is consumed after 9 to 22 runs (13 to 14 measured), income grows at least threefold
-over the campaign, dish 2 holds a fresh colony back and falls once its own mutations are
-bought, and the same seed gives the same campaign. `tools/balance_probe.gd` prints every
-run of three campaigns for tuning:
+dish 1 is consumed after 8 to 14 runs (10 to 11 measured), active play (prune, pull, burst)
+needs less than 80 percent of the runs of passive play and less than 90 percent of the same
+play without pruning (10.6, 15.0 and 13.6 measured over 5 seeds), income grows at least threefold
+over the campaign, dish 2 holds a fresh colony back and takes at least three runs (5 to 9
+measured), and the same seed gives the same campaign. `tools/balance_probe.gd` prints the
+runs each play style needs over six seeds (`--runs` lists every run, takes a few minutes):
 
 ```
-godot --headless --path . -s res://tools/balance_probe.gd
+godot --headless --path . -s res://tools/balance_probe.gd -- --runs
 ```
 
-A bot is not a player. It never prunes and it steers without thinking ahead, so a person
+A bot is not a player. It picks the best of a few random cuts and steers without thinking
+ahead, so a person
 who plays well is faster than these numbers and a person who only watches is slower.
+
+Test runs set `NO_STEAM=1` and never use a real Steam account. The real client is checked
+by hand with `tools\steam_check.cmd` (see `docs/steam-integration.md`).
 
 ## Coverage report
 
@@ -128,6 +134,8 @@ a floor, not a proof: it shows that a test exists, not that the test is good.
 ```
 tools\autoplay.cmd                 1920x1080, screenshots in out\autoplay
 tools\autoplay.cmd 1280x800        Steam Deck size
+tools\autoplay.cmd 1920x1080 late  only a late run of dish 1 and its takeover
+tools\autoplay.cmd 1920x1080 uv    only a late run of dish 2
 tools\screenshots.cmd              1920x1080, 1280x800, 2560x1080 into out\screens\<size>
 ```
 
@@ -151,14 +159,17 @@ To cover a new screen add steps to `_smoke()` or a new scenario function.
 
 ```
 tools\bench.cmd 3000
+tools\bench.cmd 3000uv      dish 2 with two lamps
 ```
 
 `tools/bench.gd` plays a fully mutated colony on the hardest tier of dish 1 with the bot,
 steps the sim at its real rate, draws it through the dish shader and prints average, p95,
 p99 and worst frame time, the cost of one sim step and `Performance` monitors. Vsync is
 turned off for the run. Measured on the development PC at 1920x1080, 20000 frames:
-frame 1.04 ms average, 1.75 ms p95, 2.63 ms p99, 6.6 ms worst; one sim step 0.27 ms
-average, 2.5 ms worst (the budget for 60 fps is 16.7 ms). Run it again after any change to
+frame 1.18 ms average, 2.04 ms p95, 3.07 ms p99, 12.2 ms worst; one sim step 0.89 ms
+average, 3.8 ms worst. Dish 2: frame 2.75 ms average, 4.57 ms p95, 5.83 ms p99, 10.5 ms
+worst; one sim step 1.44 ms average, 3.9 ms worst (the budget for 60 fps is 16.7 ms).
+Run it again after any change to
 `DishSim`, `DishView` or the shader and update the numbers here.
 
 ## CI

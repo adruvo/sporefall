@@ -44,7 +44,7 @@ func _ready() -> void:
 	column.add_child(kicker)
 	var title: Label = Label.new()
 	title.theme_type_variation = &"HeaderLabel"
-	title.text = "END_TITLE"
+	title.text = "END_TITLE_UV" if _dish == DishDefs.DISH_UV else "END_TITLE"
 	title.add_theme_color_override("font_color", Palette.ACCENT)
 	column.add_child(title)
 	var text: Label = Label.new()
@@ -53,7 +53,7 @@ func _ready() -> void:
 	if demo:
 		text.text = "END_TEXT_DEMO"
 	else:
-		text.text = "END_TEXT_NEXT" if has_next else "END_TEXT_SLICE"
+		text.text = "END_TEXT_NEXT" if has_next else "END_TEXT_UV"
 	column.add_child(text)
 	var buttons: HBoxContainer = HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 20)

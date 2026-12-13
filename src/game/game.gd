@@ -7,7 +7,7 @@ extends Control
 enum Mode { READY, RUNNING, TAKEOVER, SUMMARY }
 
 const PAD_SPEED: float = 80.0
-const TAKEOVER_SECONDS: float = 2.8
+const TAKEOVER_SECONDS: float = 4.0
 const SUMMARY_DELAY: float = 0.7
 const STEER_HINT_SECONDS: float = 1.2
 
@@ -23,6 +23,7 @@ var _pad_mode: bool = false
 var _pad_cursor: Vector2 = Vector2(DishGrid.CENTER, DishGrid.CENTER)
 var _pointer: Vector2 = Vector2(DishGrid.CENTER, DishGrid.CENTER)
 var _takeover_time: float = 0.0
+var _overgrowth: Overgrowth
 var _steered_seconds: float = 0.0
 var _result: RunResult
 var _beaten: PackedStringArray = PackedStringArray()
@@ -30,15 +31,16 @@ var _was_consumed_before: bool = false
 var _pause_menu: PauseMenu
 var _leaving: bool = false
 
+var _backdrop: Backdrop
 var _content: Control
 var _view: DishView
 var _hud: GameHud
 
 
 func _ready() -> void:
-	var backdrop: Backdrop = Backdrop.new()
-	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(backdrop)
+	_backdrop = Backdrop.new()
+	_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_backdrop)
 	_content = Control.new()
 	_content.name = "Content"
 	_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -73,12 +75,18 @@ func _process(delta: float) -> void:
 			_takeover_time += delta
 			var share: float = clampf(_takeover_time / TAKEOVER_SECONDS, 0.0, 1.0)
 			_view.takeover = share
+			for tick: int in _ticker.advance(delta):
+				_overgrowth.step(int((0.62 - share) * TAKEOVER_SECONDS * DishSim.TICKS_PER_SECOND))
+			if share > 0.4:
+				_hud.fade_banner()
+			_view.ticks_after = _overgrowth.tick - _sim.ticks
 			if not Juice.reduced_motion:
 				_shake.add_trauma(delta * 1.2 * (1.0 - share))
 			if share >= 1.0:
 				_show_summary()
 	_shake.strength = Settings.data.screen_shake
 	_view.shake_offset = _shake.update(delta)
+	Audio.set_growth(_sim.grid.coverage() if _mode == Mode.RUNNING else 0.0)
 	_hud.refresh(_sim, SaveProfile.biomass(Save.data))
 	_update_pointer()
 
@@ -198,8 +206,9 @@ func _max_dish() -> int:
 
 func _new_run() -> void:
 	_dish = mini(SaveProfile.current_dish(Save.data), _max_dish())
+	_backdrop.dish = _dish
 	var dish_runs: int = SaveProfile.dish_runs(Save.data, _dish)
-	var tier: int = DishDefs.tier_for_runs(dish_runs)
+	var tier: int = DishDefs.tier_for_runs(dish_runs, _dish)
 	var params: RunParams = MutationRules.params(SaveProfile.mutation_levels(Save.data))
 	var seed_value: int = hash([GameConfig.GAME_ID, SaveProfile.runs(Save.data), _dish])
 	_sim = DishSim.new(DishDefs.spec(_dish, tier), params, SimRng.new(seed_value))
@@ -338,22 +347,17 @@ func _on_run_ended() -> void:
 	_result = RunResult.from_sim(_sim)
 	_beaten = SaveProfile.record_run(Save.data, _result)
 	Save.save_game()
-	Platform.backend.add_stat_int(GameConfig.STAT_RUNS, 1)
-	Platform.backend.add_stat_int(GameConfig.STAT_BIOMASS, _result.earned)
-	if _result.consumed:
-		Platform.backend.unlock_achievement(GameConfig.ACHIEVEMENT_FIRST_DISH)
-	Platform.backend.store_stats()
+	_report_to_platform()
 	if _result.consumed:
 		_mode = Mode.TAKEOVER
 		_takeover_time = 0.0
+		_overgrowth = Overgrowth.new(_sim.grid, _sim.origin, _sim.ticks)
 		_shake.add_trauma(1.0)
 		HitStop.trigger(get_tree(), 0.12)
 		Audio.play_sfx(&"takeover")
 		_hud.show_banner("BANNER_CONSUMED", Palette.MYCELIUM_HOT)
 		var middle: Vector2 = Vector2(DishGrid.CENTER, DishGrid.CENTER)
-		for ring: int in 4:
-			_view.overlay.add_ring(middle, 60.0 + 30.0 * float(ring), Palette.ACCENT_BRIGHT, 1.6)
-		_view.overlay.add_sparks(middle, 160, Palette.MYCELIUM_HOT, 90.0)
+		_view.overlay.add_sparks(middle, 160, Palette.mycelium_hot(_dish), 90.0)
 		return
 	_mode = Mode.SUMMARY
 	Audio.play_sfx(&"time_up")
@@ -361,6 +365,16 @@ func _on_run_ended() -> void:
 	await get_tree().create_timer(SUMMARY_DELAY, true, false, true).timeout
 	if not _leaving:
 		_show_summary()
+
+
+func _report_to_platform() -> void:
+	if not GameConfig.platform_writes_allowed():
+		return
+	Platform.backend.add_stat_int(GameConfig.STAT_RUNS, 1)
+	Platform.backend.add_stat_int(GameConfig.STAT_BIOMASS, _result.earned)
+	if _result.consumed:
+		Platform.backend.unlock_achievement(GameConfig.ACHIEVEMENT_FIRST_DISH)
+	Platform.backend.store_stats()
 
 
 func _show_summary() -> void:

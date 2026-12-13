@@ -5,6 +5,9 @@ extends Control
 
 const ORB_COUNT: int = 7
 
+## Which dish stands on the bench, it tints the light in the room.
+var dish: int = 0
+
 var _time: float = 0.0
 var _orbs: Array[Vector3] = []
 var _glow: GradientTexture2D
@@ -38,8 +41,8 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Palette.BACKGROUND)
 	var big: float = maxf(size.x, size.y)
-	_draw_glow(Vector2(size.x * 0.78, size.y * 0.3), big * 0.6, Color(Palette.BACKGROUND_GLOW, 0.9))
-	_draw_glow(Vector2(size.x * 0.1, size.y * 1.0), big * 0.45, Color(Palette.MYCELIUM, 0.06))
+	_draw_glow(Vector2(size.x * 0.78, size.y * 0.3), big * 0.6, Color(Palette.room(dish), 0.9))
+	_draw_glow(Vector2(size.x * 0.1, size.y * 1.0), big * 0.45, Color(Palette.mycelium(dish), 0.06))
 	for index: int in _orbs.size():
 		var orb: Vector3 = _orbs[index]
 		var phase: float = _time * 0.12 * orb.z + float(index) * 1.7
@@ -47,7 +50,7 @@ func _draw() -> void:
 			(0.42 + orb.x * 0.6 + sin(phase) * 0.03) * size.x,
 			(orb.y + cos(phase * 0.8) * 0.05) * size.y
 		)
-		var color: Color = Palette.nutrient() if index % 3 == 0 else Palette.MYCELIUM
+		var color: Color = Palette.nutrient() if index % 3 == 0 else Palette.glass(dish)
 		_draw_glow(center, 60.0 + orb.z * 150.0, Color(color, 0.1))
 		draw_circle(center, 3.0 + orb.z * 5.0, Color(color, 0.55), true, -1.0, true)
 

@@ -1,0 +1,97 @@
+class_name Pruner
+extends RefCounted
+## What a cut is worth. Old mycelium holds sap and veins hold twice as much; young growth
+## holds none. Every SAP_PER_SHOOT of freed sap pushes a new tip out of the growing edge
+## and starts a surge in which the whole colony grows faster. A cut cell has to grow back
+## and age before it pays again, so hacking at one spot is worth nothing.
+
+const RIPE_TICKS: int = 90
+const VEIN_FLOW: int = 40
+const SAP_PER_SHOOT: int = 9
+const SURGE_PER_SHOOT: float = 26.0
+const MAX_SURGE: float = 210.0
+const SPREAD_BOOST: float = 2.0
+const SPEED_BOOST: float = 1.3
+const BLADE: float = 1.3
+
+## Ticks of surge that are left.
+var surge: float = 0.0
+## Sap freed since the last shoot.
+var sap: int = 0
+## Sap freed in the whole run.
+var total_sap: int = 0
+
+var _grid: DishGrid
+var _feed: float = 1.0
+
+
+func _init(grid: DishGrid, feed: float) -> void:
+	_grid = grid
+	_feed = feed
+
+
+func is_surging() -> bool:
+	return surge > 0.0
+
+
+func step() -> void:
+	surge = maxf(surge - 1.0, 0.0)
+
+
+## Sap in one cell: 0 when it is young or not mycelium.
+func sap_of(cell: int, tick: int) -> int:
+	if _grid.age_of(cell, tick) < RIPE_TICKS:
+		return 0
+	return 2 if _grid.flow[cell] >= VEIN_FLOW else 1
+
+
+## Mycelium cells under a stroke, each once.
+func cells_under(from: Vector2, to: Vector2) -> PackedInt32Array:
+	var found: PackedInt32Array = PackedInt32Array()
+	var samples: int = maxi(ceili(from.distance_to(to) * 1.5), 1)
+	for sample: int in samples + 1:
+		var at: Vector2 = from.lerp(to, float(sample) / float(samples))
+		for cell: int in _grid.cells_in_circle(at.x, at.y, BLADE):
+			if _grid.kind[cell] == DishGrid.MYCELIUM and not found.has(cell):
+				found.append(cell)
+	return found
+
+
+## Sap a stroke would free, for the bot and the blade preview.
+func worth(from: Vector2, to: Vector2, tick: int) -> int:
+	var total: int = 0
+	for cell: int in cells_under(from, to):
+		total += sap_of(cell, tick)
+	return total
+
+
+## Books the sap of the cut cells. Call before they are removed. Returns how many shoots
+## break out of the edge now.
+func bleed(cells: PackedInt32Array, tick: int) -> int:
+	var freed: int = 0
+	for cell: int in cells:
+		freed += sap_of(cell, tick)
+	sap += freed
+	total_sap += freed
+	@warning_ignore("integer_division")
+	var shoots: int = sap / SAP_PER_SHOOT
+	sap %= SAP_PER_SHOOT
+	if shoots > 0:
+		surge = minf(surge + SURGE_PER_SHOOT * _feed * float(shoots), MAX_SURGE * _feed)
+	return shoots
+
+
+## A cell of the growing edge (x) and the bare cell next to it (y). x is -1 when a few
+## tries find none.
+func find_edge(front: CellQueue) -> Vector2i:
+	for attempt: int in 16:
+		var cell: int = front.pop()
+		if cell < 0:
+			break
+		front.push(cell)
+		if _grid.kind[cell] != DishGrid.MYCELIUM:
+			continue
+		for offset: int in DishGrid.NEIGHBORS:
+			if _grid.kind[cell + offset] == DishGrid.EMPTY:
+				return Vector2i(cell, cell + offset)
+	return Vector2i(-1, -1)

@@ -15,7 +15,7 @@ var wander: float = 0.16
 
 ## Mat growth: cells per tick = spread_base + spread_per_thousand * (cells / 1000).
 var spread_base: float = 0.5
-var spread_per_thousand: float = 0.42
+var spread_per_thousand: float = 0.36
 var spread_cap: float = 60.0
 
 var energy_max: float = 100.0
@@ -23,7 +23,7 @@ var energy_regen: float = 0.18
 var steer_cost: float = 0.8
 var steer_turn: float = 0.16
 var steer_radius: float = 70.0
-var steer_boost: float = 1.35
+var steer_boost: float = 1.5
 
 var prune_feed: float = 1.0
 var prune_energy: float = 0.35
@@ -44,6 +44,12 @@ var attack_power: float = 0.12
 var bounty_mult: float = 1.0
 
 var uv_resist: float = 0.0
+## Share of the lamp wedge that is left, and how much wider a plate's shadow is.
+var lamp_width: float = 1.0
+var shade_width: float = 1.0
+var bloom_mult: float = 1.0
+## Ticks a sun bloom stays open longer.
+var bloom_ticks: int = 0
 
 ## Rule switches. Each one changes how the colony behaves, not only a number.
 var rule_chemotaxis: bool = false
@@ -54,3 +60,6 @@ var rule_toxin: bool = false
 var rule_resist: bool = false
 var rule_symbiosis: bool = false
 var rule_dark: bool = false
+var rule_photo: bool = false
+var rule_ash: bool = false
+var rule_capacitor: bool = false

@@ -1,6 +1,9 @@
 extends Node
 ## Plays sounds through pooled players on the SFX and UI buses and one music player.
 ## Buttons get hover and click sounds automatically. No game rules here.
+##
+## Building the layered effects and the two beds takes about a second, so it happens on a
+## worker thread. Until it is done those sounds are silent; interface sounds work at once.
 
 const SFX_PLAYERS: int = 12
 const UI_PLAYERS: int = 4
@@ -12,6 +15,12 @@ var _ui_players: Array[AudioStreamPlayer] = []
 var _next_sfx: int = 0
 var _next_ui: int = 0
 var _music: AudioStreamPlayer
+## Second bed, louder the more of the dish is covered.
+var _growth: AudioStreamPlayer
+var _growth_level: float = 0.0
+var _task: int = -1
+var _built: Dictionary[StringName, AudioStream] = {}
+var _wants_ambience: bool = false
 var _ui_quiet_until_msec: int = 0
 
 
@@ -25,16 +34,55 @@ func _ready() -> void:
 	for index: int in UI_PLAYERS:
 		_ui_players.append(_make_player(&"UI"))
 	_music = _make_player(&"Music")
-	# All sounds are generated in code. Register real streams over the same names.
-	var game_sounds: Dictionary[StringName, AudioStream] = SfxSynth.game_sounds()
-	for sound: StringName in game_sounds:
-		register(sound, game_sounds[sound])
+	_growth = _make_player(&"Music")
+	_add_limiter()
 	register(&"ui_hover", SfxSynth.hover())
 	register(&"ui_click", SfxSynth.click())
 	register(&"ui_confirm", SfxSynth.confirm())
 	register(&"ui_back", SfxSynth.back())
 	register(&"ui_error", SfxSynth.error())
 	get_tree().node_added.connect(_on_node_added)
+	_task = WorkerThreadPool.add_task(_build_sounds, false, "Sound synthesis")
+
+
+func _process(delta: float) -> void:
+	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
+		finish_loading()
+	if _growth.playing:
+		var wanted: float = linear_to_db(maxf(_growth_level, 0.001))
+		_growth.volume_db = move_toward(_growth.volume_db, wanted, delta * 30.0)
+
+
+func _exit_tree() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+
+
+## True once every generated sound can be played.
+func is_loaded() -> bool:
+	return _task < 0
+
+
+## Takes over what the worker built, waiting for it if it is not done yet.
+func finish_loading() -> void:
+	if _task < 0:
+		return
+	WorkerThreadPool.wait_for_task_completion(_task)
+	_task = -1
+	# Register real streams over the same names to replace a generated sound.
+	for sound: StringName in _built:
+		if not _streams.has(sound):
+			register(sound, _built[sound])
+	_built.clear()
+	if _wants_ambience:
+		play_ambience()
+
+
+func _build_sounds() -> void:
+	_built = GameSounds.build()
+	_built[&"ambience"] = SfxSynth.ambient_loop()
+	_built[&"growth"] = SfxSynth.growth_loop()
 
 
 func register(sound: StringName, stream: AudioStream) -> void:
@@ -58,7 +106,7 @@ func play_ui(sound: StringName) -> void:
 ## Plays a sound at an exact pitch, for chains that climb a scale.
 func play_sfx_pitched(sound: StringName, pitch_scale: float) -> void:
 	if not _streams.has(sound):
-		push_warning("Unknown sound: %s" % sound)
+		_warn_unknown(sound)
 		return
 	var player: AudioStreamPlayer = _sfx_players[_next_sfx]
 	player.stream = _streams[sound]
@@ -67,11 +115,21 @@ func play_sfx_pitched(sound: StringName, pitch_scale: float) -> void:
 	_next_sfx = (_next_sfx + 1) % _sfx_players.size()
 
 
-## Starts the ambient loop once. It is built on first use, not at boot.
+## Starts the two beds once, as soon as they are built.
 func play_ambience() -> void:
+	_wants_ambience = true
 	if not _streams.has(&"ambience"):
-		register(&"ambience", SfxSynth.ambient_loop())
+		return
 	play_music(_streams[&"ambience"])
+	if not _growth.playing:
+		_growth.stream = _streams[&"growth"]
+		_growth.volume_db = -60.0
+		_growth.play()
+
+
+## How present the second bed is, 0 to 1. Follows the covered share of the dish.
+func set_growth(level: float) -> void:
+	_growth_level = clampf(level, 0.0, 1.0)
 
 
 ## Silences UI sounds briefly, used when a screen moves focus by itself.
@@ -89,6 +147,8 @@ func play_music(stream: AudioStream) -> void:
 
 
 func stop_music() -> void:
+	_wants_ambience = false
+	_growth.stop()
 	var tween: Tween = create_tween()
 	tween.tween_property(_music, "volume_db", -40.0, MUSIC_FADE_SECONDS)
 	tween.tween_callback(_music.stop)
@@ -98,7 +158,7 @@ func _play(
 	players: Array[AudioStreamPlayer], next: int, sound: StringName, pitch_variation: float
 ) -> int:
 	if not _streams.has(sound):
-		push_warning("Unknown sound: %s" % sound)
+		_warn_unknown(sound)
 		return next
 	var player: AudioStreamPlayer = players[next]
 	player.stream = _streams[sound]
@@ -112,6 +172,21 @@ func _make_player(bus: StringName) -> AudioStreamPlayer:
 	player.bus = bus
 	add_child(player)
 	return player
+
+
+func _warn_unknown(sound: StringName) -> void:
+	if is_loaded():
+		push_warning("Unknown sound: %s" % sound)
+
+
+## Twelve effects at once over two beds can add up past full scale. The limiter catches it.
+func _add_limiter() -> void:
+	for index: int in AudioServer.get_bus_effect_count(0):
+		if AudioServer.get_bus_effect(0, index) is AudioEffectHardLimiter:
+			return
+	var limiter: AudioEffectHardLimiter = AudioEffectHardLimiter.new()
+	limiter.ceiling_db = -0.6
+	AudioServer.add_bus_effect(0, limiter)
 
 
 func _ensure_bus(bus: StringName) -> void:

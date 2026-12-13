@@ -7,6 +7,8 @@ const GAME_ID: String = "sporefall"
 
 ## Steam app id of the full game. 480 is Valve's public test app (Spacewar).
 const STEAM_APP_ID: int = 480
+## Valve's public test app. Its stats, achievements and scores belong to Spacewar.
+const STEAM_TEST_APP_ID: int = 480
 
 ## Steam DLC app ids by the id used in game code.
 const DLC_APP_IDS: Dictionary[String, int] = {
@@ -34,3 +36,9 @@ const STAT_RUNS: String = "stat_runs"
 const STORE_URL: String = ""
 
 const SUPPORTED_LOCALES: PackedStringArray = ["en", "sk"]
+
+
+## False while the game runs under the Spacewar test app id: then it must not write stats,
+## achievements or scores, they would land on the player's Spacewar record.
+static func platform_writes_allowed(app_id: int = STEAM_APP_ID) -> bool:
+	return app_id != STEAM_TEST_APP_ID

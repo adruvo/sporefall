@@ -8,6 +8,7 @@ enum Pointer { HIDDEN, IDLE, DROP, DROP_BLOCKED, STEER, CUT, BURST }
 const MAX_SPARKS: int = 420
 const TEXT_SECONDS: float = 1.1
 const TRAIL_SECONDS: float = 0.35
+const BEAD_SECONDS: float = 0.55
 
 var view: DishView
 var pointer: Pointer = Pointer.HIDDEN
@@ -40,6 +41,9 @@ var _trail_age: PackedFloat32Array = PackedFloat32Array()
 var _zap_from: PackedVector2Array = PackedVector2Array()
 var _zap_to: PackedVector2Array = PackedVector2Array()
 var _zap_age: PackedFloat32Array = PackedFloat32Array()
+var _bead_from: PackedVector2Array = PackedVector2Array()
+var _bead_to: PackedVector2Array = PackedVector2Array()
+var _bead_age: PackedFloat32Array = PackedFloat32Array()
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
@@ -80,6 +84,9 @@ func reset() -> void:
 	_zap_from.clear()
 	_zap_to.clear()
 	_zap_age.clear()
+	_bead_from.clear()
+	_bead_to.clear()
+	_bead_age.clear()
 
 
 ## Expanding ring at a grid position. size is the final radius in cells.
@@ -126,8 +133,15 @@ func add_zap(from: Vector2, to: Vector2) -> void:
 	_zap_age.append(0.0)
 
 
+## A drop of sap that runs from a cut to the edge, where a new tip breaks out.
+func add_bead(from: Vector2, to: Vector2) -> void:
+	_bead_from.append(from)
+	_bead_to.append(to)
+	_bead_age.append(0.0)
+
+
 func effect_count() -> int:
-	return _ring_at.size() + _spark_at.size() + _text.size() + _zap_from.size()
+	return _ring_at.size() + _spark_at.size() + _text.size() + _zap_from.size() + _bead_from.size()
 
 
 func _process(delta: float) -> void:
@@ -137,6 +151,7 @@ func _process(delta: float) -> void:
 	_age(_text_age, delta)
 	_age(_trail_age, delta)
 	_age(_zap_age, delta)
+	_age(_bead_age, delta)
 	for index: int in _spark_at.size():
 		_spark_at[index] += _spark_speed[index] * delta
 		_spark_speed[index] *= 1.0 - minf(delta * 2.5, 1.0)
@@ -179,6 +194,12 @@ func _drop_old() -> void:
 			_zap_from.remove_at(index)
 			_zap_to.remove_at(index)
 			_zap_age.remove_at(index)
+	for index: int in range(_bead_from.size() - 1, -1, -1):
+		if _bead_age[index] >= BEAD_SECONDS:
+			add_sparks(_bead_to[index], 5, Palette.nutrient(), 14.0)
+			_bead_from.remove_at(index)
+			_bead_to.remove_at(index)
+			_bead_age.remove_at(index)
 
 
 func _draw() -> void:
@@ -193,6 +214,7 @@ func _draw() -> void:
 	if show_tips:
 		_draw_tips(sim, cell)
 	_draw_spores(sim, cell)
+	_draw_beads(cell)
 	_draw_effects(cell)
 	_draw_pointer(sim, cell)
 
@@ -229,10 +251,12 @@ func _draw_nodes(sim: DishSim, cell: float) -> void:
 	var content: DishContent = sim.content
 	var color: Color = Palette.nutrient()
 	for node: int in content.node_count():
-		if sim.node_alive[node] == 0:
+		if sim.node_alive[node] == 0 or content.node_bloom[node] != 0:
 			continue
 		var at: Vector2 = view.grid_to_local(Vector2(content.node_x[node], content.node_y[node]))
-		var radius: float = content.node_radius[node] * cell
+		var radius: float = content.node_radius[node] * cell * (1.0 - view.takeover)
+		if radius < 1.0:
+			continue
 		var beat: float = 1.0
 		if not Juice.reduced_motion:
 			beat = 1.0 + 0.08 * sin(_time * 3.0 + float(node) * 1.3)
@@ -253,6 +277,8 @@ func _draw_nodes(sim: DishSim, cell: float) -> void:
 
 func _draw_cores(sim: DishSim, cell: float) -> void:
 	var color: Color = Palette.rival()
+	if sim.consumed and view.takeover > 0.3:
+		return
 	for colony: int in range(1, sim.threats.colony_count() + 1):
 		if not sim.threats.is_colony_alive(colony):
 			continue
@@ -270,10 +296,18 @@ func _draw_tips(sim: DishSim, cell: float) -> void:
 	for tip: int in sim.tip_count:
 		var at: Vector2 = view.grid_to_local(Vector2(sim.tip_x[tip], sim.tip_y[tip]))
 		var strength: float = clampf(sim.tip_life[tip] / full, 0.15, 1.0)
+		# Only tips that push into bare agar shine; those crossing old growth stay quiet.
+		var ahead: Vector2 = Vector2(sim.tip_x[tip], sim.tip_y[tip])
+		ahead += Vector2.RIGHT.rotated(sim.tip_dir[tip]) * 2.5
+		if sim.grid.kind[DishGrid.index_of(ahead.x, ahead.y)] == DishGrid.MYCELIUM:
+			_glow_at(at, cell * 1.3, Color(hot, 0.22 * strength))
+			continue
 		_glow_at(at, cell * (1.6 + 1.6 * strength), Color(hot, 0.55 + 0.4 * strength))
 
 
 func _draw_spores(sim: DishSim, cell: float) -> void:
+	if sim.phase == DishSim.Phase.ENDED:
+		return
 	var spores: SporeCloud = sim.spores
 	for spore: int in spores.count:
 		var progress: float = spores.progress_of(spore)
@@ -283,6 +317,22 @@ func _draw_spores(sim: DishSim, cell: float) -> void:
 		draw_circle(ground, cell * 0.8, Color(0.0, 0.0, 0.0, 0.35))
 		_glow_at(at, cell * 4.0, Color(Palette.SPORE, 0.8))
 		draw_circle(at, cell * 0.9, Palette.SPORE, true, -1.0, true)
+
+
+## Sap drops swing out to the side and speed up toward the edge.
+func _draw_beads(cell: float) -> void:
+	var color: Color = Palette.nutrient()
+	for index: int in _bead_from.size():
+		var share: float = clampf(_bead_age[index] / BEAD_SECONDS, 0.0, 1.0)
+		var from: Vector2 = _bead_from[index]
+		var to: Vector2 = _bead_to[index]
+		var bend: Vector2 = (to - from).orthogonal() * (0.18 if index % 2 == 0 else -0.18)
+		for tail: int in 6:
+			var at_share: float = clampf(share * share * 1.1 - float(tail) * 0.03, 0.0, 1.0)
+			var spot: Vector2 = from.lerp(to, at_share) + bend * sin(at_share * PI)
+			var size_cells: float = 2.4 - float(tail) * 0.3
+			var glow: Color = Color(color.lightened(0.3), 0.6 - float(tail) * 0.1)
+			_glow_at(view.grid_to_local(spot), cell * size_cells, glow)
 
 
 func _draw_effects(cell: float) -> void:

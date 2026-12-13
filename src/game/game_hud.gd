@@ -132,9 +132,16 @@ func show_banner(key: String, color: Color) -> void:
 	_banner.add_theme_color_override("font_color", color)
 	_banner.add_theme_color_override("font_outline_color", Color(0.0, 0.04, 0.03, 0.9))
 	_banner.add_theme_constant_override("outline_size", 24)
+	_banner.modulate.a = 1.0
 	_banner.visible = true
 	_banner.pivot_offset = _banner.size * 0.5
 	Juice.pop(_banner, 0.4, 0.6)
+
+
+## Lets the word go softly, so nothing covers the last look at the dish.
+func fade_banner() -> void:
+	if _banner.visible and _banner.modulate.a >= 1.0:
+		Juice.fade_out(_banner, 0.5)
 
 
 func hide_banner() -> void:

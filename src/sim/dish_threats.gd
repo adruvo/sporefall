@@ -1,7 +1,7 @@
 class_name DishThreats
 extends RefCounted
-## Everything in the dish that works against the colony: rival bacteria that grow and bite
-## back, antibiotic discs, and the rotating UV lamp of later dishes.
+## Everything in the agar that works against the colony: rival bacteria that grow and bite
+## back, and antibiotic discs. The light of the second dish is UvChamber.
 
 const CORE_RADIUS: float = 1.7
 const CORE_TOUGHNESS: float = 5.0
@@ -9,10 +9,9 @@ const CELL_TOUGHNESS: float = 1.0
 const ANTIBIOTIC_TOUGHNESS: float = 2.0
 ## One rival colony never grows past this share of the dish.
 const COLONY_CAP_SHARE: float = 0.07
+## Chance that a light fed rival grows a cell while it sits in the dark.
+const DARK_GROWTH: float = 0.35
 
-var uv_angle: float = 0.0
-## Share of lamp burns the colony shrugs off (melanin mutation).
-var uv_resist: float = 0.0
 var colonies_alive: int = 0
 
 var _grid: DishGrid
@@ -25,7 +24,6 @@ var _core_y: PackedFloat32Array = PackedFloat32Array()
 var _alive: PackedByteArray = PackedByteArray()
 var _cells: PackedInt32Array = PackedInt32Array()
 var _growth_budget: float = 0.0
-var _burn_budget: float = 0.0
 
 
 func _init(grid: DishGrid, spec: DishSpec, rng: SimRng, events: SimEvents) -> void:
@@ -33,7 +31,6 @@ func _init(grid: DishGrid, spec: DishSpec, rng: SimRng, events: SimEvents) -> vo
 	_spec = spec
 	_rng = rng
 	_events = events
-	uv_angle = rng.range_float(0.0, TAU) if spec.uv_width > 0.0 else 0.0
 
 
 ## Stamps the antibiotic discs and the starting rival colonies into the grid.
@@ -121,21 +118,17 @@ func kill_colony(colony_id: int, join: bool, tick: int) -> PackedInt32Array:
 	return changed
 
 
-func step(mycelium_front: CellQueue) -> void:
-	_grow_rivals()
-	if _spec.uv_width > 0.0:
-		uv_angle = wrapf(uv_angle + _spec.uv_speed, 0.0, TAU)
-		_burn(mycelium_front)
+func step(chamber: UvChamber) -> void:
+	_grow_rivals(chamber)
 
 
-func in_uv(x: float, y: float) -> bool:
-	if _spec.uv_width <= 0.0:
-		return false
-	var angle: float = atan2(y - DishGrid.CENTER, x - DishGrid.CENTER)
-	return absf(angle_difference(angle, uv_angle)) < _spec.uv_width * 0.5
+## Light fed rivals mostly wait while no lamp shines on them.
+func _starves(cell: int, chamber: UvChamber) -> bool:
+	var at: Vector2 = DishGrid.cell_center(cell)
+	return not chamber.lit(at.x, at.y) and not _rng.chance(DARK_GROWTH)
 
 
-func _grow_rivals() -> void:
+func _grow_rivals(chamber: UvChamber) -> void:
 	if colonies_alive <= 0 or _spec.rival_growth <= 0.0:
 		return
 	_growth_budget += _spec.rival_growth
@@ -148,6 +141,9 @@ func _grow_rivals() -> void:
 			continue
 		var colony_id: int = _grid.colony[cell]
 		if not is_colony_alive(colony_id) or _cells[colony_id - 1] >= cap:
+			continue
+		if _spec.light_rivals and _starves(cell, chamber):
+			_front.push(cell)
 			continue
 		var start: int = _rng.range_int(0, 7)
 		for step_index: int in 8:
@@ -164,23 +160,3 @@ func _grow_rivals() -> void:
 					var at: Vector2 = DishGrid.cell_center(neighbor)
 					_events.add(SimEvents.Kind.BITE, at.x, at.y)
 				break
-
-
-## The lamp scorches random mycelium cells inside its wedge.
-func _burn(mycelium_front: CellQueue) -> void:
-	_burn_budget += _spec.uv_burn
-	while _burn_budget >= 1.0:
-		_burn_budget -= 1.0
-		var distance: float = sqrt(_rng.next_float()) * DishGrid.RADIUS
-		var angle: float = uv_angle + _rng.range_float(-0.5, 0.5) * _spec.uv_width
-		var x: float = DishGrid.CENTER + cos(angle) * distance
-		var y: float = DishGrid.CENTER + sin(angle) * distance
-		var cell: int = DishGrid.index_of(x, y)
-		if _grid.kind[cell] != DishGrid.MYCELIUM or _rng.chance(uv_resist):
-			continue
-		_grid.clear(cell)
-		for offset: int in DishGrid.NEIGHBORS:
-			if _grid.kind[cell + offset] == DishGrid.MYCELIUM:
-				mycelium_front.push(cell + offset)
-		if _rng.chance(0.1):
-			_events.add(SimEvents.Kind.BURN, x, y)

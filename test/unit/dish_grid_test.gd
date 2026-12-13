@@ -34,7 +34,7 @@ func test_mycelium_counts_and_fills_both_buffers() -> void:
 	assert_int(grid.kind[cell]).is_equal(DishGrid.MYCELIUM)
 	assert_int(grid.mycelium_cells).is_equal(1)
 	assert_int(grid.tex_a[cell * 4]).is_equal(255)
-	assert_int(grid.tex_b[cell * 4]).is_equal(20)
+	assert_int(grid.tex_b[cell * 4]).is_equal(5)
 	assert_int(grid.tex_b[cell * 4 + 1]).is_equal(10)
 	assert_bool(grid.dirty).is_true()
 	grid.set_mycelium(cell, 99, 0)
@@ -106,3 +106,56 @@ func test_cell_queue_keeps_order_and_refuses_duplicates() -> void:
 			assert_bool(queue.push(round_index % 8)).is_true()
 		queue.pop()
 	assert_int(queue.count).is_less_equal(2)
+
+
+func test_new_cells_hang_on_the_neighbor_closest_to_the_origin() -> void:
+	var grid: DishGrid = DishGrid.new()
+	var origin: int = DishGrid.index_of(96.0, 96.0)
+	grid.set_mycelium(origin, 0, 0)
+	assert_int(grid.parent[origin]).is_equal(-1)
+	grid.set_mycelium(origin + 1, 0, 1, false, origin)
+	grid.set_mycelium(origin + 2, 0, 2, false, origin + 1)
+	assert_int(grid.parent[origin + 1]).is_equal(origin)
+	assert_int(grid.depth[origin + 2]).is_greater(grid.depth[origin + 1])
+	# Told to grow out of the far end, it still hangs on the cell nearer to the origin.
+	var below: int = origin + DishGrid.SIZE + 1
+	grid.set_mycelium(below, 0, 3, false, origin + 2)
+	assert_int(grid.parent[below]).is_equal(origin)
+	assert_int(grid.age_of(below, 10)).is_equal(7)
+	assert_int(grid.age_of(0, 10)).is_equal(0)
+
+
+func test_flow_is_bounded_and_forgotten_with_the_cell() -> void:
+	var grid: DishGrid = DishGrid.new()
+	var origin: int = DishGrid.index_of(60.0, 96.0)
+	grid.set_mycelium(origin, 0, 0)
+	for step: int in range(1, 40):
+		grid.set_mycelium(origin + step, 0, step, false, origin + step - 1)
+	assert_int(grid.flow[origin]).is_greater(0)
+	assert_int(grid.tex_b[origin * 4 + 3]).is_greater(0)
+	grid.lay_vein(origin, -1, 0, 999999)
+	assert_int(grid.flow[origin]).is_equal(DishGrid.MAX_FLOW)
+	assert_int(grid.tex_b[origin * 4 + 3]).is_equal(255)
+	grid.clear(origin)
+	assert_int(grid.flow[origin]).is_equal(0)
+	for channel: int in 4:
+		assert_int(grid.tex_b[origin * 4 + channel]).is_equal(0)
+
+
+func test_scars_stay_when_the_mycelium_goes() -> void:
+	var grid: DishGrid = DishGrid.new()
+	var rim: int = DishGrid.index_of(100.0, 96.0)
+	grid.add_scar(96.0, 96.0, 4.0)
+	assert_int(grid.tex_a[rim * 4 + 3]).is_greater(150)
+	grid.set_mycelium(rim, 0, 0)
+	grid.clear(rim)
+	assert_int(grid.tex_a[rim * 4 + 3]).is_greater(150)
+
+
+func test_cells_on_a_line_are_connected_and_unique_in_a_row() -> void:
+	var line: PackedInt32Array = DishGrid.cells_on_line(Vector2(50.5, 60.5), Vector2(70.5, 66.5))
+	assert_int(line[0]).is_equal(DishGrid.index_of(50.5, 60.5))
+	assert_int(line[line.size() - 1]).is_equal(DishGrid.index_of(70.5, 66.5))
+	for index: int in range(1, line.size()):
+		var gap: Vector2 = DishGrid.cell_center(line[index]) - DishGrid.cell_center(line[index - 1])
+		assert_float(gap.length()).is_between(0.9, 1.5)

@@ -102,5 +102,12 @@ static func params(levels: Dictionary[String, int]) -> RunParams:
 	p.prune_energy *= 1.0 + 0.5 * cut
 	p.run_ticks += 5 * DishSim.TICKS_PER_SECOND * level_of(levels, "time")
 	p.rule_dark = level_of(levels, "dark") > 0
-	p.uv_resist = 0.35 * float(level_of(levels, "melanin"))
+	p.uv_resist = 0.3 * float(level_of(levels, "melanin"))
+	p.rule_photo = level_of(levels, "photo") > 0
+	p.rule_ash = level_of(levels, "ash") > 0
+	p.rule_capacitor = level_of(levels, "capacitor") > 0
+	p.bloom_mult = 1.0 + 0.6 * float(level_of(levels, "nectar"))
+	p.bloom_ticks = 2 * DishSim.TICKS_PER_SECOND * level_of(levels, "noon")
+	p.shade_width = 1.0 + 0.4 * float(level_of(levels, "umbra"))
+	p.lamp_width = 1.0 - 0.15 * float(level_of(levels, "lens"))
 	return p

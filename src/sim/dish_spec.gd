@@ -16,7 +16,17 @@ var rival_growth: float = 0.0
 var rival_bite: float = 0.0
 var antibiotics: int = 0
 var antibiotic_radius: float = 9.0
-## Rotating lamp wedge. 0 width means no lamp in this dish.
+## Plates that throw a shadow the lamp cannot reach into.
+var shades: int = 0
+var shade_radius: float = 8.0
+## Food that opens only in lamp light.
+var blooms: int = 0
+## Ticks between two flash marks, 0 for none.
+var flash_period: int = 0
+## Rivals that feed on the light: fast under a lamp, slow in the dark.
+var light_rivals: bool = false
+## Rotating lamp wedges. 0 width means no lamp in this dish.
+var uv_lamps: int = 1
 var uv_width: float = 0.0
 var uv_speed: float = 0.0
 var uv_burn: float = 0.0

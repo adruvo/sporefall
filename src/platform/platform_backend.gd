@@ -16,6 +16,8 @@ signal purchase_finished(item_def_id: int, success: bool)
 ## owned_items() changed (purchase, grant, refresh).
 signal inventory_changed
 
+var _no_lobby: PlatformLobby
+
 
 func backend_name() -> String:
 	return "base"
@@ -132,3 +134,28 @@ func owned_items() -> Dictionary[int, int]:
 
 func refresh_inventory() -> void:
 	pass
+
+
+# Store page, presence, co-op lobby
+
+
+## Opens the store page of an app (0 = this game) in the platform overlay or the browser.
+## False when the platform has no store page to show.
+func open_store_page(_app_id: int = 0) -> bool:
+	return false
+
+
+## Text other players see next to the player's name. Keys are platform defined.
+func set_rich_presence(_key: String, _value: String) -> bool:
+	return false
+
+
+func clear_rich_presence() -> void:
+	pass
+
+
+## Lobby and network session for co-op. Never null; ask is_available() first.
+func lobby() -> PlatformLobby:
+	if _no_lobby == null:
+		_no_lobby = PlatformLobby.new()
+	return _no_lobby

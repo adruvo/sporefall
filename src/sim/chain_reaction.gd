@@ -1,0 +1,73 @@
+class_name ChainReaction
+extends RefCounted
+## Finds food. Holds the pending shots of the chain reaction mutation: an eaten nutrient
+## shoots a hypha at the nearest node that is left, a few ticks later.
+
+const RANGE: float = 42.0
+const DELAY: int = 5
+const SMELL_RANGE: float = 16.0
+
+var _content: DishContent
+var _from: PackedInt32Array = PackedInt32Array()
+var _to: PackedInt32Array = PackedInt32Array()
+var _due: PackedInt32Array = PackedInt32Array()
+
+
+func _init(content: DishContent) -> void:
+	_content = content
+
+
+func pending() -> int:
+	return _due.size()
+
+
+## Turns a tip a little toward food it can smell.
+func bend(alive: PackedByteArray, x: float, y: float, dir: float) -> float:
+	var target: int = nearest_food(alive, x, y, SMELL_RANGE)
+	if target < 0:
+		return dir
+	var want: float = atan2(_content.node_y[target] - y, _content.node_x[target] - x)
+	return dir + clampf(angle_difference(dir, want), -0.3, 0.3)
+
+
+## The nearest living node within limit of a point, -1 when there is none. Sun blooms have
+## no smell: the player has to bring the colony to them.
+func nearest_food(alive: PackedByteArray, x: float, y: float, limit: float) -> int:
+	var best: float = limit * limit
+	var target: int = -1
+	for node: int in alive.size():
+		if alive[node] == 0 or _content.node_bloom[node] != 0:
+			continue
+		var dx: float = _content.node_x[node] - x
+		var dy: float = _content.node_y[node] - y
+		var distance: float = dx * dx + dy * dy
+		if distance < best and not _to.has(node):
+			best = distance
+			target = node
+	return target
+
+
+## Aims a shot from an eaten node at the nearest one that is not already a target.
+func queue_from(node: int, alive: PackedByteArray, tick: int) -> void:
+	var target: int = nearest_food(alive, _content.node_x[node], _content.node_y[node], RANGE)
+	if target < 0:
+		return
+	_from.append(node)
+	_to.append(target)
+	_due.append(tick + DELAY)
+
+
+## Shots that fire now, as pairs of node indexes (from, to).
+func take_due(tick: int) -> PackedInt32Array:
+	var due: PackedInt32Array = PackedInt32Array()
+	var index: int = 0
+	while index < _due.size():
+		if _due[index] > tick:
+			index += 1
+			continue
+		due.append(_from[index])
+		due.append(_to[index])
+		_from.remove_at(index)
+		_to.remove_at(index)
+		_due.remove_at(index)
+	return due

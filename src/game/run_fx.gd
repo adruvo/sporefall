@@ -5,6 +5,8 @@ extends RefCounted
 ## Semitone steps of a major pentatonic scale, so a long chain climbs like a melody.
 const CHAIN_NOTES: PackedInt32Array = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28]
 const QUIET_MSEC: int = 70
+## One stroke frees sap in many small steps; it is announced once.
+const SURGE_QUIET_MSEC: int = 700
 
 var _overlay: DishOverlay
 var _shake: ScreenShake
@@ -76,6 +78,26 @@ func _show(events: SimEvents, index: int) -> void:
 			_overlay.add_sparks(at, 8 + mini(int(value), 30), Palette.MYCELIUM_HOT, 28.0)
 			_shake.add_trauma(0.15)
 			_play_limited(&"cut")
+		SimEvents.Kind.SURGE:
+			_show_surge(at)
+		SimEvents.Kind.SHOOT:
+			_overlay.add_bead(at, second)
+		SimEvents.Kind.BLOOM:
+			_overlay.add_ring(at, 12.0, Palette.nutrient(), 0.6)
+			_play_limited(&"bloom")
+		SimEvents.Kind.FLASH_MARK:
+			_overlay.add_ring(at, second.x * 1.6, Palette.glass(1), 0.5)
+			Audio.play_sfx(&"warning")
+		SimEvents.Kind.FLASH:
+			_overlay.add_ring(at, second.x * 1.5, Color.WHITE, 0.6)
+			_overlay.add_ring(at, second.x, Palette.LAMP.lightened(0.4), 0.9)
+			_overlay.add_sparks(at, 60, Palette.glass(1), 46.0)
+			_shake.add_trauma(0.4)
+			Audio.play_sfx(&"flash")
+		SimEvents.Kind.ESCAPE:
+			_word(at, "FX_ESCAPE", Palette.SPORE)
+			_overlay.add_ring(at, 20.0, Palette.SPORE, 0.6)
+			HitStop.trigger(_tree, 0.05)
 		SimEvents.Kind.ZAP:
 			_overlay.add_zap(at, second)
 			_play_limited(&"zap")
@@ -88,11 +110,33 @@ func _show(events: SimEvents, index: int) -> void:
 			_play_limited(&"bite")
 
 
+## A cut through old veins pays off: say it, flash it, let the sap run.
+func _show_surge(at: Vector2) -> void:
+	var sap: Color = Palette.nutrient()
+	_overlay.add_ring(at, 12.0, sap, 0.5)
+	_overlay.add_sparks(at, 12, sap, 34.0)
+	_shake.add_trauma(0.12)
+	if not _is_due(&"surge", SURGE_QUIET_MSEC):
+		return
+	HitStop.trigger(_tree, 0.035)
+	_word(at, "FX_SURGE", sap)
+	Audio.play_sfx(&"surge")
+
+
+func _word(at: Vector2, key: String, color: Color) -> void:
+	_overlay.add_text(at, _overlay.tr(key), color, 38)
+
+
 ## Skips a sound that just played, so twenty events in one tick are not twenty sounds.
 func _play_limited(sound: StringName) -> void:
+	if _is_due(sound, QUIET_MSEC):
+		Audio.play_sfx(sound, 0.08)
+
+
+func _is_due(effect: StringName, quiet_msec: int) -> bool:
 	var now: int = Time.get_ticks_msec()
-	var last: int = _last_played.get(sound, -QUIET_MSEC)
-	if now - last < QUIET_MSEC:
-		return
-	_last_played[sound] = now
-	Audio.play_sfx(sound, 0.08)
+	var last: int = _last_played.get(effect, -quiet_msec)
+	if now - last < quiet_msec:
+		return false
+	_last_played[effect] = now
+	return true

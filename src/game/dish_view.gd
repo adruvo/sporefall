@@ -7,6 +7,8 @@ extends Control
 const SHADER: Shader = preload("res://src/game/dish.gdshader")
 ## The shader quad is this much larger than the grid (room for the rim shadow).
 const QUAD_SCALE: float = 1.06
+const PULSE_SPEED: float = 3.2
+const MAX_SHADOWS: int = 4
 
 var sim: DishSim:
 	set = set_sim
@@ -14,6 +16,8 @@ var shake_offset: Vector2 = Vector2.ZERO
 ## 0 to 1, the wave of light when the dish is consumed.
 var takeover: float = 0.0
 var dimmed: float = 0.0
+## Ticks of growth after the run ended, so the overgrowth ages like the rest.
+var ticks_after: int = 0
 var overlay: DishOverlay
 
 var _surface: ColorRect
@@ -23,17 +27,24 @@ var _image_b: Image
 var _texture_a: ImageTexture
 var _texture_b: ImageTexture
 var _time: float = 0.0
+var _pulse: float = 0.0
+var _surge: float = 0.0
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_material = ShaderMaterial.new()
 	_material.shader = SHADER
-	_material.set_shader_parameter("noise_tex", _make_noise())
+	_material.set_shader_parameter("noise_tex", _make_noise(0.02, 3))
+	_material.set_shader_parameter("fiber_tex", _make_noise(0.09, 2))
 	_surface = ColorRect.new()
 	_surface.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_surface.material = _material
 	add_child(_surface)
+	var chamber: ChamberLayer = ChamberLayer.new()
+	chamber.view = self
+	chamber.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(chamber)
 	overlay = DishOverlay.new()
 	overlay.view = self
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -43,15 +54,19 @@ func _ready() -> void:
 	resized.connect(_layout)
 	_layout()
 	if sim != null:
+		_apply_dish()
 		_upload(true)
 
 
 func set_sim(value: DishSim) -> void:
 	sim = value
 	takeover = 0.0
+	ticks_after = 0
+	_surge = 0.0
 	if overlay != null:
 		overlay.reset()
 	if is_node_ready() and sim != null:
+		_apply_dish()
 		_upload(true)
 
 
@@ -61,12 +76,17 @@ func _process(delta: float) -> void:
 		return
 	_upload(false)
 	_surface.position = _quad_rect().position + shake_offset
+	var surging: bool = sim.pruner.is_surging() and sim.phase == DishSim.Phase.RUNNING
+	_surge = move_toward(_surge, 1.0 if surging else 0.0, delta * (4.0 if surging else 1.2))
+	if not Juice.reduced_motion:
+		_pulse = fmod(_pulse + delta * PULSE_SPEED * (1.0 + 1.6 * _surge + 1.2 * takeover), TAU)
 	_material.set_shader_parameter("time", _time)
+	_material.set_shader_parameter("pulse_phase", _pulse)
+	_material.set_shader_parameter("surge", _surge)
 	@warning_ignore("integer_division")
-	var birth: float = float(sim.ticks / DishGrid.BIRTH_TICKS) / 255.0
+	var birth: float = float((sim.ticks + ticks_after) / DishGrid.BIRTH_TICKS) / 255.0
 	_material.set_shader_parameter("birth_now", birth)
-	_material.set_shader_parameter("lamp_angle", sim.threats.uv_angle)
-	_material.set_shader_parameter("lamp_width", sim.spec.uv_width)
+	_material.set_shader_parameter("lamp_angle", sim.chamber.angle)
 	_material.set_shader_parameter("takeover", takeover)
 	_material.set_shader_parameter("motion", 0.0 if Juice.reduced_motion else 1.0)
 	_material.set_shader_parameter("dim", dimmed)
@@ -127,13 +147,33 @@ func _upload(force: bool) -> void:
 	_texture_b.update(_image_b)
 
 
+## What stays the same for a whole run: palette, lamps and plate shadows.
+func _apply_dish() -> void:
+	_apply_colors()
+	var chamber: UvChamber = sim.chamber
+	_material.set_shader_parameter("lamp_width", chamber.width)
+	_material.set_shader_parameter("lamp_count", sim.spec.uv_lamps)
+	var shadows: PackedVector3Array = PackedVector3Array()
+	shadows.resize(MAX_SHADOWS)
+	var count: int = mini(chamber.shadow_count(), MAX_SHADOWS)
+	for index: int in count:
+		var wedge: Vector3 = chamber.shadow(index)
+		shadows[index] = Vector3(wedge.x, wedge.y / DishGrid.CENTER, wedge.z)
+	_material.set_shader_parameter("shadows", shadows)
+	_material.set_shader_parameter("shadow_count", count)
+
+
 func _apply_colors() -> void:
-	_material.set_shader_parameter("col_myc", Palette.MYCELIUM)
-	_material.set_shader_parameter("col_hot", Palette.MYCELIUM_HOT)
+	var dish: int = sim.spec.dish if sim != null else 0
+	_material.set_shader_parameter("col_myc", Palette.mycelium(dish))
+	_material.set_shader_parameter("col_hot", Palette.mycelium_hot(dish))
+	_material.set_shader_parameter("col_deep", Palette.mycelium_deep(dish))
+	_material.set_shader_parameter("col_agar", Palette.agar(dish))
+	_material.set_shader_parameter("col_rim", Palette.glass(dish))
+	_material.set_shader_parameter("col_sap", Palette.nutrient())
 	_material.set_shader_parameter("col_rival", Palette.rival())
 	_material.set_shader_parameter("col_anti", Palette.ANTIBIOTIC)
 	_material.set_shader_parameter("col_symbiont", Palette.SYMBIONT)
-	_material.set_shader_parameter("col_agar", Palette.AGAR)
 	_material.set_shader_parameter("col_lamp", Palette.LAMP)
 
 
@@ -142,15 +182,16 @@ func _on_setting_changed(key: StringName) -> void:
 		_apply_colors()
 
 
-static func _make_noise() -> NoiseTexture2D:
+static func _make_noise(frequency: float, octaves: int) -> NoiseTexture2D:
 	var noise: FastNoiseLite = FastNoiseLite.new()
 	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	noise.frequency = 0.02
-	noise.fractal_octaves = 3
+	noise.frequency = frequency
+	noise.fractal_octaves = octaves
 	noise.seed = 11
 	var texture: NoiseTexture2D = NoiseTexture2D.new()
 	texture.width = 256
 	texture.height = 256
 	texture.seamless = true
+	texture.generate_mipmaps = true
 	texture.noise = noise
 	return texture

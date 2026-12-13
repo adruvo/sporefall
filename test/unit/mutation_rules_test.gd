@@ -1,9 +1,9 @@
 extends GdUnitTestSuite
 
 
-func test_web_has_about_thirty_well_formed_nodes() -> void:
+func test_web_has_about_thirty_six_well_formed_nodes() -> void:
 	var defs: Array[MutationDef] = MutationDefs.all()
-	assert_int(defs.size()).is_between(28, 32)
+	assert_int(defs.size()).is_between(34, 40)
 	var ids: Dictionary[String, bool] = {}
 	var rules: int = 0
 	var spots: Array[Vector2] = []
@@ -96,7 +96,11 @@ func test_params_change_with_every_node() -> void:
 	assert_float(top.energy_regen).is_greater(base.energy_regen)
 	assert_float(top.prune_feed).is_equal(2.0)
 	assert_int(top.run_ticks).is_equal(base.run_ticks + 10 * DishSim.TICKS_PER_SECOND)
-	assert_float(top.uv_resist).is_equal_approx(0.7, 0.001)
+	assert_float(top.uv_resist).is_equal_approx(0.6, 0.001)
+	assert_float(top.lamp_width).is_equal_approx(0.7, 0.001)
+	assert_float(top.shade_width).is_equal_approx(1.8, 0.001)
+	assert_float(top.bloom_mult).is_equal_approx(2.2, 0.001)
+	assert_int(top.bloom_ticks).is_equal(4 * DishSim.TICKS_PER_SECOND)
 	for flag: bool in [
 		top.rule_chemotaxis,
 		top.rule_chain,
@@ -105,6 +109,25 @@ func test_params_change_with_every_node() -> void:
 		top.rule_toxin,
 		top.rule_resist,
 		top.rule_symbiosis,
-		top.rule_dark
+		top.rule_dark,
+		top.rule_photo,
+		top.rule_ash,
+		top.rule_capacitor
 	]:
 		assert_bool(flag).is_true()
+
+
+func test_dish_two_has_its_own_mutations_behind_the_wall() -> void:
+	var all: Dictionary[String, int] = {}
+	for def: MutationDef in MutationDefs.all():
+		all[def.id] = 1
+	var own: int = 0
+	for def: MutationDef in MutationDefs.all():
+		if def.dish_required != DishDefs.DISH_UV:
+			continue
+		own += 1
+		var others: Dictionary[String, int] = all.duplicate()
+		others.erase(def.id)
+		assert_bool(MutationRules.can_buy(def, others, 1 << 30, DishDefs.DISH_AGAR)).is_false()
+		assert_bool(MutationRules.can_buy(def, others, 1 << 30, DishDefs.DISH_UV)).is_true()
+	assert_int(own).is_greater_equal(8)

@@ -20,6 +20,8 @@ var _boards: Dictionary[String, Array] = {}
 var _inventory: Dictionary[int, int] = {}
 var _owned_dlc: Dictionary[int, bool] = {}
 var _catalog: Array[StoreItem] = []
+var _rich_presence: Dictionary[String, String] = {}
+var _lobby: LocalLobby = LocalLobby.new()
 
 
 ## Empty path keeps everything in memory only.
@@ -178,6 +180,29 @@ func grant_item(item_def_id: int, quantity: int = 1) -> void:
 
 func owned_items() -> Dictionary[int, int]:
 	return _inventory.duplicate()
+
+
+## There is no store page without a platform.
+func open_store_page(_app_id: int = 0) -> bool:
+	return false
+
+
+func set_rich_presence(key: String, value: String) -> bool:
+	_rich_presence[key] = value
+	return true
+
+
+func clear_rich_presence() -> void:
+	_rich_presence.clear()
+
+
+## What set_rich_presence stored, for tests and debug views.
+func rich_presence() -> Dictionary[String, String]:
+	return _rich_presence.duplicate()
+
+
+func lobby() -> PlatformLobby:
+	return _lobby
 
 
 func refresh_inventory() -> void:

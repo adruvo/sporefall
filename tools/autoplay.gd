@@ -13,7 +13,8 @@ const OUT_DIR: String = "res://out/autoplay"
 const SETTINGS_PATH: String = "user://autoplay_settings.cfg"
 const SAVE_PATH: String = "user://autoplay_save.json"
 
-## Scenario name from --autoplay=NAME. "smoke" is the full walk, "quick" skips settings.
+## Scenario name from --autoplay=NAME. "smoke" is the full walk, "quick" skips settings,
+## "late" plays only the dish 1 finale and "uv" only a late run of dish 2.
 var argument: String = "smoke"
 
 var _shot_index: int = 0
@@ -39,7 +40,17 @@ func _ready() -> void:
 	Settings.use_path(SETTINGS_PATH)
 	Settings.set_language("en")
 	Save.use_path(SAVE_PATH)
-	await _smoke()
+	if argument == "late" or argument == "uv":
+		await _wait(2.0)
+	match argument:
+		"late":
+			await _finale()
+			get_tree().quit(1 if _failed else 0)
+		"uv":
+			await _uv_run()
+			get_tree().quit(1 if _failed else 0)
+		_:
+			await _smoke()
 	if _failed:
 		get_tree().quit(1)
 
@@ -93,15 +104,7 @@ func _smoke() -> void:
 	await _wait(0.6)
 	_expect_scene("Game")
 	# Late game: grant the whole dish 1 web, as after about 14 runs, and consume the dish.
-	_grant_mutations()
-	await _reload_game()
-	_measuring = true
-	await _play_run({200: "late_early", 450: "late_busy", 700: "late_busiest"}, false)
-	_measuring = false
-	_report_frames()
-	await _wait(0.9)
-	await _shot("takeover")
-	await _wait(2.8)
+	await _finale()
 	_expect_node("RunSummary")
 	await _shot("summary_consumed")
 	if not SaveProfile.dish_consumed(Save.data, 0):
@@ -118,7 +121,7 @@ func _smoke() -> void:
 	await _wait(0.6)
 	await _shot("dish2_ready")
 	await _play_seconds(9.0)
-	await _shot("dish2_lamp")
+	await _shot("dish2_first_run")
 	await _key(KEY_ESCAPE)
 	await _wait(0.5)
 	_expect_node("PauseMenu")
@@ -131,6 +134,8 @@ func _smoke() -> void:
 	await _key(KEY_ENTER)
 	await _wait(1.4)
 	_expect_scene("MainMenu")
+	await _uv_run()
+	await _reload_menu()
 	# Resume from the save file: drop what is in memory and read the disk again.
 	var bank: int = SaveProfile.biomass(Save.data)
 	Save.data = {}
@@ -152,6 +157,43 @@ func _smoke() -> void:
 	print("AUTOPLAY OK: %d screenshots in %s" % [_shot_index, OUT_DIR])
 	await _key(KEY_RIGHT)
 	await _key(KEY_ENTER)
+
+
+## The dish 1 run that wins, with the whole dish 1 web, and the takeover after it.
+func _finale() -> void:
+	_grant_mutations(0)
+	await _reload_game()
+	_measuring = true
+	await _play_run(
+		{150: "late_early", 330: "late_busy", 480: "late_busier", 600: "late_busiest"}, false
+	)
+	_measuring = false
+	_report_frames()
+	await _wait(0.3)
+	await _shot("takeover_start")
+	await _wait(1.3)
+	await _shot("takeover_middle")
+	await _wait(1.7)
+	await _shot("takeover_full")
+	await _wait(1.6)
+
+
+## A late run of dish 2: two lamps, blooms, flash marks and light fed rivals.
+func _uv_run() -> void:
+	Save.data["dishes"] = {
+		"0": {"runs": 12, "best": 1.0, "consumed": true}, "1": {"runs": 5, "best": 0.7}
+	}
+	_grant_mutations(1)
+	SaveProfile.set_current_dish(Save.data, DishDefs.DISH_UV)
+	await _reload_game()
+	var sim: DishSim = _sim_of(get_tree().current_scene)
+	if sim == null or sim.spec.dish != DishDefs.DISH_UV:
+		_fail("dish 2 did not open")
+		return
+	await _play_run({130: "uv_early", 300: "uv_mid", 520: "uv_busy", 800: "uv_late"}, false)
+	await _wait(3.4)
+	await _shot("uv_end")
+	await _wait(1.6)
 
 
 func _walk_settings() -> void:
@@ -200,9 +242,10 @@ func _play_run(shots: Dictionary[int, String], pause_once: bool) -> void:
 			var patch: Vector2 = _dense_patch(sim)
 			if patch != Vector2.ZERO:
 				await _click(game, patch)
-		if round_index % 9 == 5 and sim.tip_count > 3:
-			var tip: Vector2 = Vector2(sim.tip_x[0], sim.tip_y[0])
-			await _swipe(game, tip + Vector2(-9.0, -7.0), tip + Vector2(9.0, 7.0))
+		if round_index % 4 == 2:
+			var cut: PackedVector2Array = bot.find_cut(sim)
+			if cut.size() == 2:
+				await _swipe(game, cut[0], cut[1])
 		if not pending.is_empty() and sim.ticks >= pending[0]:
 			var label: String = shots[pending[0]]
 			pending.remove_at(0)
@@ -254,11 +297,11 @@ func _dense_patch(sim: DishSim) -> Vector2:
 	return Vector2.ZERO
 
 
-## Every node of the web that dish 1 offers, at its top level.
-func _grant_mutations() -> void:
+## Every node of the web that is awake at a dish, at its top level.
+func _grant_mutations(dish: int) -> void:
 	var owned: Dictionary = {}
 	for def: MutationDef in MutationDefs.all():
-		if def.dish_required == 0:
+		if def.dish_required <= dish:
 			owned[def.id] = def.max_level
 	Save.data["mutations"] = owned
 	Save.save_game()
@@ -389,6 +432,8 @@ func _shot(label: String) -> void:
 	var error: Error = image.save_png(ProjectSettings.globalize_path(file))
 	if error != OK:
 		_fail("cannot save %s" % file)
+	# Writing the file is not the game's time.
+	_last_usec = Time.get_ticks_usec()
 
 
 func _expect_scene(scene_name: String) -> void:

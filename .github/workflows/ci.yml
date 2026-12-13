@@ -15,6 +15,8 @@ permissions:
 
 env:
   GODOT_VERSION: 4.7.2
+  # Tests and tools run on NullBackend and FakeSteam. CI has no Steam client anyway.
+  NO_STEAM: "1"
   GDUNIT: res://addons/gdUnit4/bin/GdUnitCmdTool.gd
 
 jobs:
@@ -45,6 +47,9 @@ jobs:
           use-dotnet: false
           include-templates: true
 
+      - name: Fetch GodotSteam binaries (not in git, see docs/steam-integration.md)
+        run: sh tools/fetch_godotsteam.sh
+
       - name: Import project
         run: |
           godot --headless --path . --import || true
@@ -70,6 +75,7 @@ jobs:
           godot --headless --path . --export-release "Linux Demo" build/linux-demo/SporefallDemo.x86_64
           test -s build/windows/Sporefall.exe
           test -s build/windows/Sporefall.pck
+          test -s build/windows/steam_api64.dll
           test -s build/linux/Sporefall.x86_64
           test -s build/windows-demo/SporefallDemo.exe
           test -s build/linux-demo/SporefallDemo.x86_64
@@ -80,6 +86,16 @@ jobs:
           build/linux/Sporefall.x86_64 --headless --quit-after 120 | tee linux_run.log
           grep -q "Platform: null" linux_run.log
           ! grep -q "SCRIPT ERROR" linux_run.log
+
+      - name: Run it with the Steam extension loaded and no Steam client (must fall back)
+        env:
+          NO_STEAM: "0"
+        run: |
+          test -s build/linux/libsteam_api.so
+          build/linux/Sporefall.x86_64 --headless --quit-after 120 | tee linux_steam_run.log
+          grep -q "Steam not used" linux_steam_run.log
+          grep -q "Platform: null" linux_steam_run.log
+          ! grep -q "SCRIPT ERROR" linux_steam_run.log
 
       - name: Upload test reports
         if: always()
@@ -115,6 +131,9 @@ jobs:
 
       - name: Install virtual display
         run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri mesa-utils
+
+      - name: Fetch GodotSteam binaries (not in git, see docs/steam-integration.md)
+        run: sh tools/fetch_godotsteam.sh
 
       - name: Import project
         run: |

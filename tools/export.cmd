@@ -5,6 +5,8 @@ rem   tools\export.cmd demo      Windows + Linux demo (feature tag "demo")
 setlocal
 cd /d "%~dp0.."
 call "%~dp0_godot.cmd" || exit /b 1
+rem Steam builds need the GodotSteam binaries. Without them the export still works, on NullBackend.
+call "%~dp0fetch_godotsteam.cmd" || echo WARNING: exporting without GodotSteam.
 "%GODOT_BIN%" --headless --path . --import >nul 2>&1
 if /i "%~1"=="demo" goto demo
 

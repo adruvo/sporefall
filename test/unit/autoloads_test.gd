@@ -160,7 +160,9 @@ func test_save_autoload_reports_recovery_with_a_toast() -> void:
 	assert_int(SaveProfile.biomass(Save.data)).is_equal(0)
 
 
-func test_audio_has_placeholder_sounds_and_plays() -> void:
+func test_audio_builds_its_sounds_and_plays() -> void:
+	Audio.finish_loading()
+	assert_bool(Audio.is_loaded()).is_true()
 	for sound: StringName in [
 		&"ui_hover", &"ui_click", &"ui_confirm", &"ui_back", &"nutrient", &"takeover"
 	]:
@@ -171,6 +173,8 @@ func test_audio_has_placeholder_sounds_and_plays() -> void:
 	Audio.play_sfx_pitched(&"missing_sound", 1.0)
 	Audio.play_ambience()
 	assert_bool(Audio.has_sound(&"ambience")).is_true()
+	Audio.set_growth(0.8)
+	assert_bool(Audio.has_sound(&"growth")).is_true()
 	Audio.quiet_ui(0.01)
 	Audio.play_ui(&"ui_hover")
 	Audio.register(&"custom", SfxSynth.click())

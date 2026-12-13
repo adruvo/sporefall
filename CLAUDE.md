@@ -37,9 +37,12 @@ tools\run_tests.cmd --headless res://test/unit/save_store_test.gd
 tools\coverage_report.cmd            every non-view class must be named in a test
 tools\autoplay.cmd [WxH]             scripted playtest, screenshots in out\autoplay
 tools\screenshots.cmd                the same at 1920x1080, 1280x800 and 2560x1080
-tools\bench.cmd [frames]             frame time of a full, busy dish
+tools\autoplay.cmd WxH late|uv        only a late run of dish 1 or dish 2
+tools\bench.cmd [frames]             frame time of a full, busy dish (3000uv = dish 2)
 tools\build_theme.cmd                regenerate src\ui\theme\main_theme.tres
 tools\export.cmd [demo]              release builds in build\
+tools\fetch_godotsteam.cmd           download the GodotSteam binaries (once per clone)
+tools\steam_check.cmd                check the Steam adapter against the running Steam client
 ```
 
 `GODOT_BIN` overrides the Godot executable. Lint needs `pip install "gdtoolkit==4.5.0"`.
@@ -73,6 +76,17 @@ tools\export.cmd [demo]              release builds in build\
 - gdtoolkit 4.5.0 parses everything used here, including typed dictionaries. If a newer
   syntax breaks `gdformat`, avoid the syntax.
 
+## Steam
+
+- Read `docs/steam-integration.md` before touching `src/platform/steam_*.gd`.
+- The binaries in `addons/godotsteam/win64` and `linux64` are fetched, never committed.
+- Tools run with `NO_STEAM=1`. Only `tools\steam_check.cmd` uses the real Steam client; run
+  it after every change to `SteamBackend` or `SteamLobby` and keep `FakeSteam` equal to the
+  real signatures. It must not print or store the Steam id or the player's name.
+- Steam answers arrive in `tick()`. `FakeSteam` does the same; tests pump with `tick()`.
+- While `GameConfig.STEAM_APP_ID` is 480 (Spacewar) the game writes no stats, achievements
+  or scores: every such call goes through `GameConfig.platform_writes_allowed()`.
+
 ## Game specific rules
 
 - `src/sim/dish_sim.gd` is at the 600 line lint limit. New rules go into their own class
@@ -80,13 +94,16 @@ tools\export.cmd [demo]              release builds in build\
 - The view never changes sim state except through `drop_spore`, `set_steer`, `prune`,
   `burst` and `finish_now`. Feedback is driven by `SimEvents`, read once per frame in `RunFx`.
 - Every balance change: run `tools/balance_probe.gd` headless and keep
-  `test/unit/bot_and_balance_test.gd` green (dish 1 falls in 9 to 22 bot runs).
+  `test/unit/bot_and_balance_test.gd` green (dish 1 falls in 8 to 14
+  bot runs, active play clearly beats passive play).
 - A new mutation: one line in `MutationDefs`, its effect in `MutationRules.params`, two keys
   in the CSV (`MUT_<ID>_NAME`, `MUT_<ID>_DESC`). The tests check the keys and the layout.
 - Mouse and touch reach the game through `Game._gui_input`; keys and gamepad through
   `_unhandled_input`. Keep every full screen child of the game on `MOUSE_FILTER_IGNORE`.
-- The dish shader reads two RGBA8 textures written by `DishGrid`. A new per cell value
-  needs a free channel there, not a third texture.
+- The dish shader reads two RGBA8 textures written by `DishGrid`. All eight channels are in
+  use (table in `docs/architecture.md`): share a channel before you think of a third texture.
+- Dish 2 rules live in `UvChamber`, pruning in `Pruner`, the vein tree in `VeinTree`.
+- New sound: a layer recipe and a peak level in `GameSounds`. The tests measure both.
 
 ## Changing shared pieces
 

@@ -11,19 +11,31 @@ const SMALL_VALUE: float = 5.0
 const MEDIUM_VALUE: float = 12.0
 const LARGE_VALUE: float = 30.0
 const CRYSTAL_VALUE: float = 80.0
+const BLOOM_RADIUS: float = 4.2
+const BLOOM_VALUE: float = 55.0
 const EDGE_MARGIN: float = 7.0
 const ATTEMPTS: int = 40
 
 
 static func build(spec: DishSpec, extra_nutrients: int, rng: SimRng) -> DishContent:
 	var content: DishContent = DishContent.new()
-	# Threats first: they need the most room and sit away from the middle.
+	# Plates stand evenly around the lamp, so there is always a shadow within reach.
+	var turn: float = rng.range_float(0.0, TAU) if spec.shades > 0 else 0.0
+	for index: int in spec.shades:
+		var angle: float = turn + TAU * float(index) / float(spec.shades)
+		angle += rng.range_float(-0.3, 0.3)
+		var spot: Vector2 = Vector2.RIGHT.rotated(angle) * rng.range_float(26.0, 46.0)
+		content.add_shade(DishGrid.CENTER + spot.x, DishGrid.CENTER + spot.y, spec.shade_radius)
+	# Threats next: they need the most room and sit away from the middle.
 	for index: int in spec.antibiotics:
 		var spot: Vector2 = _free_spot(content, rng, spec.antibiotic_radius + 5.0, 30.0, 70.0)
 		content.add_antibiotic(spot.x, spot.y, spec.antibiotic_radius)
 	for index: int in spec.rivals:
 		var spot: Vector2 = _free_spot(content, rng, spec.rival_radius + 9.0, 34.0, 72.0)
 		content.add_rival(spot.x, spot.y, spec.rival_radius)
+	for index: int in spec.blooms:
+		var spot: Vector2 = _sunny_spot(content, rng)
+		content.add_node(spot.x, spot.y, BLOOM_RADIUS, BLOOM_VALUE, true)
 	_add_nodes(content, rng, spec.crystals, CRYSTAL_RADIUS, CRYSTAL_VALUE, 50.0)
 	_add_nodes(content, rng, spec.nutrients_large, LARGE_RADIUS, LARGE_VALUE, 30.0)
 	_add_nodes(content, rng, spec.nutrients_medium, MEDIUM_RADIUS, MEDIUM_VALUE, 0.0)
@@ -36,6 +48,30 @@ static func build(spec: DishSpec, extra_nutrients: int, rng: SimRng) -> DishCont
 		0.0
 	)
 	return content
+
+
+## The shadow behind a plate as angle, start distance and half width, seen from the lamp
+## in the middle of the dish.
+static func shadow_of(content: DishContent, shade: int) -> Vector3:
+	var offset: Vector2 = Vector2(content.shade_x[shade], content.shade_y[shade])
+	offset -= Vector2(DishGrid.CENTER, DishGrid.CENTER)
+	var distance: float = maxf(offset.length(), content.shade_radius[shade] + 1.0)
+	return Vector3(offset.angle(), distance, asin(content.shade_radius[shade] / distance))
+
+
+## A free spot for a sun bloom that no plate shades, otherwise it would never open.
+static func _sunny_spot(content: DishContent, rng: SimRng) -> Vector2:
+	var spot: Vector2 = Vector2.ZERO
+	for attempt: int in ATTEMPTS:
+		spot = _free_spot(content, rng, BLOOM_RADIUS + 5.0, 30.0, 76.0)
+		var offset: Vector2 = spot - Vector2(DishGrid.CENTER, DishGrid.CENTER)
+		var shaded: bool = false
+		for shade: int in content.shade_count():
+			var wedge: Vector3 = shadow_of(content, shade)
+			shaded = shaded or absf(angle_difference(offset.angle(), wedge.x)) < wedge.z + 0.12
+		if not shaded:
+			return spot
+	return spot
 
 
 static func _add_nodes(
