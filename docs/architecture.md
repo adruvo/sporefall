@@ -50,7 +50,8 @@ DishSpec / DishLayout / DishContent   what a dish holds at a tier and where it i
 RunParams          every number and rule switch of a run; MutationRules.params builds it
 MutationRules      costs, reachability in the web, effect texts
 RunResult          what a finished run pays and which records it can beat
-BotPlayer / CampaignBot   a scripted player (passive, no prune, active) for balance and the menu dish
+DishGoals          the marks on the rim, what is next and what reaching one pays
+BotPlayer / CampaignBot   a scripted player in five styles for balance, hints and the menu dish
 ```
 
 Growth has two parts. Hyphal tips are agents that walk, branch, tire and eat; they give the
@@ -72,7 +73,8 @@ no seam at the edge. Both textures are full: a new value needs a channel that ca
 The view (`src/game/`) is `Game` (input, loop, flow), `DishView` (uploads the two buffers
 and runs `dish.gdshader`), `ChamberLayer` (lamps, plates, blooms, flash
 marks of dish 2), `DishOverlay` (nodes, tips, spores, rings, numbers, pointer),
-`RunFx` (turns `SimEvents` into sound, shake and particles), `GameHud`, `RunSummary`,
+`RunFx` (turns `SimEvents` into sound, shake and particles), `RunCoach` (hints and their
+markers in the dish), `GameHud` with `ControlsLegend`, `RunSummary` with `GoalBar`,
 `MutationWeb` and `EndScreen`. `GestureReader` in `src/core/` turns one pointer into the
 three verbs: hold = pull, fast swipe = cut, short tap = burst.
 

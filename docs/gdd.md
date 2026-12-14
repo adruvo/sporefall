@@ -16,14 +16,16 @@ About 35 seconds (up to 45 with mutations) on a round dish.
 
 1. Drop the spore anywhere on bare agar. Seven hyphal tips grow out.
 2. Hold to pull every tip within reach toward the pointer. Pulled tips also grow faster.
+   Pulling also thickens the mat by a fifth, so it pays even when all food is gone.
    Pulling drains energy; energy refills while you let go, from nutrients and from pruning.
 3. Swipe fast across old growth to prune it. Growth older than 3 seconds holds sap, veins
    hold twice as much, fresh growth holds none. Freed sap starts a surge: the mat spreads
    twice as fast, tips run faster, sap glows through the veins and one new shoot
-   breaks out of the edge for every 9 sap. The surge lasts up to 7 seconds, so cutting again
-   before it ends keeps the colony racing. Some energy comes back too.
+   breaks out of the edge for every 9 sap. The surge lasts up to 5.5 seconds and some energy
+   comes back. A swipe counts as one cut. Cutting again while the surge runs frees nothing
+   and shortens the surge, so one good cut beats slashing around blindly.
 4. Tap a patch that is at least half covered to burst it: the patch is sacrificed and three
-   or more spores fly out and seed new colonies where they land.
+   or more spores fly out. Each one roots as a small patch with tips of its own.
 
 The run ends when the clock runs out or when the dish is 90 percent covered.
 
@@ -37,7 +39,7 @@ The run ends when the clock runs out or when the dish is 90 percent covered.
 | UV lamp (dish 2) | violet wedge that sweeps around, two of them on the last tier | Burns mycelium under it. |
 | Plate (dish 2) | glass hexagon with a dark wedge behind it | Its shadow is safe from the lamp. Grow in the shadows, cross the light in between. |
 | Sun bloom (dish 2) | folded amber bud that opens into a flower | Worth 55, but can only be eaten while the lamp has just opened it. Never grows in a shadow. |
-| Flash mark (dish 2) | white ring that closes for 2.7 s | Then everything inside is scorched. Bursting the marked patch in time saves it as extra spores and pays biomass. |
+| Flash mark (dish 2) | red ring that closes for 2.7 s | Then everything inside is scorched. Bursting the marked patch in time saves it as extra spores and pays biomass. |
 | Light fed rival (dish 2) | the same magenta blob | Grows faster while the lamp is on it and starves in the dark. |
 
 Biomass comes from nutrients (most of it early), from coverage (1 per 160 cells at a new
@@ -45,8 +47,11 @@ peak), from rival bounties and from the bonus for consuming a dish.
 
 ## Between runs
 
-The run summary shows coverage, biomass, longest chain and dissolved colonies, with a
-"Record" mark on each one that was beaten. Then the mutation web.
+The run summary names the mark that was reached ("40% reached!"), shows the coverage on a
+bar with all marks and how much is missing to the next one, the biomass, and what the next
+mutation still costs. Rows that say nothing are left out: no chain under 3, no dissolved
+colonies when there were none. The green button is the useful one: the mutation web when
+something can be bought, otherwise the next run.
 
 The web has 36 nodes on five arms around the spore (designed to grow to about 70 at 1.0).
 Nine of them belong to dish 2 and only open there; they are in italics:
@@ -65,21 +70,31 @@ turns a flash that hits into full energy and a surge, the umbra and the lens mak
 grow, nectar and noon make the blooms pay.
 
 Nodes marked * change a rule instead of a number and carry the badge "Changes the rules".
-A node shows what it does now and what the next level gives before it is bought. Nodes
-further out are hidden until a neighbour is owned, so there is something to uncover. Costs
-are `base * 3.0 * growth^level`.
+A node shows its price in the web, and what it does now and what the next level gives
+before it is bought. Only nodes that can be grown are shown, plus a small dot for what comes
+right behind them: the first visit offers five choices, not 36. The web zooms out as it
+opens up. Costs are `base * 3.2 * 1.7^(ring - 1) * growth^level` (dish 2 nodes have a
+flat factor of 0.75 instead of the ring): first picks are cheap, the
+outer rings are something to save for.
 
 ## Progress and retention
 
-- A dish gets harder by tier, based on runs played on it (dish 1 after 0, 2, 4, 7 and 10
+- A dish gets harder by tier, based on runs played on it (dish 1 after 0, 2, 3, 5 and 8
   runs, dish 2 after 0, 1, 2, 3 and 5):
   more and bigger nutrients, then the first rival, crystals, antibiotics, more rivals. Each
   new tier is announced once with a toast, so something new appears every 2 to 3 runs.
-- The rim of the dish is a progress ring with a tick at 90 percent, and the HUD shows the
-  percentage and the best so far.
+- Marks at 20, 40, 60 and 90 percent (`DishGoals`). The first run that reaches a mark pays
+  40, 90 or 180 biomass once; the last mark consumes the dish. The rim of the dish is the
+  progress ring with these marks, the HUD names only the next one. There is always a near
+  goal, not one far away at 90 percent.
 - Records for coverage, biomass, chain and kills. No leaderboard.
-- Hints teach by doing: drop, then pull, then burst, then prune, then rivals. Each one
-  disappears for good once the player has done the thing.
+- Hints teach by doing: drop, then pull, then burst, then prune, then rivals. A marker in
+  the dish shows the exact spot where it works right now, and a hint waits until there is
+  such a spot. Each one disappears for good once the player has done the thing.
+- The HUD grows with the player: energy and spore meters, the gesture legend and the
+  mutations button appear once they mean something.
+- Colors have one meaning: amber is food and biomass, magenta is a rival, red is danger,
+  bright teal is the colony and its surge. Decoration uses none of the first three.
 
 ## Dishes
 
@@ -100,13 +115,15 @@ game" card and dish 2 stays closed. In the full build it opens the UV chamber.
 
 Measured with the campaign bot (`tools/balance_probe.gd`, `bot_and_balance_test.gd`):
 
-| Play style | Runs to consume dish 1 (average) |
-| --- | --- |
-| passive: drops the spore and watches | 15.0 |
-| pulls and bursts, never prunes | 13.6 |
-| pulls, bursts and prunes ripe growth | 10.6 |
+| Play style (64 seeds) | First mark (20%) in run | Runs to consume dish 1 | Before the quality round |
+| --- | --- | --- | --- |
+| passive: drops the spore and watches | 9.0 | 17.4 | 14.9 |
+| novice: pulls half of the time, bursts now and then, never cuts | 3.6 | 13.5 | 13.2 |
+| pulls and bursts, never prunes | 1.8 | 13.2 | 13.5 |
+| careless: pulls, bursts and slashes blindly | 1.0 | 9.1 | 10.7 |
+| active: pulls, bursts and prunes ripe growth | 1.0 | 8.1 | 10.4 |
 
-The first run pays for a first purchase. Dish 2 takes the active bot another 5 to 9 runs.
+The first run pays for a first purchase. Dish 2 takes the active bot another 8 to 9 runs.
 With the shears alone a colony on an early tier covers almost three times as much as one
 that is left alone, so the first cut a player tries on old growth is visibly worth it.
 

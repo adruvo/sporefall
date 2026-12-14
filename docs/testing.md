@@ -96,17 +96,23 @@ test/fixtures/       saves/v1.json ... one file per save version, broken files, 
 ## Balance test
 
 `test/unit/bot_and_balance_test.gd` plays whole campaigns headless with `CampaignBot`
-(a `BotPlayer` that drops, pulls toward food and bursts, and buys the cheapest mutation
+(a `BotPlayer` that drops, pulls toward food and bursts, and buys the cheapest mutations
 after every run) over 8 seeds and asserts: the first run pays enough for a first purchase,
-dish 1 is consumed after 8 to 14 runs (10 to 11 measured), active play (prune, pull, burst)
+dish 1 is consumed after 8 to 14 runs (8 to 9 measured), active play (prune, pull, burst)
 needs less than 80 percent of the runs of passive play and less than 90 percent of the same
-play without pruning (10.6, 15.0 and 13.6 measured over 5 seeds), income grows at least threefold
-over the campaign, dish 2 holds a fresh colony back and takes at least three runs (5 to 9
+play without pruning (8.0, 17.6 and 12.6 measured over 5 seeds), careful cuts beat blind
+slashing, a novice reaches the first mark in run 2 to 5, income grows at least threefold
+over the campaign, dish 2 holds a fresh colony back and takes at least three runs (8 to 9
 measured), and the same seed gives the same campaign. `tools/balance_probe.gd` prints the
-runs each play style needs over six seeds (`--runs` lists every run, takes a few minutes):
+first mark, the runs per dish and the mean coverage of the first runs for five play styles
+(passive, novice, careless, no prune, active). With `--nodes` it prints what the top level of
+every mutation changes in a single run, for a colony after two runs and one after five. A
+mutation that moves neither coverage nor biomass is a dead choice. Use 64 seeds to decide:
 
 ```
-godot --headless --path . -s res://tools/balance_probe.gd -- --runs
+godot --headless --path . -s res://tools/balance_probe.gd -- --seeds=64 --dish1
+godot --headless --path . -s res://tools/balance_probe.gd -- --seeds=64 --nodes
+godot --headless --path . -s res://tools/balance_probe.gd -- --styles=NOVICE --runs
 ```
 
 A bot is not a player. It picks the best of a few random cuts and steers without thinking
@@ -136,6 +142,8 @@ tools\autoplay.cmd                 1920x1080, screenshots in out\autoplay
 tools\autoplay.cmd 1280x800        Steam Deck size
 tools\autoplay.cmd 1920x1080 late  only a late run of dish 1 and its takeover
 tools\autoplay.cmd 1920x1080 uv    only a late run of dish 2
+tools\autoplay.cmd 1920x1080 first the first five runs of a new player, every hint
+tools\autoplay.cmd 1280x800 first_sk  the same in Slovak
 tools\screenshots.cmd              1920x1080, 1280x800, 2560x1080 into out\screens\<size>
 ```
 
@@ -146,7 +154,7 @@ pause, a late run that consumes the dish, the takeover, the ending, dish 2, back
 menu, a reload of the save from disk, the Slovak menu and the quit dialog. It checks the
 expected screen after each step and saves a PNG
 with `get_viewport().get_texture().get_image()` after `RenderingServer.frame_post_draw`.
-It needs a real window (not `--headless`). It uses its own settings and save files. Exit
+Frames over 50 ms during a late run are printed with their tick. It needs a real window (not `--headless`). It uses its own settings and save files. Exit
 code 0 and the line `AUTOPLAY OK` mean every step saw the screen it expected.
 
 The screenshots are for looking at. After any visible change open them and check: nothing
@@ -166,9 +174,10 @@ tools\bench.cmd 3000uv      dish 2 with two lamps
 steps the sim at its real rate, draws it through the dish shader and prints average, p95,
 p99 and worst frame time, the cost of one sim step and `Performance` monitors. Vsync is
 turned off for the run. Measured on the development PC at 1920x1080, 20000 frames:
-frame 1.18 ms average, 2.04 ms p95, 3.07 ms p99, 12.2 ms worst; one sim step 0.89 ms
-average, 3.8 ms worst. Dish 2: frame 2.75 ms average, 4.57 ms p95, 5.83 ms p99, 10.5 ms
-worst; one sim step 1.44 ms average, 3.9 ms worst (the budget for 60 fps is 16.7 ms).
+frame 1.12 ms average, 1.91 ms p95, 2.79 ms p99, 6.9 ms worst; one sim step 1.03 ms
+average, 4.3 ms worst. Dish 2: frame 2.87 ms average, 4.70 ms p95, 5.72 ms p99, 11.6 ms
+worst; one sim step 1.96 ms average, 6.3 ms worst (the budget for 60 fps is 16.7 ms). The
+worst frame of a whole late run, takeover included, is 22 ms with vsync.
 Run it again after any change to
 `DishSim`, `DishView` or the shader and update the numbers here.
 
