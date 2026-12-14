@@ -63,17 +63,7 @@ func spend(data: Dictionary) -> int:
 	var bought: int = 0
 	while true:
 		var levels: Dictionary[String, int] = SaveProfile.mutation_levels(data)
-		var bank: int = SaveProfile.biomass(data)
-		var top: int = SaveProfile.top_dish(data)
-		var best: MutationDef = null
-		var best_cost: int = 0
-		for def: MutationDef in MutationDefs.all():
-			if not MutationRules.can_buy(def, levels, bank, top):
-				continue
-			var cost: int = MutationRules.cost_of(def, MutationRules.level_of(levels, def.id))
-			if best == null or cost < best_cost:
-				best = def
-				best_cost = cost
+		var best: MutationDef = MutationRules.cheapest(levels, SaveProfile.top_dish(data))
 		if best == null or not SaveProfile.buy_mutation(data, best):
 			return bought
 		bought += 1

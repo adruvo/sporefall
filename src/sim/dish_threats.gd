@@ -11,6 +11,11 @@ const ANTIBIOTIC_TOUGHNESS: float = 2.0
 const COLONY_CAP_SHARE: float = 0.07
 ## Chance that a light fed rival grows a cell while it sits in the dark.
 const DARK_GROWTH: float = 0.35
+## Biomass of one eaten cell. Discs feed only a colony that resists them.
+const RIVAL_FOOD: float = 0.3
+const DISC_FOOD: float = 0.3
+## Tips that break out of a rival core that joined the colony.
+const SYMBIONT_TIPS: int = 8
 
 var colonies_alive: int = 0
 
@@ -118,8 +123,9 @@ func kill_colony(colony_id: int, join: bool, tick: int) -> PackedInt32Array:
 	return changed
 
 
-func step(chamber: UvChamber) -> void:
-	_grow_rivals(chamber)
+## A toxic mat cannot be bitten.
+func step(chamber: UvChamber, toxic: bool = false) -> void:
+	_grow_rivals(chamber, 0.0 if toxic else _spec.rival_bite)
 
 
 ## Light fed rivals mostly wait while no lamp shines on them.
@@ -128,7 +134,7 @@ func _starves(cell: int, chamber: UvChamber) -> bool:
 	return not chamber.lit(at.x, at.y) and not _rng.chance(DARK_GROWTH)
 
 
-func _grow_rivals(chamber: UvChamber) -> void:
+func _grow_rivals(chamber: UvChamber, bite: float) -> void:
 	if colonies_alive <= 0 or _spec.rival_growth <= 0.0:
 		return
 	_growth_budget += _spec.rival_growth
@@ -149,7 +155,7 @@ func _grow_rivals(chamber: UvChamber) -> void:
 		for step_index: int in 8:
 			var neighbor: int = cell + DishGrid.NEIGHBORS[(start + step_index) & 7]
 			var neighbor_kind: int = _grid.kind[neighbor]
-			var bites: bool = neighbor_kind == DishGrid.MYCELIUM and _rng.chance(_spec.rival_bite)
+			var bites: bool = neighbor_kind == DishGrid.MYCELIUM and _rng.chance(bite)
 			if neighbor_kind == DishGrid.EMPTY or bites:
 				_grid.set_rival(neighbor, colony_id)
 				_cells[colony_id - 1] += 1

@@ -104,8 +104,11 @@ static func record_kills(data: Dictionary) -> int:
 static func record_run(data: Dictionary, result: RunResult) -> PackedStringArray:
 	var beaten: PackedStringArray = PackedStringArray()
 	var earned: int = maxi(result.earned, 0)
-	data["biomass"] = biomass(data) + earned
-	data["total_biomass"] = total_biomass(data) + earned
+	result.best_before = dish_best(data, result.dish)
+	result.goal_reached = DishGoals.passed(result.best_before, result.coverage)
+	result.goal_reward = DishGoals.reward(result.best_before, result.coverage)
+	data["biomass"] = biomass(data) + earned + result.goal_reward
+	data["total_biomass"] = total_biomass(data) + earned + result.goal_reward
 	data["runs"] = runs(data) + 1
 	var dishes: Dictionary = _dict(data.get("dishes"))
 	var dish: Dictionary = _dish(data, result.dish)

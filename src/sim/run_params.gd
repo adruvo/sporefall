@@ -20,10 +20,14 @@ var spread_cap: float = 60.0
 
 var energy_max: float = 100.0
 var energy_regen: float = 0.18
+## Energy from one eaten nutrient.
+var food_energy: float = 8.0
 var steer_cost: float = 0.8
 var steer_turn: float = 0.16
 var steer_radius: float = 70.0
 var steer_boost: float = 1.5
+## How much faster the whole mat thickens while the player pulls.
+var steer_spread: float = 1.2
 
 var prune_feed: float = 1.0
 var prune_energy: float = 0.35
@@ -32,10 +36,14 @@ var burst_spores: int = 3
 var burst_radius: float = 5.0
 var burst_range: float = 30.0
 var burst_cooldown: int = 60
+## Share of the burst patch that survives.
+var burst_keep: float = 0.0
 var spore_tip_life: float = 0.8
 
 var nutrient_mult: float = 1.0
 var nutrient_sprouts: int = 2
+## How far fresh growth spills over the edge of an eaten nutrient.
+var sprout_patch: float = 0.0
 var combo_window: int = 75
 var combo_step: float = 0.2
 var extra_nutrients: int = 0

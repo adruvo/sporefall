@@ -362,3 +362,28 @@ func test_colony_never_dies_out_completely() -> void:
 		)
 	_run(sim, 40)
 	assert_int(sim.tip_count).is_greater(0)
+
+
+func test_quick_sporulation_spares_the_patch() -> void:
+	var params: RunParams = RunParams.new()
+	params.burst_keep = 1.0
+	var sim: DishSim = _bare(params)
+	sim.drop_spore(C, C)
+	_fill(sim, C, C, 8.0)
+	var before: int = sim.grid.mycelium_cells
+	assert_bool(sim.burst(C, C)).is_true()
+	assert_int(sim.grid.mycelium_cells).is_equal(before)
+
+
+func test_a_toxic_mat_is_never_bitten() -> void:
+	for toxic: bool in [false, true]:
+		var params: RunParams = RunParams.new()
+		params.rule_toxin = toxic
+		var sim: DishSim = _sim(5, 4, params)
+		for cell: int in DishGrid.CELLS:
+			if sim.grid.kind[cell] == DishGrid.EMPTY:
+				sim.grid.set_mycelium(cell, 0, 0)
+		for tick: int in 60:
+			sim.threats.step(sim.chamber, toxic)
+		var bites: int = sim.events.count_of(SimEvents.Kind.BITE)
+		assert_bool(bites == 0).is_equal(toxic)

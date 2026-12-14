@@ -9,7 +9,7 @@ const DISH_UV: int = 1
 const DISH_COUNT: int = 2
 const MAX_TIER: int = 4
 ## Runs on a dish after which each tier starts.
-const TIER_RUNS: PackedInt32Array = [0, 2, 4, 7, 10]
+const TIER_RUNS: PackedInt32Array = [0, 2, 3, 5, 8]
 ## The colony is strong by then, so the second dish shows its hazards faster.
 const TIER_RUNS_UV: PackedInt32Array = [0, 1, 2, 3, 5]
 

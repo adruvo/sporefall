@@ -34,9 +34,9 @@ static func by_id(id: String) -> MutationDef:
 
 static func _build() -> void:
 	# id, arm, ring, offset, links, levels, cost, growth, unit, step
-	_add("vigor", G, 1.0, 0.0, [], 3, 10, 1.9, P, 25.0)
+	_add("vigor", G, 1.0, 0.0, [], 3, 10, 1.9, P, 35.0)
 	_add("pace", G, 2.0, -0.27, ["vigor"], 3, 18, 1.9, P, 12.0)
-	_add("dense", G, 2.0, 0.27, ["vigor"], 3, 22, 2.0, P, 30.0)
+	_add("dense", G, 2.0, 0.27, ["vigor"], 3, 26, 2.0, P, 30.0)
 	_add("tips", G, 3.0, -0.38, ["pace"], 3, 28, 1.9, C, 5.0)
 	_add("fork", G, 3.0, -0.05, ["pace", "tips"], 1, 85, 1.0, R, 0.0)
 	_add("mat", G, 3.0, 0.3, ["dense"], 1, 150, 1.0, R, 0.0)

@@ -9,11 +9,11 @@ enum Phase { READY, RUNNING, ENDED }
 const TICKS_PER_SECOND: int = 30
 const MAX_TIPS: int = 360
 const START_TIPS: int = 7
-const NODE_ENERGY: float = 8.0
 const MAX_COMBO_MULT: float = 3.0
 const COVER_CELLS_PER_BIOMASS: int = 160
 const BURST_DENSITY: float = 0.5
 const CONSUME_BONUS: float = 150.0
+const SPORE_PATCH: float = 3.0
 
 var grid: DishGrid = DishGrid.new()
 var events: SimEvents = SimEvents.new()
@@ -60,7 +60,6 @@ var _steering: bool = false
 var _steer_x: float = 0.0
 var _steer_y: float = 0.0
 var _chain_until: int = -1
-var _paid_cells: int = 0
 var _food: ChainReaction
 
 
@@ -132,24 +131,22 @@ func prune(from: Vector2, to: Vector2) -> int:
 	if phase != Phase.RUNNING:
 		return 0
 	var cells: PackedInt32Array = pruner.cells_under(from, to)
+	var fresh: float = float(cells.size()) if pruner.is_ready(ticks) else 0.0
 	var shoots: int = pruner.bleed(cells, ticks)
 	for cell: int in cells:
 		_remove_mycelium(cell)
 	var mass: int = cells.size()
 	var pool: float = 0.0
-	var index: int = 0
-	while index < tip_count:
+	for index: int in range(tip_count - 1, -1, -1):
 		var tip: Vector2 = Vector2(tip_x[index], tip_y[index])
 		var nearest: Vector2 = Geometry2D.get_closest_point_to_segment(tip, from, to)
 		if tip.distance_to(nearest) <= 2.6:
 			pool += tip_life[index]
 			_remove_tip(index)
-		else:
-			index += 1
 	if mass == 0 and pool <= 0.0:
 		return 0
-	_feed_tips((pool * 0.8 + float(mass) * 1.5) * params.prune_feed)
-	energy = minf(energy + float(mass) * params.prune_energy, params.energy_max)
+	_feed_tips((pool * 0.8 + fresh * 1.5) * params.prune_feed)
+	energy = minf(energy + fresh * params.prune_energy, params.energy_max)
 	cells_pruned += mass
 	var middle: Vector2 = (from + to) * 0.5
 	events.add(SimEvents.Kind.PRUNE, middle.x, middle.y, float(mass))
@@ -202,7 +199,7 @@ func burst(x: float, y: float) -> bool:
 		biomass += UvChamber.ESCAPE_BIOMASS
 		events.add(SimEvents.Kind.ESCAPE, x, y, UvChamber.ESCAPE_BIOMASS)
 	for cell: int in grid.cells_in_circle(x, y, params.burst_radius):
-		if grid.kind[cell] == DishGrid.MYCELIUM:
+		if grid.kind[cell] == DishGrid.MYCELIUM and not _rng.chance(params.burst_keep):
 			_remove_mycelium(cell)
 			mass += 1
 	var base_angle: float = _rng.range_float(0.0, TAU)
@@ -235,7 +232,7 @@ func step() -> void:
 	_step_spread()
 	pruner.step()
 	veins.step(origin)
-	threats.step(chamber)
+	threats.step(chamber, params.rule_toxin)
 	_step_chamber()
 	_step_spores()
 	_fire_zaps()
@@ -245,12 +242,11 @@ func step() -> void:
 		# A spent colony never dies out: it keeps pushing weak tips out of its edge.
 		_tip_at_edge(params.tip_life * 0.5, MAX_TIPS)
 	if grid.mycelium_cells > peak_cells:
+		@warning_ignore("integer_division")
+		var paid: int = peak_cells / COVER_CELLS_PER_BIOMASS
 		peak_cells = grid.mycelium_cells
 		@warning_ignore("integer_division")
-		var owed: int = peak_cells / COVER_CELLS_PER_BIOMASS
-		if owed > _paid_cells:
-			biomass += float(owed - _paid_cells)
-			_paid_cells = owed
+		biomass += float(peak_cells / COVER_CELLS_PER_BIOMASS - paid)
 	if grid.coverage() >= spec.goal:
 		consumed = true
 		biomass += CONSUME_BONUS * float(spec.dish + 1)
@@ -421,6 +417,10 @@ func _grow(cell: int, from: int = -1, symbiont: bool = false) -> void:
 
 func _remove_mycelium(cell: int) -> void:
 	grid.clear(cell)
+	_wake_around(cell)
+
+
+func _wake_around(cell: int) -> void:
 	for offset: int in DishGrid.NEIGHBORS:
 		if grid.kind[cell + offset] == DishGrid.MYCELIUM:
 			_front.push(cell + offset)
@@ -432,7 +432,9 @@ func _take_cell(cell: int, from: int = -1) -> void:
 	var was_core: bool = grid.kind[cell] == DishGrid.RIVAL and threats.is_core(cell)
 	if colony_id > 0:
 		threats.cell_taken(colony_id)
-		biomass += 0.2 * params.bounty_mult
+		biomass += DishThreats.RIVAL_FOOD * params.bounty_mult
+	elif grid.kind[cell] == DishGrid.ANTIBIOTIC:
+		biomass += DishThreats.DISC_FOOD
 	_grow(cell, from, params.rule_symbiosis and colony_id > 0)
 	if was_core:
 		_kill_colony(colony_id)
@@ -446,9 +448,9 @@ func _kill_colony(colony_id: int) -> void:
 		if params.rule_symbiosis:
 			_front.push(cell)
 		else:
-			for offset: int in DishGrid.NEIGHBORS:
-				if grid.kind[cell + offset] == DishGrid.MYCELIUM:
-					_front.push(cell + offset)
+			_wake_around(cell)
+	if params.rule_symbiosis:
+		_seed_colony(core.x, core.y, DishThreats.SYMBIONT_TIPS, params.tip_life)
 	var gain: float = (25.0 + float(size) * 0.04) * params.bounty_mult
 	biomass += gain
 	colonies_killed += 1
@@ -489,10 +491,10 @@ func _eat_node(node: int, from: int) -> void:
 	if content.node_bloom[node] != 0:
 		gain *= params.bloom_mult
 	biomass += gain
-	energy = minf(energy + NODE_ENERGY, params.energy_max)
+	energy = minf(energy + params.food_energy, params.energy_max)
 	var x: float = content.node_x[node]
 	var y: float = content.node_y[node]
-	for cell: int in grid.cells_in_circle(x, y, content.node_radius[node]):
+	for cell: int in grid.cells_in_circle(x, y, content.node_radius[node] + params.sprout_patch):
 		if grid.kind[cell] == DishGrid.EMPTY:
 			grid.set_mycelium(cell, 0, ticks, false, from)
 			_front.push(cell)
@@ -531,6 +533,8 @@ func _step_spread() -> void:
 	rate += params.spread_per_thousand * float(grid.mycelium_cells) * 0.001
 	if pruner.is_surging():
 		rate = maxf(rate, 2.0) * Pruner.SPREAD_BOOST
+	if is_steering():
+		rate *= params.steer_spread
 	_spread_budget = minf(_spread_budget + minf(rate, params.spread_cap), params.spread_cap * 2.0)
 	var pops: int = 0
 	var max_pops: int = int(_spread_budget) * 3 + 3
@@ -559,7 +563,7 @@ func _step_spread() -> void:
 			continue
 		# Toxin and resistance let the mat itself eat into hostile cells, slowly.
 		_front.push(cell)
-		if _rng.chance(0.3) and not threats.is_core(hostile):
+		if _rng.chance(0.02 if threats.is_core(hostile) else 0.6):
 			_take_cell(hostile, cell)
 			_spread_budget -= 1.0
 
@@ -571,23 +575,20 @@ func _step_spores() -> void:
 
 func _land_spore(target: Vector2) -> void:
 	var cell: int = DishGrid.index_of(target.x, target.y)
-	var cell_kind: int = grid.kind[cell]
-	if cell_kind == DishGrid.WALL:
+	if grid.kind[cell] == DishGrid.WALL:
 		return
-	if cell_kind == DishGrid.ANTIBIOTIC and not params.rule_resist:
+	if grid.kind[cell] == DishGrid.ANTIBIOTIC and not params.rule_resist:
 		events.add(SimEvents.Kind.FIZZ, target.x, target.y)
 		return
-	if cell_kind == DishGrid.RIVAL or cell_kind == DishGrid.ANTIBIOTIC:
-		# A spore burns a small hole into hostile ground and roots there.
-		for hit: int in grid.cells_in_circle(target.x, target.y, 2.0):
-			var hit_kind: int = grid.kind[hit]
-			if (
-				hit_kind == DishGrid.ANTIBIOTIC
-				or (hit_kind == DishGrid.RIVAL and not threats.is_core(hit))
-			):
-				_take_cell(hit)
-	elif cell_kind == DishGrid.EMPTY:
-		_grow(cell)
+	# A spore roots as a small patch and burns the same hole into hostile ground.
+	for hit: int in grid.cells_in_circle(target.x, target.y, SPORE_PATCH):
+		var hit_kind: int = grid.kind[hit]
+		if hit_kind == DishGrid.EMPTY:
+			_grow(hit)
+		elif hit_kind == DishGrid.RIVAL and not threats.is_core(hit):
+			_take_cell(hit)
+		elif hit_kind == DishGrid.ANTIBIOTIC and params.rule_resist:
+			_take_cell(hit)
 	var base_angle: float = _rng.range_float(0.0, TAU)
 	var life: float = params.tip_life * params.spore_tip_life
 	for tip: int in 3:

@@ -14,6 +14,11 @@ enum Style {
 	NO_PRUNE,
 	## Pulls, bursts and prunes old veins.
 	ACTIVE,
+	## First evening with the game: drops near the middle, pulls until the energy is gone,
+	## forgets to pull half of the time, bursts now and then and never cuts.
+	NOVICE,
+	## Pulls, taps whenever it can and slashes blindly all the time.
+	CARELESS,
 }
 
 ## Old growth a cut has to free before the bot bothers.
@@ -22,6 +27,9 @@ const PRUNE_TICKS: int = 45
 const CUT_LENGTH: float = 14.0
 const RETARGET_TICKS: int = 12
 const BURST_TICKS: int = 20
+const REST_UNTIL: float = 40.0
+const NOVICE_BURST_TICKS: int = 180
+const SLASH_TICKS: int = 8
 
 ## Where the bot is pulling right now, in grid cells. Valid while steering is true.
 var target: Vector2 = Vector2(DishGrid.CENTER, DishGrid.CENTER)
@@ -40,17 +48,21 @@ func _init(rng: SimRng, style: Style = Style.ACTIVE) -> void:
 ## Call once before every sim step.
 func act(sim: DishSim) -> void:
 	if sim.phase == DishSim.Phase.READY:
-		var spot: Vector2 = choose_drop(sim)
+		var novice: bool = _style == Style.NOVICE
+		var spot: Vector2 = _free_spot(sim) if novice else choose_drop(sim)
 		sim.drop_spore(spot.x, spot.y)
 		return
 	if sim.phase != DishSim.Phase.RUNNING or _style == Style.PASSIVE:
 		return
 	if sim.ticks % RETARGET_TICKS == 0:
 		aim(sim)
+	if _style == Style.NOVICE:
+		_act_novice(sim)
+		return
 	# Rest when the energy is gone and come back once it has built up again.
 	if sim.energy < 4.0:
 		_resting = true
-	elif sim.energy > sim.params.energy_max * 0.4:
+	elif sim.energy > REST_UNTIL:
 		_resting = false
 	sim.set_steer(steering and not _resting, target.x, target.y)
 	if sim.ticks % BURST_TICKS == 0 and sim.ticks >= sim.burst_ready_tick:
@@ -59,6 +71,23 @@ func act(sim: DishSim) -> void:
 		var cut: PackedVector2Array = find_cut(sim)
 		if cut.size() == 2:
 			sim.prune(cut[0], cut[1])
+	if _style == Style.CARELESS and sim.ticks % SLASH_TICKS == 0 and sim.ticks > 60:
+		var middle: Vector2 = Vector2(DishGrid.CENTER, DishGrid.CENTER)
+		middle += (
+			Vector2.RIGHT.rotated(_rng.range_float(0.0, TAU))
+			* sqrt(_rng.next_float())
+			* (DishGrid.RADIUS - 10.0)
+		)
+		var half: Vector2 = Vector2.RIGHT.rotated(_rng.range_float(0.0, PI)) * CUT_LENGTH * 0.5
+		sim.prune(middle - half, middle + half)
+
+
+func _act_novice(sim: DishSim) -> void:
+	if sim.ticks % 60 == 0:
+		_resting = _rng.chance(0.5)
+	sim.set_steer(steering and not _resting, target.x, target.y)
+	if sim.ticks % NOVICE_BURST_TICKS == 0:
+		_try_burst(sim)
 
 
 ## The best of a few random strokes across old growth. Empty when none is worth it.
@@ -107,6 +136,23 @@ func aim(sim: DishSim) -> void:
 			best = distance
 			target = core
 			steering = true
+	if not steering:
+		_aim_at_bare_agar(sim)
+
+
+## Nothing left to eat: pull the growth over the emptiest part of the dish.
+func _aim_at_bare_agar(sim: DishSim) -> void:
+	var most: int = 40
+	for attempt: int in 6:
+		var angle: float = _rng.range_float(0.0, TAU)
+		var distance: float = sqrt(_rng.next_float()) * (DishGrid.RADIUS - 8.0)
+		var at: Vector2 = Vector2(DishGrid.CENTER, DishGrid.CENTER)
+		at += Vector2.RIGHT.rotated(angle) * distance
+		var bare: int = sim.grid.count_kind_in_circle(at.x, at.y, 7.0, DishGrid.EMPTY)
+		if bare > most:
+			most = bare
+			target = at
+			steering = true
 
 
 ## A free spot next to the nutrient node that has the most food around it.
@@ -126,13 +172,19 @@ func choose_drop(sim: DishSim) -> Vector2:
 		if score > best_score:
 			best_score = score
 			best_node = node
-	var middle: Vector2 = Vector2(DishGrid.CENTER, DishGrid.CENTER)
 	if best_node >= 0:
+		var middle: Vector2 = Vector2(DishGrid.CENTER, DishGrid.CENTER)
 		var at: Vector2 = Vector2(content.node_x[best_node], content.node_y[best_node])
 		var toward: Vector2 = (middle - at).normalized()
 		var spot: Vector2 = at + toward * (content.node_radius[best_node] + 4.0)
 		if sim.can_drop(spot.x, spot.y):
 			return spot
+	return _free_spot(sim)
+
+
+## Bare agar somewhere around the middle of the dish.
+func _free_spot(sim: DishSim) -> Vector2:
+	var middle: Vector2 = Vector2(DishGrid.CENTER, DishGrid.CENTER)
 	for attempt: int in 30:
 		var angle: float = _rng.range_float(0.0, TAU)
 		var distance: float = _rng.range_float(0.0, 50.0)
@@ -142,11 +194,19 @@ func choose_drop(sim: DishSim) -> Vector2:
 	return middle
 
 
-func _try_burst(sim: DishSim) -> void:
+## A random patch that is dense enough to burst, ZERO when a few tries find none.
+func find_burst(sim: DishSim) -> Vector2:
 	for attempt: int in 10:
 		var angle: float = _rng.range_float(0.0, TAU)
 		var distance: float = sqrt(_rng.next_float()) * (DishGrid.RADIUS - 8.0)
 		var x: float = DishGrid.CENTER + cos(angle) * distance
 		var y: float = DishGrid.CENTER + sin(angle) * distance
-		if sim.burst(x, y):
-			return
+		if sim.can_burst(x, y):
+			return Vector2(x, y)
+	return Vector2.ZERO
+
+
+func _try_burst(sim: DishSim) -> void:
+	var spot: Vector2 = find_burst(sim)
+	if spot != Vector2.ZERO:
+		sim.burst(spot.x, spot.y)

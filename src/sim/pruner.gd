@@ -1,18 +1,23 @@
 class_name Pruner
 extends RefCounted
 ## What a cut is worth. Old mycelium holds sap and veins hold twice as much; young growth
-## holds none. Every SAP_PER_SHOOT of freed sap pushes a new tip out of the growing edge
-## and starts a surge in which the whole colony grows faster. A cut cell has to grow back
-## and age before it pays again, so hacking at one spot is worth nothing.
+## holds none. Every SAP_PER_SHOOT of sap freed by one stroke pushes a new tip out of the
+## growing edge and starts a surge in which the whole colony grows faster. A cut cell has to
+## grow back and age before it pays again, and cutting while a surge runs wounds the colony
+## and shortens the surge: one good cut beats hacking away blindly.
 
 const RIPE_TICKS: int = 90
 const VEIN_FLOW: int = 40
 const SAP_PER_SHOOT: int = 9
-const SURGE_PER_SHOOT: float = 26.0
-const MAX_SURGE: float = 210.0
+const SURGE_PER_SHOOT: float = 24.0
+const MAX_SURGE: float = 165.0
 const SPREAD_BOOST: float = 2.0
 const SPEED_BOOST: float = 1.3
 const BLADE: float = 1.3
+## A swipe reaches the sim in many small pieces; this long they count as one cut.
+const STROKE_TICKS: int = 15
+## Ticks of surge that every cell cut during a surge costs.
+const WOUND: float = 3.0
 
 ## Ticks of surge that are left.
 var surge: float = 0.0
@@ -23,6 +28,8 @@ var total_sap: int = 0
 
 var _grid: DishGrid
 var _feed: float = 1.0
+var _stroke_until: int = -1
+var _last_cut: int = -STROKE_TICKS
 
 
 func _init(grid: DishGrid, feed: float) -> void:
@@ -32,6 +39,11 @@ func _init(grid: DishGrid, feed: float) -> void:
 
 func is_surging() -> bool:
 	return surge > 0.0
+
+
+## False while a surge runs, except for the rest of the stroke that started it.
+func is_ready(tick: int) -> bool:
+	return not is_surging() or tick <= _stroke_until
 
 
 func step() -> void:
@@ -68,6 +80,13 @@ func worth(from: Vector2, to: Vector2, tick: int) -> int:
 ## Books the sap of the cut cells. Call before they are removed. Returns how many shoots
 ## break out of the edge now.
 func bleed(cells: PackedInt32Array, tick: int) -> int:
+	if not is_ready(tick):
+		surge = maxf(surge - WOUND * float(cells.size()), 0.0)
+		return 0
+	if tick - _last_cut > STROKE_TICKS:
+		sap = 0
+	_last_cut = tick
+	var starts: bool = not is_surging()
 	var freed: int = 0
 	for cell: int in cells:
 		freed += sap_of(cell, tick)
@@ -77,6 +96,8 @@ func bleed(cells: PackedInt32Array, tick: int) -> int:
 	var shoots: int = sap / SAP_PER_SHOOT
 	sap %= SAP_PER_SHOOT
 	if shoots > 0:
+		if starts:
+			_stroke_until = tick + STROKE_TICKS
 		surge = minf(surge + SURGE_PER_SHOOT * _feed * float(shoots), MAX_SURGE * _feed)
 	return shoots
 

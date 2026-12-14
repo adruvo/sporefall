@@ -41,7 +41,7 @@ func test_spore_cloud_flies_and_lands_inside_the_dish() -> void:
 
 func test_dish_defs_tiers_escalate() -> void:
 	assert_int(DishDefs.tier_for_runs(0)).is_equal(0)
-	assert_int(DishDefs.tier_for_runs(3)).is_equal(1)
+	assert_int(DishDefs.tier_for_runs(3)).is_equal(2)
 	assert_int(DishDefs.tier_for_runs(500)).is_equal(DishDefs.MAX_TIER)
 	assert_int(DishDefs.tier_for_runs(3, DishDefs.DISH_UV)).is_equal(3)
 	var first: DishSpec = DishDefs.spec(DishDefs.DISH_AGAR, 0)

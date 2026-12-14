@@ -41,6 +41,18 @@ func test_cost_grows_per_level_and_ends_at_the_top() -> void:
 	assert_int(MutationRules.cost_of(vigor, vigor.max_level)).is_equal(0)
 
 
+func test_outer_rings_cost_more_and_the_cheapest_level_is_found() -> void:
+	var pace: MutationDef = MutationDefs.by_id("pace")
+	assert_int(MutationRules.cost_of(pace, 0)).is_equal(
+		roundi(MutationRules.COST_SCALE * MutationRules.RING_COST * float(pace.cost))
+	)
+	assert_str(MutationRules.cheapest({}, 0).id).is_equal("vigor")
+	var levels: Dictionary[String, int] = {}
+	for def: MutationDef in MutationDefs.all():
+		levels[def.id] = def.max_level
+	assert_object(MutationRules.cheapest(levels, 1)).is_null()
+
+
 func test_reachability_follows_the_links() -> void:
 	var pace: MutationDef = MutationDefs.by_id("pace")
 	var vigor: MutationDef = MutationDefs.by_id("vigor")
@@ -61,7 +73,7 @@ func test_reachability_follows_the_links() -> void:
 
 
 func test_effect_text_per_unit() -> void:
-	assert_str(MutationRules.effect_text(MutationDefs.by_id("vigor"), 2)).is_equal("+50%")
+	assert_str(MutationRules.effect_text(MutationDefs.by_id("vigor"), 2)).is_equal("+70%")
 	assert_str(MutationRules.effect_text(MutationDefs.by_id("tips"), 1)).is_equal("+5")
 	assert_str(MutationRules.effect_text(MutationDefs.by_id("time"), 2)).is_equal("+10 s")
 	assert_str(MutationRules.effect_text(MutationDefs.by_id("chain"), 1)).is_equal("")
@@ -79,7 +91,7 @@ func test_params_change_with_every_node() -> void:
 	assert_float(top.spread_base).is_greater(base.spread_base)
 	assert_float(top.spread_per_thousand).is_greater(base.spread_per_thousand * 2.0)
 	assert_float(top.spread_cap).is_greater(base.spread_cap)
-	assert_int(top.max_tips).is_equal(base.max_tips + 15)
+	assert_int(top.max_tips).is_equal(base.max_tips + 26)
 	assert_float(top.branch_angle).is_less(base.branch_angle)
 	assert_float(top.nutrient_mult).is_equal_approx(1.9, 0.001)
 	assert_int(top.nutrient_sprouts).is_equal(base.nutrient_sprouts + 4)
@@ -89,6 +101,10 @@ func test_params_change_with_every_node() -> void:
 	assert_int(top.burst_spores).is_equal(base.burst_spores + 3)
 	assert_float(top.burst_range).is_greater(base.burst_range)
 	assert_int(top.burst_cooldown).is_less(base.burst_cooldown)
+	assert_float(top.burst_keep).is_equal(1.0)
+	assert_float(top.sprout_patch).is_greater(base.sprout_patch)
+	assert_float(top.food_energy).is_greater(base.food_energy)
+	assert_float(top.steer_spread).is_greater(base.steer_spread)
 	assert_float(top.attack_power).is_greater(base.attack_power)
 	assert_float(top.bounty_mult).is_equal(2.0)
 	assert_float(top.energy_max).is_equal(base.energy_max + 90.0)

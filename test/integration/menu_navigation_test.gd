@@ -194,7 +194,7 @@ func test_progress_is_shown_from_save() -> void:
 	var progress: Label = runner.find_child("Progress")
 	assert_str(progress.text).is_equal("Dish 1 - Agar plate: best 42%")
 	var bank: Label = runner.find_child("Bank")
-	assert_str(bank.text).is_equal("Biomass 120 - 0 mutations")
+	assert_str(bank.text).is_equal("Biomass %d - 0 mutations" % (120 + result.goal_reward))
 	var play: Button = runner.find_child("Play")
 	assert_str(play.text).is_equal("MENU_CONTINUE")
 	Save.data = SaveMigrations.defaults()

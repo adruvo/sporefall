@@ -4,7 +4,11 @@ extends RefCounted
 ## levels do to a run.
 
 ## One knob for the whole economy: every price in MutationDefs is multiplied by this.
-const COST_SCALE: float = 3.0
+const COST_SCALE: float = 3.2
+## The outer rings of the dish 1 web cost this much more per ring, so the first picks stay
+## cheap. The nodes of later dishes have one flat factor instead.
+const RING_COST: float = 1.7
+const LATER_DISH_COST: float = 0.75
 
 
 static func level_of(levels: Dictionary[String, int], id: String) -> int:
@@ -16,7 +20,8 @@ static func level_of(levels: Dictionary[String, int], id: String) -> int:
 static func cost_of(def: MutationDef, owned_level: int) -> int:
 	if owned_level >= def.max_level:
 		return 0
-	return roundi(COST_SCALE * float(def.cost) * pow(def.growth, float(owned_level)))
+	var outer: float = pow(RING_COST, def.ring - 1.0) if def.dish_required == 0 else LATER_DISH_COST
+	return roundi(COST_SCALE * outer * float(def.cost) * pow(def.growth, float(owned_level)))
 
 
 ## A node is reachable when it needs no neighbor or one of its neighbors is owned.
@@ -43,6 +48,20 @@ static func can_buy(
 	return biomass >= cost_of(def, owned)
 
 
+## The cheapest level that can be grown next, affordable or not. Null when all is grown.
+static func cheapest(levels: Dictionary[String, int], top_dish: int) -> MutationDef:
+	var best: MutationDef = null
+	var best_cost: int = 0
+	for def: MutationDef in MutationDefs.all():
+		var cost: int = cost_of(def, level_of(levels, def.id))
+		if cost <= 0 or not is_unlocked(def, levels, top_dish):
+			continue
+		if best == null or cost < best_cost:
+			best = def
+			best_cost = cost
+	return best
+
+
 ## Short text of the total effect at a level, for example "+50%", "+10" or "+5 s".
 static func effect_text(def: MutationDef, level: int) -> String:
 	var total: float = def.step * float(level)
@@ -59,7 +78,8 @@ static func effect_text(def: MutationDef, level: int) -> String:
 ## The numbers and rules of a run for a set of owned levels.
 static func params(levels: Dictionary[String, int]) -> RunParams:
 	var p: RunParams = RunParams.new()
-	p.tip_life *= 1.0 + 0.25 * float(level_of(levels, "vigor"))
+	p.tip_life *= 1.0 + 0.35 * float(level_of(levels, "vigor"))
+	p.max_tips += level_of(levels, "vigor")
 	p.tip_speed *= 1.0 + 0.12 * float(level_of(levels, "pace"))
 	var dense: float = float(level_of(levels, "dense"))
 	p.spread_base += 0.5 * dense
@@ -68,13 +88,15 @@ static func params(levels: Dictionary[String, int]) -> RunParams:
 	if level_of(levels, "fork") > 0:
 		p.branch_angle = 0.4
 		p.branch_life_share = 0.95
-		p.branch_chance *= 1.3
+		p.branch_chance *= 2.0
+		p.max_tips += 8
 	if level_of(levels, "mat") > 0:
 		p.spread_per_thousand *= 1.8
 		p.spread_cap *= 1.5
 	p.nutrient_mult = 1.0 + 0.3 * float(level_of(levels, "appetite"))
 	p.rule_chemotaxis = level_of(levels, "sense") > 0
 	p.nutrient_sprouts += 2 * level_of(levels, "sprout")
+	p.sprout_patch = 2.5 * float(level_of(levels, "sprout"))
 	var combo: float = float(level_of(levels, "combo"))
 	p.combo_window += int(30.0 * combo)
 	p.combo_step += 0.15 * combo
@@ -85,6 +107,7 @@ static func params(levels: Dictionary[String, int]) -> RunParams:
 	p.burst_cooldown = int(
 		float(p.burst_cooldown) * (1.0 - 0.3 * float(level_of(levels, "cooldown")))
 	)
+	p.burst_keep = 0.5 * float(level_of(levels, "cooldown"))
 	p.rule_jump = level_of(levels, "jump") > 0
 	p.rule_twin = level_of(levels, "twin") > 0
 	p.attack_power *= 1.0 + 0.6 * float(level_of(levels, "enzymes"))
@@ -93,9 +116,12 @@ static func params(levels: Dictionary[String, int]) -> RunParams:
 	p.rule_symbiosis = level_of(levels, "symbiosis") > 0
 	p.rule_resist = level_of(levels, "resist") > 0
 	p.energy_max += 30.0 * float(level_of(levels, "energy"))
+	p.food_energy += 4.0 * float(level_of(levels, "energy"))
 	var pull: float = float(level_of(levels, "pull"))
 	p.steer_turn *= 1.0 + 0.35 * pull
 	p.steer_radius *= 1.0 + 0.2 * pull
+	p.steer_boost *= 1.0 + 0.15 * pull
+	p.steer_spread += 0.15 * pull
 	p.energy_regen *= 1.0 + 0.5 * float(level_of(levels, "regen"))
 	var cut: float = float(level_of(levels, "cut"))
 	p.prune_feed = 1.0 + 0.5 * cut

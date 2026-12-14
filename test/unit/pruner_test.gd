@@ -43,6 +43,22 @@ func test_a_stroke_frees_sap_once_and_starts_a_surge() -> void:
 	assert_bool(pruner.is_surging()).is_false()
 
 
+func test_a_second_cut_during_a_surge_frees_nothing() -> void:
+	var pruner: Pruner = Pruner.new(_colony(), 1.0)
+	var first: PackedInt32Array = pruner.cells_under(Vector2(C - 8.0, C), Vector2(C, C))
+	var rest: PackedInt32Array = pruner.cells_under(Vector2(C, C + 3.0), Vector2(C + 8.0, C + 3.0))
+	assert_int(pruner.bleed(first, 200)).is_greater(0)
+	# The pieces of one swipe count together, a new one has to wait for the surge to end.
+	assert_int(pruner.bleed(rest, 203)).is_greater(0)
+	assert_bool(pruner.is_ready(203 + Pruner.STROKE_TICKS)).is_false()
+	var before: float = pruner.surge
+	assert_int(pruner.bleed(rest, 203 + Pruner.STROKE_TICKS)).is_equal(0)
+	# It even costs a part of the surge.
+	assert_float(pruner.surge).is_less(before)
+	pruner.surge = 0.0
+	assert_int(pruner.bleed(rest, 400)).is_greater(0)
+
+
 func test_the_surge_has_a_cap_that_clean_cut_raises() -> void:
 	var caps: Array[float] = []
 	for feed: float in [1.0, 2.0]:

@@ -10,6 +10,11 @@ var best_chain: int = 0
 var colonies_killed: int = 0
 var nutrients_eaten: int = 0
 var seconds: float = 0.0
+## Filled when the run is booked: the mark of DishGoals this run was the first to reach
+## (0 without one), what it paid, and the best coverage before the run.
+var goal_reached: float = 0.0
+var goal_reward: int = 0
+var best_before: float = 0.0
 
 
 static func from_sim(sim: DishSim) -> RunResult:

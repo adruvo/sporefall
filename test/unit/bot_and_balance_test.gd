@@ -55,7 +55,7 @@ func test_first_run_gives_a_reward_worth_spending() -> void:
 		assert_int(result.earned).override_failure_message("seed %d" % seed_value).is_between(
 			cheapest, 200
 		)
-		assert_float(result.coverage).is_between(0.05, 0.35)
+		assert_float(result.coverage).is_between(0.05, DishGoals.STEPS[1])
 		assert_bool(result.consumed).is_false()
 		assert_int(bot.spend(data)).is_greater_equal(1)
 		assert_int(SaveProfile.mutation_count(data)).is_greater_equal(1)
@@ -107,6 +107,43 @@ func test_active_play_beats_watching_and_pruning_pulls_its_weight() -> void:
 	assert_float(active).override_failure_message(note).is_less(passive * 0.8)
 	assert_float(active).override_failure_message(note).is_less(no_prune * 0.9)
 	assert_float(no_prune).override_failure_message(note).is_less(passive)
+
+
+func test_looking_before_cutting_beats_slashing_blindly() -> void:
+	var careful: float = _runs_needed(BotPlayer.Style.ACTIVE)
+	var careless: float = _runs_needed(BotPlayer.Style.CARELESS)
+	var note: String = "runs: careful %.1f, careless %.1f" % [careful, careless]
+	print("balance: ", note)
+	assert_float(careful).override_failure_message(note).is_less(careless * 0.95)
+
+
+func test_a_novice_reaches_the_first_goal_within_a_few_runs() -> void:
+	var total: int = 0
+	for seed_value: int in SEEDS:
+		var bot: CampaignBot = CampaignBot.new(seed_value + 100, BotPlayer.Style.NOVICE)
+		var data: Dictionary = SaveMigrations.defaults()
+		var run: int = 0
+		while run < 8:
+			run += 1
+			if bot.play_run(data).goal_reached > 0.0:
+				break
+			bot.spend(data)
+		total += run
+		assert_int(run).override_failure_message("seed %d" % seed_value).is_less_equal(6)
+	print("balance: novice reaches the first goal in run %.1f" % (float(total) / SEEDS))
+	assert_float(float(total) / SEEDS).is_between(1.5, 4.5)
+
+
+func test_bot_finds_a_patch_to_burst_only_when_one_is_dense() -> void:
+	var sim: DishSim = DishSim.new(DishDefs.spec(0, 0), RunParams.new(), SimRng.new(3))
+	var bot: BotPlayer = BotPlayer.new(SimRng.new(3), BotPlayer.Style.NOVICE)
+	assert_vector(bot.find_burst(sim)).is_equal(Vector2.ZERO)
+	while sim.ticks < 600:
+		bot.act(sim)
+		sim.step()
+	var spot: Vector2 = bot.find_burst(sim)
+	if spot != Vector2.ZERO:
+		assert_bool(sim.can_burst(spot.x, spot.y)).is_true()
 
 
 func test_dish_two_is_harder_and_still_playable() -> void:
