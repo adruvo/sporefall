@@ -107,11 +107,10 @@ func _draw_flash_mark(sim: DishSim, cell: float) -> void:
 	var at: Vector2 = view.grid_to_local(sim.chamber.flash_at)
 	var radius: float = UvChamber.FLASH_RADIUS * cell
 	var share: float = sim.chamber.flash_progress(sim.ticks)
-	var color: Color = Color(0.93, 0.88, 1.0)
-	draw_circle(
-		at, radius, Color(Palette.LAMP.lightened(0.3), 0.1 + 0.28 * share), true, -1.0, true
-	)
-	draw_arc(at, radius, 0.0, TAU, 64, Color(color, 0.9), maxf(cell * 0.45, 2.0), true)
+	var color: Color = Palette.negative()
+	draw_circle(at, radius, Color(color, 0.12 + 0.3 * share), true, -1.0, true)
+	draw_arc(at, radius, 0.0, TAU, 64, Color(0.0, 0.0, 0.0, 0.6), maxf(cell * 1.6, 6.0), true)
+	draw_arc(at, radius, 0.0, TAU, 64, color, maxf(cell * 0.8, 3.0), true)
 	var closing: float = radius * lerpf(1.9, 1.0, share)
 	for tick: int in 4:
 		var angle: float = TAU * float(tick) / 4.0 + PI * 0.25 + share * PI * 0.5

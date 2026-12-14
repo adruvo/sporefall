@@ -9,7 +9,6 @@ enum Mode { READY, RUNNING, TAKEOVER, SUMMARY }
 const PAD_SPEED: float = 80.0
 const TAKEOVER_SECONDS: float = 4.0
 const SUMMARY_DELAY: float = 0.7
-const STEER_HINT_SECONDS: float = 1.2
 
 var _sim: DishSim
 var _mode: Mode = Mode.READY
@@ -24,7 +23,9 @@ var _pad_cursor: Vector2 = Vector2(DishGrid.CENTER, DishGrid.CENTER)
 var _pointer: Vector2 = Vector2(DishGrid.CENTER, DishGrid.CENTER)
 var _takeover_time: float = 0.0
 var _overgrowth: Overgrowth
-var _steered_seconds: float = 0.0
+var _coach: RunCoach
+## The next mark on the rim, moves on while the run plays.
+var _goal: float = 0.0
 var _result: RunResult
 var _beaten: PackedStringArray = PackedStringArray()
 var _was_consumed_before: bool = false
@@ -60,6 +61,7 @@ func _ready() -> void:
 	_hud.mutations_pressed.connect(open_mutations)
 	_hud.dish_step_pressed.connect(_on_dish_step)
 	_fx = RunFx.new(_view.overlay, _shake, get_tree())
+	_coach = RunCoach.new(_view.overlay)
 	Audio.play_ambience()
 	_new_run()
 
@@ -220,14 +222,12 @@ func _new_run() -> void:
 	_mode = Mode.READY
 	_ticker.reset()
 	_gesture.cancel()
-	_steered_seconds = 0.0
-	_hud.set_run_info(
-		_dish,
-		SaveProfile.runs(Save.data) + 1,
-		_sim.spec.goal,
-		SaveProfile.dish_best(Save.data, _dish),
-		_max_dish() > 0
-	)
+	_coach.start_run()
+	var best: float = SaveProfile.dish_best(Save.data, _dish)
+	_view.overlay.best = best
+	_goal = DishGoals.next_after(best)
+	_hud.set_run_info(_dish, SaveProfile.runs(Save.data) + 1, _goal, _max_dish() > 0)
+	_show_lessons()
 	_hud.set_ready_mode(true)
 	_hud.set_hint("HINT_DROP")
 	if tier > 0 and SaveProfile.mark_hint(Save.data, "news_%d_%d" % [_dish, tier]):
@@ -236,8 +236,6 @@ func _new_run() -> void:
 
 func _play(delta: float) -> void:
 	_sim.set_steer(_gesture.is_steering(), _pointer.x, _pointer.y)
-	if _sim.is_steering():
-		_steered_seconds += delta
 	var cuts: PackedVector2Array = _gesture.take_cuts()
 	for index: int in range(0, cuts.size() - 1, 2):
 		_view.overlay.add_trail_point(cuts[index])
@@ -248,7 +246,9 @@ func _play(delta: float) -> void:
 	for tick: int in _ticker.advance(delta):
 		_sim.step()
 	_fx.consume(_sim)
-	_update_hint()
+	_check_goal()
+	_hud.set_hint(_coach.update(_sim, Save.data, delta))
+	_show_lessons()
 	if _sim.phase == DishSim.Phase.ENDED:
 		_on_run_ended()
 
@@ -321,29 +321,31 @@ func _update_pointer() -> void:
 		overlay.pointer = DishOverlay.Pointer.IDLE
 
 
-## Teaches by doing: one hint at a time, each gone for good once the player did it.
-func _update_hint() -> void:
-	var data: Dictionary = Save.data
-	if not SaveProfile.hint_seen(data, "did_steer"):
-		_hud.set_hint("HINT_STEER")
-		if _steered_seconds >= STEER_HINT_SECONDS:
-			SaveProfile.mark_hint(data, "did_steer")
-	elif not SaveProfile.hint_seen(data, "did_burst"):
-		_hud.set_hint("HINT_BURST" if _sim.ticks > 150 else "")
-	elif not SaveProfile.hint_seen(data, "did_prune"):
-		_hud.set_hint("HINT_PRUNE" if _sim.ticks > 240 else "")
-		if _sim.cells_pruned > 0:
-			SaveProfile.mark_hint(data, "did_prune")
-	elif _sim.threats.colonies_alive > 0 and not SaveProfile.hint_seen(data, "did_kill"):
-		_hud.set_hint("HINT_RIVAL")
-		if _sim.colonies_killed > 0:
-			SaveProfile.mark_hint(data, "did_kill")
-	else:
-		_hud.set_hint("")
+## A mark on the rim was reached for the first time: a small victory in the middle of a run.
+func _check_goal() -> void:
+	var share: float = _sim.grid.coverage()
+	if _sim.consumed or share < _goal:
+		return
+	_goal = DishGoals.next_after(share)
+	_hud.set_goal(_goal)
+	_view.overlay.add_ring(Vector2(DishGrid.CENTER, DishGrid.CENTER), 88.0, Palette.ACCENT, 0.9)
+	_shake.add_trauma(0.3)
+	Audio.play_sfx_pitched(&"buy", 1.26)
+
+
+## The corner shows only the gestures the player has already been taught.
+func _show_lessons() -> void:
+	var taught: int = 0
+	for lesson: String in ["did_steer", "did_burst", "did_prune"]:
+		if not SaveProfile.hint_seen(Save.data, lesson):
+			break
+		taught += 1
+	_hud.set_lessons(taught, _pad_mode)
 
 
 func _on_run_ended() -> void:
 	_gesture.cancel()
+	_view.overlay.clear_marker()
 	_hud.set_hint("")
 	_result = RunResult.from_sim(_sim)
 	_beaten = SaveProfile.record_run(Save.data, _result)
@@ -392,6 +394,8 @@ func _after_summary(to_mutations: bool) -> void:
 	if _result.consumed and not _was_consumed_before:
 		var ending: EndScreen = EndScreen.create(_result.dish)
 		ending.finished.connect(_after_ending)
+		_hud.visible = false
+		_view.dimmed = 0.0
 		UiOverlay.open(_content, ending, self)
 		return
 	if to_mutations:

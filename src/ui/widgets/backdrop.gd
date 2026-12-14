@@ -50,9 +50,10 @@ func _draw() -> void:
 			(0.42 + orb.x * 0.6 + sin(phase) * 0.03) * size.x,
 			(orb.y + cos(phase * 0.8) * 0.05) * size.y
 		)
-		var color: Color = Palette.nutrient() if index % 3 == 0 else Palette.glass(dish)
+		# Never amber: that is the color of food, and the player would reach for it.
+		var color: Color = Palette.mycelium(dish) if index % 3 == 0 else Palette.glass(dish)
 		_draw_glow(center, 60.0 + orb.z * 150.0, Color(color, 0.1))
-		draw_circle(center, 3.0 + orb.z * 5.0, Color(color, 0.55), true, -1.0, true)
+		draw_circle(center, 3.0 + orb.z * 5.0, Color(color, 0.3), true, -1.0, true)
 
 
 func _draw_glow(center: Vector2, radius: float, color: Color) -> void:

@@ -7,6 +7,8 @@ const CHAIN_NOTES: PackedInt32Array = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26
 const QUIET_MSEC: int = 70
 ## One stroke frees sap in many small steps; it is announced once.
 const SURGE_QUIET_MSEC: int = 700
+## The word itself only now and then, it covers the dish.
+const SURGE_WORD_MSEC: int = 9000
 
 var _overlay: DishOverlay
 var _shake: ScreenShake
@@ -68,7 +70,7 @@ func _show(events: SimEvents, index: int) -> void:
 			_shake.add_trauma(0.35)
 			Audio.play_sfx(&"burst", 0.05)
 		SimEvents.Kind.SPORE_LAND:
-			_overlay.add_ring(at, 7.0, Palette.SPORE, 0.45)
+			# No ring: in the light chamber rings mean danger.
 			_overlay.add_sparks(at, 8, Palette.MYCELIUM_HOT, 16.0)
 			_play_limited(&"land")
 		SimEvents.Kind.FIZZ:
@@ -86,7 +88,7 @@ func _show(events: SimEvents, index: int) -> void:
 			_overlay.add_ring(at, 12.0, Palette.nutrient(), 0.6)
 			_play_limited(&"bloom")
 		SimEvents.Kind.FLASH_MARK:
-			_overlay.add_ring(at, second.x * 1.6, Palette.glass(1), 0.5)
+			_overlay.add_ring(at, second.x * 1.6, Palette.negative(), 0.5)
 			Audio.play_sfx(&"warning")
 		SimEvents.Kind.FLASH:
 			_overlay.add_ring(at, second.x * 1.5, Color.WHITE, 0.6)
@@ -112,15 +114,16 @@ func _show(events: SimEvents, index: int) -> void:
 
 ## A cut through old veins pays off: say it, flash it, let the sap run.
 func _show_surge(at: Vector2) -> void:
-	var sap: Color = Palette.nutrient()
+	var sap: Color = Palette.ACCENT_BRIGHT
 	_overlay.add_ring(at, 12.0, sap, 0.5)
 	_overlay.add_sparks(at, 12, sap, 34.0)
 	_shake.add_trauma(0.12)
 	if not _is_due(&"surge", SURGE_QUIET_MSEC):
 		return
 	HitStop.trigger(_tree, 0.035)
-	_word(at, "FX_SURGE", sap)
 	Audio.play_sfx(&"surge")
+	if _is_due(&"surge_word", SURGE_WORD_MSEC):
+		_word(at, "FX_SURGE", sap)
 
 
 func _word(at: Vector2, key: String, color: Color) -> void:

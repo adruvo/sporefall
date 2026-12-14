@@ -15,7 +15,6 @@ HINT_BACK,Back,Späť
 HINT_QUIT,Quit,Ukončiť
 HINT_CHANGE,Change,Zmeniť
 HINT_RESUME,Resume,Pokračovať
-HINT_PAUSE,Pause,Pauza
 SETTINGS_TITLE,Settings,Nastavenia
 SETTINGS_AUDIO,Audio,Zvuk
 SETTINGS_MASTER,Master volume,Celková hlasitosť
@@ -68,7 +67,7 @@ GAME_MUTATIONS,Mutations,Mutácie
 HUD_RUN,Run {run},Beh {run}
 HUD_BANK,Bank {bank},Zásoba {bank}
 HUD_CHAIN,Chain x{chain},Reťaz x{chain}
-HUD_GOAL,Goal {goal}% - best {best}%,Cieľ {goal} % - rekord {best} %
+HUD_GOAL,Goal {goal}%,Cieľ {goal} %
 HUD_BIOMASS,Biomass,Biomasa
 HUD_TIME,Time,Čas
 HUD_COVERED,Dish covered,Pokrytie misky
@@ -76,27 +75,34 @@ HUD_ENERGY,Energy,Energia
 HUD_BURST,Spore burst,Výtrusy
 HUD_DISH_PREV,< Dish,< Miska
 HUD_DISH_NEXT,Dish >,Miska >
-HINT_DROP,Click the dish to drop your spore,Klikni do misky a zasaď výtrus
-HINT_STEER,Hold to pull the hyphae toward you,Drž a ťahaj hýfy k sebe
-HINT_BURST,Tap a thick patch to burst it into spores,Ťukni na hustý porast a rozprskne sa na výtrusy
-HINT_PRUNE,Swipe fast across old thick veins: the sap makes the edge surge,"Rýchlym ťahom prestrihni staré hrubé žily, miazga rozbehne okraj"
-HINT_RIVAL,Grow into the core of the rival colony to dissolve it,Prerasť do jadra cudzej kolónie a rozpustíš ju
+HINT_DROP,Drop your spore close to the food,Zasaď výtrus blízko potravy
+HINT_STEER,Hold near food: your growth turns to you,Drž pri potrave a porast sa k nej stočí
+HINT_BURST,Tap the marked patch: it throws spores,Ťukni na označený porast a vystrelí výtrusy
+HINT_PRUNE,Swipe fast along the line: the edge surges,Švihni po čiare a okraj sa rozbehne
+HINT_RIVAL,Reach the ringed core to dissolve the rival,Prerasť až do jadra súpera a rozpustíš ho
 HINT_BUY,Buy,Kúpiť
 HINT_GROW,Start run,Spustiť beh
-HINT_PULL,Pull / burst,Ťahať / výtrusy
+HINT_PULL,Pull,Ťahať
 HINT_CUT,Prune,Strihať
-HINT_AIM,Aim,Mieriť
+HINT_SPORES,Throw spores,Vystreliť výtrusy
+GESTURE_HOLD,Hold,Drž
+GESTURE_TAP,Tap,Ťuk
+GESTURE_SWIPE,Swipe,Švih
 BANNER_CONSUMED,Dish consumed,Miska pohltená
 BANNER_TIME,Time,Čas
 SUMMARY_TITLE,Run over,Koniec behu
 SUMMARY_TITLE_CONSUMED,Dish consumed,Miska pohltená
-SUMMARY_COVERAGE,Dish covered,Pokrytie misky
-SUMMARY_BIOMASS,Biomass grown,Narastená biomasa
+SUMMARY_TITLE_GOAL,{goal}% reached!,Máš {goal} %!
+SUMMARY_NEXT_GOAL,"{covered}% covered, {missing}% to the next goal","Pokrytie {covered} %, do cieľa chýba {missing} %"
+SUMMARY_COVERED,{covered}% covered,Pokrytie {covered} %
+SUMMARY_REWARD,Goal reward,Odmena za cieľ
+SUMMARY_MISSING,{missing} more biomass for the next mutation,Na ďalšiu mutáciu chýba {missing} biomasy
+SUMMARY_BIOMASS,Biomass,Biomasa
 SUMMARY_CHAIN,Longest chain,Najdlhšia reťaz
 SUMMARY_KILLS,Rival colonies dissolved,Rozpustené cudzie kolónie
 SUMMARY_RECORD,Record,Rekord
 SUMMARY_MUTATIONS,Mutations,Mutácie
-SUMMARY_AGAIN,Grow again,Rásť znova
+SUMMARY_AGAIN,Next run,Ďalší beh
 END_KICKER,Dish consumed,Miska pohltená
 END_KICKER_DEMO,End of the demo,Koniec dema
 END_TITLE,Nothing left but you,"Nezostalo nič, len ty"
@@ -112,13 +118,10 @@ WEB_BUY,Buy,Kúpiť
 WEB_GROW,Start next run,Spustiť ďalší beh
 WEB_RULE_BADGE,Changes the rules,Mení pravidlá
 WEB_LEVEL,Level {level} of {max},Úroveň {level} z {max}
-WEB_EFFECT,Now {now}  ->  next {next},Teraz {now}  ->  potom {next}
-WEB_EFFECT_MAX,Now {now},Teraz {now}
+WEB_EFFECT,{now}  ->  {next},{now}  ->  {next}
+WEB_EFFECT_MAX,{now},{now}
 WEB_COST,Cost {cost},Cena {cost}
 WEB_MAXED,Fully grown,Plne vyvinuté
-WEB_UNKNOWN,Unknown mutation,Neznáma mutácia
-WEB_HIDDEN,Grow a neighbouring mutation to reveal this one.,Vypestuj susednú mutáciu a táto sa odhalí.
-WEB_LOCKED_DISH,Dormant. It awakens in a later dish.,Spí. Prebudí sa v neskoršej miske.
 ARM_GROWTH,Growth,Rast
 ARM_FEEDING,Feeding,Výživa
 ARM_SPORES,Spores,Výtrusy
@@ -127,8 +130,8 @@ ARM_CONTROL,Control,Ovládanie
 DISH_NAME_0,Dish 1 - Agar plate,Miska 1 - Agarová platňa
 DISH_NAME_1,Dish 2 - UV chamber,Miska 2 - UV komora
 NEWS_0_0,A fresh agar plate.,Čerstvá agarová platňa.
-NEWS_0_1,The lab noticed you: a rival culture was added.,Laboratórium si ťa všimlo: pribudla cudzia kultúra.
-NEWS_0_2,New in the dish: an antibiotic disc and a sugar crystal.,Nové v miske: antibiotický disk a kryštál cukru.
+NEWS_0_1,The lab added a rival. It eats what it touches.,"Laboratórium pridalo súpera. Žerie, čoho sa dotkne."
+NEWS_0_2,"New: a grey disc that kills your growth, and a sugar crystal.","Nové: sivý disk, ktorý zabíja tvoj porast, a kryštál cukru."
 NEWS_0_3,"The lab doubles down: two rivals, two antibiotic discs.","Laboratórium pritvrdilo: dvaja súperi, dva antibiotické disky."
 NEWS_0_4,Full containment: three aggressive rival cultures.,Úplná izolácia: tri agresívne cudzie kultúry.
 NEWS_1_0,The UV chamber. The plates throw a shadow the lamp cannot reach.,UV komora. Za platňami je tieň a tam lampa nedosiahne.
@@ -153,7 +156,7 @@ MUT_APPETITE_DESC,Nutrients give more biomass.,Živiny dávajú viac biomasy.
 MUT_SENSE_NAME,Chemotaxis,Chemotaxia
 MUT_SENSE_DESC,Tips smell nearby nutrients and bend toward them by themselves.,Hroty cítia blízke živiny a samy sa k nim stáčajú.
 MUT_SPROUT_NAME,Nutrient bloom,Rozkvet
-MUT_SPROUT_DESC,Each eaten nutrient sprouts more new tips.,Z každej zjedenej živiny vyrazí viac nových hrotov.
+MUT_SPROUT_DESC,Each eaten nutrient sprouts more tips and a wider patch.,Z každej zjedenej živiny vyrazí viac hrotov a väčší trs.
 MUT_COMBO_NAME,Feeding frenzy,Hodovanie
 MUT_COMBO_DESC,Chains last longer and each link is worth more.,Reťaze vydržia dlhšie a každý článok má väčšiu hodnotu.
 MUT_CHAIN_NAME,Chain reaction,Reťazová reakcia
@@ -165,7 +168,7 @@ MUT_BURST_DESC,A burst releases more spores.,Rozprsknutie uvoľní viac výtruso
 MUT_RANGE_NAME,Long flight,Dlhý let
 MUT_RANGE_DESC,Spores fly farther.,Výtrusy doletia ďalej.
 MUT_COOLDOWN_NAME,Quick sporulation,Rýchla sporulácia
-MUT_COOLDOWN_DESC,Bursts recharge faster.,Rozprsknutie sa nabíja rýchlejšie.
+MUT_COOLDOWN_DESC,Bursts recharge faster and use up less growth.,Rozprsknutie sa nabíja rýchlejšie a spotrebuje menej porastu.
 MUT_JUMP_NAME,Jumping spores,Skákavé výtrusy
 MUT_JUMP_DESC,A tip that runs out of strength may fling a spore ahead and start again there.,"Hrot, ktorému dôjde sila, môže vymrštiť výtrus dopredu a začať tam znova."
 MUT_TWIN_NAME,Twin inoculation,Dvojitá inokulácia

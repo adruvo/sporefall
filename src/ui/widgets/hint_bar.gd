@@ -33,6 +33,20 @@ func shown_glyphs() -> PackedStringArray:
 	return result
 
 
+## A small key cap with a text on it.
+static func keycap(glyph: String) -> PanelContainer:
+	var cap: PanelContainer = PanelContainer.new()
+	cap.theme_type_variation = &"KeycapPanel"
+	cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var label: Label = Label.new()
+	label.theme_type_variation = &"KeycapLabel"
+	label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	label.text = glyph
+	cap.add_child(label)
+	return cap
+
+
 func _on_device_changed(_device: int) -> void:
 	_rebuild()
 
@@ -50,15 +64,7 @@ func _rebuild() -> void:
 		var glyph: String = InputHints.glyph(_actions[index])
 		if glyph.is_empty():
 			continue
-		var cap: PanelContainer = PanelContainer.new()
-		cap.theme_type_variation = &"KeycapPanel"
-		cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var cap_label: Label = Label.new()
-		cap_label.theme_type_variation = &"KeycapLabel"
-		cap_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-		cap_label.text = glyph
-		cap.add_child(cap_label)
-		add_child(cap)
+		add_child(keycap(glyph))
 		var text: Label = Label.new()
 		text.theme_type_variation = &"DimLabel"
 		text.text = _labels[index]

@@ -19,6 +19,10 @@ var _time: Label
 var _time_bar: ProgressBar
 var _coverage: Label
 var _coverage_note: Label
+var _energy: Control
+var _burst: Control
+var _legend: ControlsLegend
+var _panels: Array[PanelContainer] = []
 var _energy_bar: ProgressBar
 var _burst_bar: ProgressBar
 var _hint_chip: PanelContainer
@@ -31,8 +35,7 @@ var _shown_seconds: int = -1
 var _shown_percent: int = -1
 var _shown_chain: int = 0
 var _hint_key: String = ""
-var _goal: float = 0.9
-var _best: float = 0.0
+var _first_run: bool = false
 
 
 func _ready() -> void:
@@ -53,19 +56,35 @@ func _ready() -> void:
 
 
 ## Static facts of the run that is about to start.
-func set_run_info(dish: int, run_number: int, goal: float, best: float, can_switch: bool) -> void:
+func set_run_info(dish: int, run_number: int, goal: float, can_switch: bool) -> void:
 	_dish_label.text = DishDefs.name_key(dish)
 	_run_label.text = tr("HUD_RUN").format({"run": run_number})
-	_goal = goal
-	_best = best
 	_dish_row.visible = can_switch
-	_shown_percent = -1
 	_banner.visible = false
+	_first_run = run_number <= 1
+	set_goal(goal)
+
+
+func set_goal(goal: float) -> void:
+	var punch: bool = not _coverage_note.text.is_empty()
+	_coverage_note.text = tr("HUD_GOAL").format({"goal": roundi(goal * 100.0)})
+	if punch:
+		_coverage_note.pivot_offset = _coverage_note.size * Vector2(0.0, 0.5)
+		Juice.punch(_coverage_note, 0.2, 0.3)
+
+
+## taught: how many of pull, burst and cut the player knows. Meters appear with them.
+func set_lessons(taught: int, with_keys: bool) -> void:
+	if _energy.visible != (taught >= 1) or _burst.visible != (taught >= 2):
+		_energy.visible = taught >= 1
+		_burst.visible = taught >= 2
+		_fit_panels()
+	_legend.show_rows(taught, with_keys)
 
 
 ## Buttons that only make sense before the spore is dropped.
 func set_ready_mode(ready: bool) -> void:
-	_mutations.visible = ready
+	_mutations.visible = ready and not _first_run
 	if not ready:
 		_dish_row.visible = false
 
@@ -77,6 +96,9 @@ func refresh(sim: DishSim, bank: int) -> void:
 		_shown_biomass = earned
 		_biomass.text = str(earned)
 		_bank.text = tr("HUD_BANK").format({"bank": bank})
+		if _bank.visible != (bank > 0):
+			_bank.visible = bank > 0
+			_fit_panels()
 		if grew:
 			_biomass.pivot_offset = _biomass.size * Vector2(0.0, 0.5)
 			Juice.punch(_biomass, 0.1, 0.14)
@@ -96,14 +118,12 @@ func refresh(sim: DishSim, bank: int) -> void:
 	if percent != _shown_percent:
 		_shown_percent = percent
 		_coverage.text = "%d%%" % percent
-		_coverage_note.text = tr("HUD_GOAL").format(
-			{"goal": roundi(_goal * 100.0), "best": floori(_best * 100.0)}
-		)
 	_energy_bar.value = sim.energy / maxf(sim.params.energy_max, 1.0)
 	_burst_bar.value = 1.0 - sim.burst_cooldown_left()
 	if sim.chain != _shown_chain:
 		_shown_chain = sim.chain
 		_chain.visible = sim.chain >= 2
+		_fit_panels()
 		if sim.chain >= 2:
 			_chain.text = tr("HUD_CHAIN").format({"chain": sim.chain})
 			_chain.pivot_offset = _chain.size * Vector2(0.0, 0.5)
@@ -152,7 +172,6 @@ func _build_left() -> void:
 	var panel: PanelContainer = _panel()
 	var column: VBoxContainer = _column(panel)
 	_dish_label = _label(column, &"SectionLabel")
-	_dish_label.uppercase = true
 	_run_label = _label(column, &"DimLabel", false)
 	_dish_row = HBoxContainer.new()
 	_dish_row.visible = false
@@ -181,13 +200,11 @@ func _build_right() -> void:
 	_label(column, &"SectionLabel").text = "HUD_COVERED"
 	_coverage = _label(column, &"ScoreLabel", false)
 	_coverage.add_theme_color_override("font_color", Palette.ACCENT)
-	_coverage_note = _label(column, &"DimLabel", false)
-	_gap(column, 10.0)
-	_label(column, &"SectionLabel").text = "HUD_ENERGY"
-	_energy_bar = _bar(column, Palette.ACCENT)
-	_gap(column, 4.0)
-	_label(column, &"SectionLabel").text = "HUD_BURST"
-	_burst_bar = _bar(column, Palette.SPORE)
+	_coverage_note = _label(column, &"Label", false)
+	_energy = _meter(column, "HUD_ENERGY")
+	_energy_bar = _bar(_energy, Palette.ACCENT)
+	_burst = _meter(column, "HUD_BURST")
+	_burst_bar = _bar(_burst, Palette.SPORE)
 	_pin(panel, Control.PRESET_TOP_RIGHT)
 
 
@@ -212,20 +229,11 @@ func _build_bottom() -> void:
 	_mutations = _corner_button("GAME_MUTATIONS", Control.PRESET_BOTTOM_LEFT)
 	_mutations.name = "MutationsButton"
 	_mutations.pressed.connect(mutations_pressed.emit)
-	var legend: VBoxContainer = VBoxContainer.new()
-	legend.name = "Controls"
-	legend.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	legend.add_theme_constant_override("separation", 8)
-	add_child(legend)
-	var actions: Array[StringName] = [&"action_primary", &"action_secondary", &"pause"]
-	var labels: Array[String] = ["HINT_PULL", "HINT_CUT", "HINT_PAUSE"]
-	for index: int in actions.size():
-		var bar: HintBar = HintBar.new()
-		bar.set_hints([actions[index]] as Array[StringName], [labels[index]] as Array[String])
-		legend.add_child(bar)
-	_pin(legend, Control.PRESET_BOTTOM_LEFT)
-	legend.offset_top -= 96.0
-	legend.offset_bottom -= 96.0
+	_legend = ControlsLegend.new()
+	add_child(_legend)
+	_pin(_legend, Control.PRESET_BOTTOM_LEFT)
+	_legend.offset_top -= 96.0
+	_legend.offset_bottom -= 96.0
 
 
 ## Pins a control to a corner with the edge margin and lets it grow away from that corner.
@@ -243,6 +251,7 @@ func _panel() -> PanelContainer:
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.custom_minimum_size = Vector2(PANEL_WIDTH, 0.0)
 	add_child(panel)
+	_panels.append(panel)
 	return panel
 
 
@@ -285,6 +294,23 @@ func _bar(parent: Control, color: Color) -> ProgressBar:
 	bar.add_theme_stylebox_override("fill", fill)
 	parent.add_child(bar)
 	return bar
+
+
+## Panels grow by themselves but shrink only when asked to.
+func _fit_panels() -> void:
+	for panel: PanelContainer in _panels:
+		panel.reset_size.call_deferred()
+
+
+## A captioned group that can be hidden as one piece.
+func _meter(parent: Control, caption: String) -> VBoxContainer:
+	var group: VBoxContainer = VBoxContainer.new()
+	group.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	group.add_theme_constant_override("separation", 4)
+	parent.add_child(group)
+	_gap(group, 4.0)
+	_label(group, &"SectionLabel").text = caption
+	return group
 
 
 func _corner_button(text: String, preset: Control.LayoutPreset) -> Button:

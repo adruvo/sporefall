@@ -1,7 +1,7 @@
 class_name RunSummary
 extends Control
-## What a run brought in: coverage, biomass, chain, rivals, with record badges. Leads to
-## the mutation web or straight into the next run.
+## What a run brought in and what is close: the coverage against the marks of the dish, the
+## biomass and the next mutation it can pay. Leads to the mutation web or the next run.
 
 signal mutations_requested
 signal again_requested
@@ -10,7 +10,8 @@ var _result: RunResult
 var _beaten: PackedStringArray = PackedStringArray()
 var _content: CenterContainer
 var _panel: PanelContainer
-var _mutations: Button
+var _primary: Button
+var _bar: GoalBar
 var _biomass_value: Label
 var _done: bool = false
 
@@ -46,34 +47,43 @@ func _ready() -> void:
 	column.add_child(kicker)
 	var title: Label = Label.new()
 	title.theme_type_variation = &"HeaderLabel"
-	title.text = "SUMMARY_TITLE_CONSUMED" if _result.consumed else "SUMMARY_TITLE"
-	if _result.consumed:
+	title.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	title.text = _title_text()
+	if _result.consumed or _result.goal_reached > 0.0:
 		title.add_theme_color_override("font_color", Palette.ACCENT)
 	column.add_child(title)
-	_row(column, "SUMMARY_COVERAGE", "%d%%" % floori(_result.coverage * 100.0), "coverage")
+	_bar = GoalBar.new()
+	_bar.best = _result.best_before
+	column.add_child(_bar)
+	_line(column, _goal_text(), Palette.TEXT)
 	_biomass_value = _row(column, "SUMMARY_BIOMASS", "+0", "biomass")
 	_biomass_value.add_theme_color_override("font_color", Palette.nutrient())
-	_row(column, "SUMMARY_CHAIN", "x%d" % _result.best_chain, "chain")
-	_row(column, "SUMMARY_KILLS", str(_result.colonies_killed), "kills")
-	var bank: Label = Label.new()
-	bank.theme_type_variation = &"DimLabel"
-	bank.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	bank.text = tr("HUD_BANK").format({"bank": SaveProfile.biomass(Save.data)})
-	bank.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	column.add_child(bank)
+	if _result.goal_reward > 0:
+		var reward: Label = _row(column, "SUMMARY_REWARD", "+%d" % _result.goal_reward, "")
+		reward.add_theme_color_override("font_color", Palette.nutrient())
+	if _result.best_chain >= 3:
+		_row(column, "SUMMARY_CHAIN", "x%d" % _result.best_chain, "chain")
+	if _result.colonies_killed > 0:
+		_row(column, "SUMMARY_KILLS", str(_result.colonies_killed), "kills")
+	var missing: int = _missing_biomass()
+	if missing > 0:
+		_line(column, tr("SUMMARY_MISSING").format({"missing": missing}), Palette.TEXT_DIM)
+	column.add_child(HSeparator.new())
 	var buttons: HBoxContainer = HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 20)
 	column.add_child(buttons)
-	_mutations = _button(buttons, "SUMMARY_MUTATIONS", true)
-	_mutations.name = "Mutations"
-	_mutations.pressed.connect(_finish.bind(true))
-	var again: Button = _button(buttons, "SUMMARY_AGAIN", false)
+	# The green button is the useful one: shopping when something can be bought.
+	var mutations: Button = UiOverlay.card_button(buttons, "SUMMARY_MUTATIONS", missing <= 0)
+	mutations.name = "Mutations"
+	mutations.pressed.connect(_finish.bind(true))
+	var again: Button = UiOverlay.card_button(buttons, "SUMMARY_AGAIN", missing > 0)
 	again.name = "Again"
 	again.pressed.connect(_finish.bind(false))
 	var hints: HintBar = HintBar.new()
 	hints.set_hints([&"ui_accept"], ["HINT_SELECT"])
 	column.add_child(hints)
-	UiOverlay.focus(_mutations)
+	_primary = mutations if missing <= 0 else again
+	UiOverlay.focus(_primary)
 	Juice.fade_in(self, 0.2)
 	_count_up()
 	await get_tree().process_frame
@@ -82,17 +92,60 @@ func _ready() -> void:
 
 
 func primary_button() -> Button:
-	return _mutations
+	return _primary
+
+
+func _title_text() -> String:
+	if _result.consumed:
+		return tr("SUMMARY_TITLE_CONSUMED")
+	if _result.goal_reached > 0.0:
+		return tr("SUMMARY_TITLE_GOAL").format({"goal": roundi(_result.goal_reached * 100.0)})
+	return tr("SUMMARY_TITLE")
+
+
+func _goal_text() -> String:
+	var covered: int = floori(_result.coverage * 100.0)
+	if _result.consumed:
+		return tr("SUMMARY_COVERED").format({"covered": covered})
+	var next: int = roundi(
+		DishGoals.next_after(maxf(_result.best_before, _result.coverage)) * 100.0
+	)
+	return tr("SUMMARY_NEXT_GOAL").format(
+		{"covered": covered, "missing": next - covered, "goal": next}
+	)
+
+
+## Biomass that the cheapest next mutation still needs, 0 when one can be bought now.
+func _missing_biomass() -> int:
+	var levels: Dictionary[String, int] = SaveProfile.mutation_levels(Save.data)
+	var top: int = 0
+	if Platform.entitlements.is_full_game():
+		top = SaveProfile.top_dish(Save.data)
+	var def: MutationDef = MutationRules.cheapest(levels, top)
+	if def == null:
+		return 0
+	var cost: int = MutationRules.cost_of(def, MutationRules.level_of(levels, def.id))
+	return maxi(cost - SaveProfile.biomass(Save.data), 0)
+
+
+func _line(parent: Control, text: String, color: Color) -> void:
+	var label: Label = Label.new()
+	label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	label.text = text
+	label.add_theme_color_override("font_color", color)
+	parent.add_child(label)
 
 
 func _count_up() -> void:
-	if Juice.reduced_motion or _result.earned <= 0:
+	if Juice.reduced_motion:
 		_set_biomass(float(_result.earned))
+		_bar.value = _result.coverage
 		return
 	var tween: Tween = create_tween()
 	tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	tween.tween_interval(0.25)
 	tween.tween_method(_set_biomass, 0.0, float(_result.earned), 0.9).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(_bar, "value", _result.coverage, 0.9).set_ease(Tween.EASE_OUT)
 	tween.tween_callback(Audio.play_sfx.bind(&"buy"))
 
 
@@ -127,17 +180,6 @@ func _row(parent: Control, caption: String, value: String, record: String) -> La
 	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	row.add_child(number)
 	return number
-
-
-func _button(parent: Control, text: String, primary: bool) -> Button:
-	var button: Button = Button.new()
-	button.text = text
-	button.custom_minimum_size = Vector2(0.0, 80.0)
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if primary:
-		button.theme_type_variation = &"PrimaryButton"
-	parent.add_child(button)
-	return button
 
 
 func _finish(to_mutations: bool) -> void:

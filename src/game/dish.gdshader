@@ -121,6 +121,7 @@ void fragment() {
 
 	// Lamp wedges with the shadows of the plates cut out.
 	float beam = 0.0;
+	float lamp_edge = 0.0;
 	if (lamp_width > 0.0) {
 		float ang = atan(p.y, p.x);
 		float shade = 0.0;
@@ -129,17 +130,17 @@ void fragment() {
 			float covered = smoothstep(shadows[i].z + 0.015, shadows[i].z - 0.015, off);
 			shade = max(shade, covered * smoothstep(shadows[i].y - 0.01, shadows[i].y + 0.03, r));
 		}
-		float edge_light = 0.0;
 		for (int i = 0; i < lamp_count; i++) {
 			float center = lamp_angle + TAU * float(i) / float(lamp_count);
 			float diff = abs(mod(ang - center + PI, TAU) - PI);
 			beam = max(beam, smoothstep(lamp_width * 0.5, lamp_width * 0.5 - 0.1, diff));
-			edge_light = max(edge_light, smoothstep(0.035, 0.0, abs(diff - lamp_width * 0.5)));
+			lamp_edge = max(lamp_edge, smoothstep(0.035, 0.0, abs(diff - lamp_width * 0.5)));
 		}
 		float lit = (1.0 - shade) * smoothstep(0.02, 0.2, r);
 		beam *= lit;
+		lamp_edge *= lit * (1.0 - takeover);
 		float ripple = 0.8 + 0.2 * sin(r * 40.0 - t * 6.0);
-		col += col_lamp * (beam * ripple * 0.3 + edge_light * lit * 0.4);
+		col += col_lamp * (beam * ripple * 0.3 + lamp_edge * 0.4);
 		// Shadows stay readable when the lamp is elsewhere: a cool, quiet wedge.
 		col = mix(col, col * vec3(0.4, 0.5, 0.62), shade * 0.75);
 	}
@@ -214,6 +215,10 @@ void fragment() {
 	rival_col *= clamp(1.0 + wet * 2.4, 0.4, 2.0);
 	col = mix(col, rival_col, rival);
 	col += col_rival * rival * (1.0 - rival_core) * 0.25;
+
+	// The borders of the beam burn through everything: the lamp is the danger here.
+	col = mix(col, col_lamp, beam * 0.3 * (1.0 - takeover));
+	col += mix(col_lamp, vec3(1.0), 0.45) * lamp_edge * 0.85;
 
 	// Takeover: light runs out along the veins, not as a circle, and leaves them burning.
 	if (takeover > 0.0) {

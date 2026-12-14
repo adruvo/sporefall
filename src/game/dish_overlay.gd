@@ -17,7 +17,13 @@ var pointer_grid: Vector2 = Vector2(DishGrid.CENTER, DishGrid.CENTER)
 var pointer_energy: float = 1.0
 var show_ring: bool = true
 var show_tips: bool = true
+## Best coverage on this dish before the run: marks below it are done.
+var best: float = 0.0
+## Where the hint of the moment works: a spot (ZERO without one) or a stroke of two points.
+var marker: Vector2 = Vector2.ZERO
+var marker_cut: PackedVector2Array = PackedVector2Array()
 
+var _marker_radius: float = 0.0
 var _time: float = 0.0
 var _glow: GradientTexture2D
 var _font: Font
@@ -140,6 +146,30 @@ func add_bead(from: Vector2, to: Vector2) -> void:
 	_bead_age.append(0.0)
 
 
+func mark_spot(grid_point: Vector2, radius: float) -> void:
+	marker = grid_point
+	marker_cut.clear()
+	_marker_radius = radius
+
+
+func mark_cut(stroke: PackedVector2Array) -> void:
+	marker = Vector2.ZERO
+	marker_cut = stroke
+
+
+func clear_marker() -> void:
+	marker = Vector2.ZERO
+	marker_cut.clear()
+
+
+func has_spot() -> bool:
+	return marker != Vector2.ZERO
+
+
+func has_marker() -> bool:
+	return has_spot() or marker_cut.size() == 2
+
+
 func effect_count() -> int:
 	return _ring_at.size() + _spark_at.size() + _text.size() + _zap_from.size() + _bead_from.size()
 
@@ -196,7 +226,7 @@ func _drop_old() -> void:
 			_zap_age.remove_at(index)
 	for index: int in range(_bead_from.size() - 1, -1, -1):
 		if _bead_age[index] >= BEAD_SECONDS:
-			add_sparks(_bead_to[index], 5, Palette.nutrient(), 14.0)
+			add_sparks(_bead_to[index], 5, Palette.ACCENT_BRIGHT, 14.0)
 			_bead_from.remove_at(index)
 			_bead_to.remove_at(index)
 			_bead_age.remove_at(index)
@@ -216,6 +246,7 @@ func _draw() -> void:
 	_draw_spores(sim, cell)
 	_draw_beads(cell)
 	_draw_effects(cell)
+	_draw_marker(cell)
 	_draw_pointer(sim, cell)
 
 
@@ -236,15 +267,23 @@ func _draw_progress(sim: DishSim, cell: float) -> void:
 		draw_arc(center, radius, start, start + TAU * share, points, Palette.ACCENT, width, true)
 		var head: Vector2 = center + Vector2.RIGHT.rotated(start + TAU * share) * radius
 		_glow_at(head, width * 3.0, Color(Palette.ACCENT_BRIGHT, 0.9))
-	var goal: float = start + TAU * sim.spec.goal
-	var out: Vector2 = Vector2.RIGHT.rotated(goal)
-	draw_line(
-		center + out * (radius - width * 1.4),
-		center + out * (radius + width * 1.4),
-		Palette.TEXT,
-		maxf(cell * 0.6, 2.0),
-		true
-	)
+	var reached: float = maxf(best, share)
+	var next: float = DishGoals.next_after(reached)
+	for step: float in DishGoals.STEPS:
+		var is_next: bool = is_equal_approx(step, next)
+		var color: Color = Palette.ACCENT if reached >= step else Palette.OUTLINE_BRIGHT
+		var reach: float = width * (2.2 if is_next else 1.2)
+		var out: Vector2 = Vector2.RIGHT.rotated(start + TAU * step)
+		if is_next:
+			color = Color.WHITE
+			_glow_at(center + out * radius, width * 4.0, Color(Palette.ACCENT_BRIGHT, 0.5))
+		draw_line(
+			center + out * (radius - reach),
+			center + out * (radius + reach),
+			color,
+			maxf(cell * (1.0 if is_next else 0.6), 2.0),
+			true
+		)
 
 
 func _draw_nodes(sim: DishSim, cell: float) -> void:
@@ -321,7 +360,7 @@ func _draw_spores(sim: DishSim, cell: float) -> void:
 
 ## Sap drops swing out to the side and speed up toward the edge.
 func _draw_beads(cell: float) -> void:
-	var color: Color = Palette.nutrient()
+	var color: Color = Palette.ACCENT_BRIGHT
 	for index: int in _bead_from.size():
 		var share: float = clampf(_bead_age[index] / BEAD_SECONDS, 0.0, 1.0)
 		var from: Vector2 = _bead_from[index]
@@ -391,6 +430,28 @@ func _draw_effects(cell: float) -> void:
 			font_size,
 			Color(_text_color[index], alpha)
 		)
+
+
+## Teaching marker: a ring that closes on the spot, or a blade that runs along the stroke.
+func _draw_marker(cell: float) -> void:
+	if not has_marker():
+		return
+	var beat: float = 0.5 if Juice.reduced_motion else fmod(_time * 0.9, 1.0)
+	if has_spot():
+		var at: Vector2 = view.grid_to_local(marker)
+		var radius: float = _marker_radius * cell
+		draw_arc(at, radius * 1.2, 0.0, TAU, 40, Color(Color.WHITE, 0.9), 4.0, true)
+		draw_arc(at, radius * lerpf(3.0, 1.2, beat), 0.0, TAU, 48, Color(1, 1, 1, beat), 4.0, true)
+		return
+	var from: Vector2 = view.grid_to_local(marker_cut[0])
+	var to: Vector2 = view.grid_to_local(marker_cut[1])
+	from = from.lerp(to, -0.25)
+	to = to.lerp(from, -0.2)
+	draw_dashed_line(from, to, Color.BLACK, 12.0, 18.0)
+	draw_dashed_line(from, to, Color.WHITE, 5.0, 18.0)
+	var blade: Vector2 = from.lerp(to, beat)
+	_glow_at(blade, cell * 5.0, Color(Color.WHITE, 0.9))
+	draw_circle(blade, cell * 1.3, Color.WHITE, true, -1.0, true)
 
 
 func _draw_pointer(sim: DishSim, cell: float) -> void:

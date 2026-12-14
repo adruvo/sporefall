@@ -42,3 +42,15 @@ static func close(overlay: Control) -> void:
 static func focus(control: Control) -> void:
 	Audio.quiet_ui()
 	control.grab_focus(InputHints.device == InputGlyphs.Device.TOUCH)
+
+
+## A large button of a card, full width. The primary one is the green next step.
+static func card_button(parent: Control, text: String, primary: bool) -> Button:
+	var button: Button = Button.new()
+	button.text = text
+	button.custom_minimum_size = Vector2(0.0, 80.0)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if primary:
+		button.theme_type_variation = &"PrimaryButton"
+	parent.add_child(button)
+	return button

@@ -6,7 +6,7 @@ extends Control
 signal finished(next_dish: bool)
 
 var _dish: int = 0
-var _content: CenterContainer
+var _content: VBoxContainer
 var _panel: PanelContainer
 var _primary: Button
 var _done: bool = false
@@ -23,18 +23,22 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	SaveProfile.set_ending_seen(Save.data)
-	var dim: ColorRect = ColorRect.new()
-	dim.color = Color(Palette.BACKGROUND_DEEP, 0.7)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(dim)
-	_content = CenterContainer.new()
+	# The eaten dish is the prize: the card stays low and leaves it in the light.
+	_content = VBoxContainer.new()
+	_content.alignment = BoxContainer.ALIGNMENT_END
+	_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	SafeArea.keep(_content)
 	add_child(_content)
 	_panel = PanelContainer.new()
-	_panel.custom_minimum_size = Vector2(900.0, 0.0)
+	_panel.custom_minimum_size = Vector2(1240.0, 0.0)
+	_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_content.add_child(_panel)
+	var below: Control = Control.new()
+	below.custom_minimum_size = Vector2(0.0, 24.0)
+	below.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_content.add_child(below)
 	var column: VBoxContainer = VBoxContainer.new()
-	column.add_theme_constant_override("separation", 18)
+	column.add_theme_constant_override("separation", 14)
 	_panel.add_child(column)
 	var demo: bool = not Platform.entitlements.is_full_game()
 	var has_next: bool = _dish + 1 < DishDefs.DISH_COUNT
@@ -49,24 +53,25 @@ func _ready() -> void:
 	column.add_child(title)
 	var text: Label = Label.new()
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.custom_minimum_size = Vector2(780.0, 0.0)
+	text.custom_minimum_size = Vector2(1120.0, 0.0)
 	if demo:
 		text.text = "END_TEXT_DEMO"
 	else:
 		text.text = "END_TEXT_NEXT" if has_next else "END_TEXT_UV"
 	column.add_child(text)
+	column.add_child(HSeparator.new())
 	var buttons: HBoxContainer = HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 20)
 	column.add_child(buttons)
 	if demo:
-		_primary = _button(buttons, "END_WISHLIST", true)
+		_primary = UiOverlay.card_button(buttons, "END_WISHLIST", true)
 		_primary.name = "Wishlist"
 		_primary.pressed.connect(_on_wishlist)
 	elif has_next:
-		_primary = _button(buttons, "END_NEXT_DISH", true)
+		_primary = UiOverlay.card_button(buttons, "END_NEXT_DISH", true)
 		_primary.name = "NextDish"
 		_primary.pressed.connect(_finish.bind(true))
-	var stay: Button = _button(buttons, "END_KEEP_GROWING", _primary == null)
+	var stay: Button = UiOverlay.card_button(buttons, "END_KEEP_GROWING", _primary == null)
 	stay.name = "KeepGrowing"
 	stay.pressed.connect(_finish.bind(false))
 	if _primary == null:
@@ -80,17 +85,6 @@ func _ready() -> void:
 
 func primary_button() -> Button:
 	return _primary
-
-
-func _button(parent: Control, text: String, primary: bool) -> Button:
-	var button: Button = Button.new()
-	button.text = text
-	button.custom_minimum_size = Vector2(0.0, 80.0)
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if primary:
-		button.theme_type_variation = &"PrimaryButton"
-	parent.add_child(button)
-	return button
 
 
 ## No store call in the slice: the page link is set in GameConfig when the page exists.

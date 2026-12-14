@@ -39,10 +39,10 @@ func _ready() -> void:
 	var gap: Control = Control.new()
 	gap.custom_minimum_size = Vector2(0.0, 8.0)
 	column.add_child(gap)
-	_resume = _button(column, "PAUSE_RESUME", true)
+	_resume = UiOverlay.card_button(column, "PAUSE_RESUME", true)
 	_resume.pressed.connect(resume)
-	_button(column, "MENU_SETTINGS", false).pressed.connect(_on_settings)
-	_button(column, "PAUSE_TO_MENU", false).pressed.connect(_on_menu)
+	UiOverlay.card_button(column, "MENU_SETTINGS", false).pressed.connect(_on_settings)
+	UiOverlay.card_button(column, "PAUSE_TO_MENU", false).pressed.connect(_on_menu)
 	var gap2: Control = Control.new()
 	gap2.custom_minimum_size = Vector2(0.0, 8.0)
 	column.add_child(gap2)
@@ -75,16 +75,6 @@ func resume() -> void:
 
 func resume_button() -> Button:
 	return _resume
-
-
-func _button(parent: Control, text: String, primary: bool) -> Button:
-	var button: Button = Button.new()
-	button.text = text
-	button.custom_minimum_size = Vector2(0.0, 80.0)
-	if primary:
-		button.theme_type_variation = &"PrimaryButton"
-	parent.add_child(button)
-	return button
 
 
 func _on_settings() -> void:
