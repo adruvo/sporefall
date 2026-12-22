@@ -555,12 +555,16 @@ func _grant_mutations(dish: int) -> void:
 func _reload_game() -> void:
 	SceneRouter.go_to_game()
 	await _wait(1.2)
+	while SceneRouter.is_transitioning:
+		await get_tree().process_frame
 	_expect_scene("Game")
 
 
 func _reload_menu() -> void:
 	SceneRouter.go_to_menu()
 	await _wait(2.6)
+	while SceneRouter.is_transitioning:
+		await get_tree().process_frame
 	_expect_scene("MainMenu")
 
 

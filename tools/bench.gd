@@ -28,6 +28,8 @@ var _measured: int = 900
 var _frame: int = 0
 var _runs: int = 0
 var _with_bot: bool = true
+## The dish can fall, so the last stand is in the picture.
+var _with_stand: bool = false
 var _frame_usec: PackedInt64Array = PackedInt64Array()
 var _step_usec: PackedInt64Array = PackedInt64Array()
 var _last_usec: int = 0
@@ -55,6 +57,8 @@ func _ready() -> void:
 	var tail: String = argument.substr(digits)
 	Juice.simple_effects = tail.ends_with("low")
 	tail = tail.trim_suffix("low")
+	_with_stand = tail.ends_with("stand")
+	tail = tail.trim_suffix("stand")
 	_dish = DishDefs.DISH_UV if tail == "uv" else maxi(tail.trim_prefix("d").to_int() - 1, 0)
 	_backdrop = Backdrop.new()
 	_view = DishView.new()
@@ -136,8 +140,10 @@ func _start_run() -> void:
 			levels[def.id] = def.max_level
 	var spec: DishSpec = DishDefs.spec(_dish, DishDefs.MAX_TIER)
 	# The goal is out of reach so the dish stays full and busy until the clock ends.
-	spec.goal = 2.0
-	_sim = DishSim.new(spec, MutationRules.params(levels), SimRng.new(42 + _runs))
+	spec.goal = 0.9 if _with_stand else 2.0
+	_sim = DishSim.new(
+		spec, MutationRules.params(levels, LateRun.many_runs()), SimRng.new(42 + _runs)
+	)
 	_bot = BotPlayer.new(SimRng.new(7 + _runs))
 	_view.sim = _sim
 	_backdrop.sim = _sim

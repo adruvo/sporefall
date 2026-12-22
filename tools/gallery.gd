@@ -6,7 +6,8 @@ extends "res://tools/autoplay_hands.gd"
 ## Run: tools\gallery.cmd NAME [WxH]     files go to out\gallery\NAME, or below the folder in
 ##   the environment variable GALLERY_DIR
 ##   a name that ends in _sk is Slovak, --phone shows the phone layout, --demo the demo menu
-##   --only=dishes, screens or strip takes just that part
+##   --only=dishes, screens or strip takes just that part, --dish=N one dish
+##   --young: the page of the dish is not grown yet, --other: the second side of every fork
 
 const SETTINGS_PATH: String = "user://gallery_settings.cfg"
 const SAVE_PATH: String = "user://gallery_save.json"
@@ -113,9 +114,14 @@ func _late_save(dish: int) -> void:
 	Save.data["dishes"] = dishes
 	Save.data["runs"] = 9 + 9 * dish
 	Save.data["biomass"] = 320 * (dish + 1)
+	var words: PackedStringArray = DevTools.user_arguments()
+	var own_page: int = dish - 1 if words.has("--young") else dish
+	var defs: Array[MutationDef] = MutationDefs.all()
+	if words.has("--other"):
+		defs.reverse()
 	var owned: Dictionary = {}
-	for def: MutationDef in MutationDefs.all():
-		if def.dish_required <= dish and not (def.is_fork() and owned.has(def.other_side)):
+	for def: MutationDef in defs:
+		if def.dish_required <= own_page and not (def.is_fork() and owned.has(def.other_side)):
 			owned[def.id] = def.max_level
 	Save.data["mutations"] = owned
 	for hint: String in [

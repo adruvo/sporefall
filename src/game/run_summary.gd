@@ -111,6 +111,8 @@ func _goal_text() -> String:
 	var covered: int = floori(_result.coverage * 100.0)
 	if _result.consumed:
 		return tr("SUMMARY_COVERED").format({"covered": covered})
+	if _result.held_of > 0:
+		return tr("SUMMARY_HELD").format({"held": _result.held, "all": _result.held_of})
 	var next: int = roundi(
 		DishGoals.next_after(maxf(_result.best_before, _result.coverage)) * 100.0
 	)

@@ -62,6 +62,8 @@ func _teach_strain(sim: DishSim, data: Dictionary) -> String:
 		return "HINT_STRAIN_MARK"
 	if sim.threats.strains_alive > 0:
 		return "HINT_STRAIN"
+	if sim.stand.is_active():
+		return "HINT_STAND" if sim.stand.is_holding else "HINT_STAND_LOST"
 	if sim.drive.is_held_back:
 		_asleep_until = sim.ticks + ASLEEP_TICKS
 	return "HINT_ASLEEP" if sim.ticks < _asleep_until else ""
@@ -78,6 +80,8 @@ func _teach_dish(sim: DishSim, data: Dictionary) -> String:
 		SaveProfile.mark_hint(data, "did_shatter")
 	if hazards.lines.lines_left < hazards.lines.count():
 		SaveProfile.mark_hint(data, "did_unplug")
+	if hazards.shifts.is_active() and hazards.shifts.current < 0 and hazards.shifts.coming >= 0:
+		return "HINT_SHIFT_%d" % hazards.shifts.coming
 	if hazards.stream.swimmers_alive() > 0 and not SaveProfile.hint_seen(data, "did_swat"):
 		return "HINT_SWIMMER"
 	if hazards.virus.mark_tick >= 0 and not SaveProfile.hint_seen(data, "did_cure"):

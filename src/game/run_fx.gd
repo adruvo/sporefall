@@ -1,20 +1,22 @@
 class_name RunFx
 extends RefCounted
-## Turns sim events into feedback: rings, sparks, numbers, sounds, shake and hit-stop.
+## Turns sim events into feedback: light, sparks, numbers, sounds, shake and
+## hit-stop. Rings are kept for danger.
 
 ## Semitone steps of a major pentatonic scale, so a long chain climbs like a melody.
 const CHAIN_NOTES: PackedInt32Array = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28]
 const QUIET_MSEC: int = 70
 ## One stroke frees sap in many small steps; it is announced once.
 const SURGE_QUIET_MSEC: int = 700
-## The word itself only now and then, it covers the dish.
-const SURGE_WORD_MSEC: int = 9000
+## The word is a lesson, not a reward: after a few times the golden veins say it alone.
+const SURGE_WORDS: int = 3
 const SEVER_WORD_MSEC: int = 3000
 
 var _overlay: DishOverlay
 var _shake: ScreenShake
 var _tree: SceneTree
 var _last_played: Dictionary[StringName, int] = {}
+var _surge_words: int = 0
 
 
 func _init(overlay: DishOverlay, shake: ScreenShake, tree: SceneTree) -> void:
@@ -34,6 +36,8 @@ func consume(sim: DishSim) -> void:
 	for index: int in events.count:
 		_show(events, index)
 	events.clear()
+	if sim.stand.is_active() and not sim.consumed:
+		_beat(sim.stand.progress())
 
 
 func _show(events: SimEvents, index: int) -> void:
@@ -42,31 +46,31 @@ func _show(events: SimEvents, index: int) -> void:
 	var second: Vector2 = events.second_at(index)
 	match events.kind_at(index):
 		SimEvents.Kind.DROP:
-			_overlay.add_ring(at, 16.0, Palette.ACCENT_BRIGHT, 0.7)
+			_overlay.add_glow(at, 20.0, Palette.ACCENT_BRIGHT, 0.7)
 			_overlay.add_sparks(at, 18, Palette.MYCELIUM_HOT, 26.0)
 			_shake.add_trauma(0.3)
 			Audio.play_sfx(&"drop", 0.05)
 		SimEvents.Kind.NUTRIENT:
 			var chain: int = int(second.x)
 			var color: Color = Palette.nutrient()
-			_overlay.add_ring(at, second.y * 4.5, color, 0.55)
+			_overlay.add_glow(at, second.y * 4.5, color, 0.45)
 			_overlay.add_sparks(at, 10 + mini(chain, 10) * 2, color, 24.0)
-			_overlay.add_gain(at, roundi(value), 26 + mini(chain, 8) * 3)
+			_overlay.add_gain(at, roundi(value), 20 + mini(chain, 8))
 			_shake.add_trauma(0.12 + 0.03 * float(mini(chain, 8)))
 			if second.y >= DishLayout.CRYSTAL_RADIUS:
 				HitStop.trigger(_tree, 0.05)
-				_overlay.add_ring(at, 26.0, Color.WHITE, 0.7)
+				_overlay.add_glow(at, 30.0, Color.WHITE, 0.5)
 			Audio.play_sfx_pitched(&"nutrient", chain_pitch(chain))
 		SimEvents.Kind.COLONY_DEAD:
-			_overlay.add_ring(at, 34.0, Palette.rival(), 0.9)
-			_overlay.add_ring(at, 20.0, Color.WHITE, 0.6)
+			_overlay.add_glow(at, 44.0, Palette.rival(), 0.8)
+			_overlay.add_glow(at, 24.0, Color.WHITE, 0.4)
 			_overlay.add_sparks(at, 70, Palette.rival(), 40.0)
-			_overlay.add_gain(at, roundi(value), 44)
+			_overlay.add_gain(at, roundi(value), 30)
 			_shake.add_trauma(0.75)
 			HitStop.trigger(_tree, 0.08)
 			Audio.play_sfx(&"colony", 0.06)
 		SimEvents.Kind.BURST:
-			_overlay.add_ring(at, 11.0, Palette.SPORE, 0.5)
+			_overlay.add_glow(at, 18.0, Palette.SPORE, 0.4)
 			_overlay.add_sparks(at, 26, Palette.SPORE, 30.0)
 			_shake.add_trauma(0.35)
 			Audio.play_sfx(&"burst", 0.09)
@@ -86,7 +90,7 @@ func _show(events: SimEvents, index: int) -> void:
 		SimEvents.Kind.SHOOT:
 			_overlay.add_bead(at, second)
 		SimEvents.Kind.BLOOM:
-			_overlay.add_ring(at, 12.0, Palette.nutrient(), 0.6)
+			_overlay.add_glow(at, 16.0, Palette.nutrient(), 0.6)
 			_play_limited(&"bloom")
 		SimEvents.Kind.FLASH_MARK:
 			_overlay.add_ring(at, second.x * 1.6, Palette.negative(), 0.5)
@@ -99,13 +103,13 @@ func _show(events: SimEvents, index: int) -> void:
 			Audio.play_sfx(&"flash")
 		SimEvents.Kind.ESCAPE:
 			_word(at, "FX_ESCAPE", Palette.SPORE)
-			_overlay.add_ring(at, 20.0, Palette.SPORE, 0.6)
+			_overlay.add_glow(at, 26.0, Palette.SPORE, 0.6)
 			HitStop.trigger(_tree, 0.05)
 		SimEvents.Kind.ZAP:
 			_overlay.add_zap(at, second)
 			_play_limited(&"zap")
 		SimEvents.Kind.JUMP:
-			_overlay.add_ring(at, 4.0, Palette.SPORE, 0.3)
+			_overlay.add_sparks(at, 3, Palette.SPORE, 8.0)
 		SimEvents.Kind.BURN:
 			_overlay.add_sparks(at, 3, Palette.LAMP, 10.0)
 		SimEvents.Kind.BITE:
@@ -126,7 +130,7 @@ func _show_hazard(events: SimEvents, index: int) -> void:
 			_play_limited(&"frost")
 		SimEvents.Kind.ICE_BREAK:
 			_overlay.add_sparks(at, 14 + mini(int(value) / 4, 50), Palette.ICE, 44.0)
-			_overlay.add_ring(at, second.x * 1.2, Palette.ICE, 0.5)
+			_overlay.add_glow(at, second.x * 2.0, Palette.ICE, 0.4)
 			_shake.add_trauma(0.2)
 			_play_limited(&"ice")
 		SimEvents.Kind.PUMP:
@@ -134,7 +138,7 @@ func _show_hazard(events: SimEvents, index: int) -> void:
 			_shake.add_trauma(0.25)
 			Audio.play_sfx(&"pump")
 		SimEvents.Kind.FEED:
-			_overlay.add_ring(at, 7.0, Palette.nutrient(), 0.6)
+			_overlay.add_glow(at, 9.0, Palette.nutrient(), 0.6)
 			_play_limited(&"land")
 		SimEvents.Kind.SWIMMER_IN:
 			_overlay.add_ring(at, 7.0, Palette.rival(), 0.5)
@@ -143,8 +147,8 @@ func _show_hazard(events: SimEvents, index: int) -> void:
 			_play_limited(&"bite")
 		SimEvents.Kind.SWIMMER_DEAD:
 			_overlay.add_sparks(at, 26, Palette.rival(), 34.0)
-			_overlay.add_ring(at, 9.0, Color.WHITE, 0.35)
-			_overlay.add_gain(at, roundi(value), 28)
+			_overlay.add_glow(at, 14.0, Color.WHITE, 0.3)
+			_overlay.add_gain(at, roundi(value), 22)
 			_shake.add_trauma(0.18)
 			_play_limited(&"squish")
 		SimEvents.Kind.NEEDLE:
@@ -160,19 +164,19 @@ func _show_hazard(events: SimEvents, index: int) -> void:
 			_play_limited(&"rot")
 		SimEvents.Kind.CURED:
 			_word(at, "FX_CURED", Palette.SPORE)
-			_overlay.add_ring(at, second.x * 1.4, Palette.SPORE, 0.6)
+			_overlay.add_glow(at, second.x * 2.4, Palette.SPORE, 0.6)
 			HitStop.trigger(_tree, 0.05)
 		SimEvents.Kind.LINE_CUT:
 			var color: Color = HazardLayer.machine_color(int(second.x))
 			_word(at, "FX_LINE", color)
-			_overlay.add_ring(at, 40.0, color, 0.9)
-			_overlay.add_ring(at, 20.0, Color.WHITE, 0.5)
+			_overlay.add_glow(at, 60.0, color, 0.9)
+			_overlay.add_glow(at, 26.0, Color.WHITE, 0.5)
 			_overlay.add_sparks(at, 90, color, 60.0)
 			_shake.add_trauma(0.8)
 			HitStop.trigger(_tree, 0.09)
 			Audio.play_sfx(&"power_cut")
 		SimEvents.Kind.MORTAR:
-			_overlay.add_ring(at, second.x * 2.0, Palette.SPORE, 0.5)
+			_overlay.add_glow(at, second.x * 3.0, Palette.SPORE, 0.5)
 			_overlay.add_sparks(at, 34, Palette.SPORE, 34.0)
 			_shake.add_trauma(0.4)
 			Audio.play_sfx(&"stamp", 0.1)
@@ -195,8 +199,8 @@ func _show_strain(events: SimEvents, index: int) -> void:
 			Audio.play_sfx(&"outbreak")
 		SimEvents.Kind.CAUGHT:
 			_word(at, "FX_CAUGHT", Palette.SPORE)
-			_overlay.add_gain(at + Vector2(0.0, 8.0), roundi(value), 34)
-			_overlay.add_ring(at, 24.0, Palette.SPORE, 0.6)
+			_overlay.add_gain(at + Vector2(0.0, 8.0), roundi(value), 26)
+			_overlay.add_glow(at, 30.0, Palette.SPORE, 0.6)
 			_overlay.add_sparks(at, 40, Palette.SPORE, 40.0)
 			_shake.add_trauma(0.4)
 			HitStop.trigger(_tree, 0.06)
@@ -207,24 +211,64 @@ func _show_strain(events: SimEvents, index: int) -> void:
 			_play_limited(&"squish")
 			if value > 90.0 and _is_due(&"sever_word", SEVER_WORD_MSEC):
 				_word(at, "FX_SEVER", Palette.rival().lightened(0.5))
+		_:
+			_show_climax(events, index)
+
+
+## The turns of the machines in the lab, the last stand and the stores of a hoarder.
+func _show_climax(events: SimEvents, index: int) -> void:
+	var at: Vector2 = events.position_at(index)
+	var value: float = events.value_at(index)
+	match events.kind_at(index):
+		SimEvents.Kind.SHIFT:
+			var change: int = int(events.second_at(index).x)
+			var color: Color = HazardLayer.machine_color(int(value))
+			if change == LabShifts.Change.ENDED:
+				return
+			var starts: bool = change == LabShifts.Change.STARTED
+			_overlay.add_glow(at, 46.0 if starts else 26.0, color, 0.8)
+			_overlay.add_sparks(at, 40 if starts else 14, color, 40.0)
+			_shake.add_trauma(0.3 if starts else 0.1)
+			Audio.play_sfx_pitched(&"shift", (1.0 if starts else 0.75) * (1.0 + 0.12 * value))
+		SimEvents.Kind.STAND:
+			_word(at, "FX_STAND", Palette.nutrient())
+			_overlay.add_ring(at, 92.0, Palette.negative(), 0.9)
+			_shake.add_trauma(0.7)
+			HitStop.trigger(_tree, 0.12)
+			Audio.play_sfx(&"stand")
+		SimEvents.Kind.HOLE:
+			_overlay.add_sparks(at, 10, Palette.negative(), 14.0)
+			_play_limited(&"fizz")
+		SimEvents.Kind.STORE:
+			_overlay.add_glow(at, 20.0, Palette.nutrient(), 0.5)
+			_overlay.add_sparks(at, 30, Palette.nutrient(), 36.0)
+			_overlay.add_gain(at, roundi(value), 26)
+			Audio.play_sfx_pitched(&"nutrient", 1.5)
+
+
+## The heart of the last stand beats faster the closer the ring is to closing.
+func _beat(progress: float) -> void:
+	if _is_due(&"heart", int(lerpf(860.0, 360.0, progress))):
+		Audio.play_sfx_pitched(&"heart", 1.0 + 0.3 * progress)
 
 
 ## A cut through old veins pays off: say it, flash it, let the sap run.
 func _show_surge(at: Vector2) -> void:
 	var sap: Color = Palette.ACCENT_BRIGHT
-	_overlay.add_ring(at, 12.0, sap, 0.5)
+	_overlay.add_glow(at, 18.0, sap, 0.4)
 	_overlay.add_sparks(at, 12, sap, 34.0)
 	_shake.add_trauma(0.12)
 	if not _is_due(&"surge", SURGE_QUIET_MSEC):
 		return
 	HitStop.trigger(_tree, 0.035)
 	Audio.play_sfx(&"surge", 0.06)
-	if _is_due(&"surge_word", SURGE_WORD_MSEC):
+	if _surge_words < SURGE_WORDS:
+		_surge_words += 1
 		_word(at, "FX_SURGE", sap)
 
 
 func _word(at: Vector2, key: String, color: Color) -> void:
-	_overlay.add_text(at, _overlay.tr(key), color, 38)
+	_overlay.add_text(at, _overlay.tr(key), color, 30)
 
 
 ## Skips a sound that just played, so twenty events in one tick are not twenty sounds.

@@ -35,6 +35,10 @@ var _fruit_note: int = 0
 var _coach: RunCoach
 ## The next mark on the rim, moves on while the run plays.
 var _goal: float = 0.0
+## Marks of coverage passed in this run. The last one is passed only once, however long the
+## dish still has to be held above it.
+var _marks: int = 0
+var _passed: float = 0.0
 var _result: RunResult
 var _beaten: PackedStringArray = PackedStringArray()
 var _was_consumed_before: bool = false
@@ -73,6 +77,7 @@ func _ready() -> void:
 	_coach = RunCoach.new(_view.overlay)
 	Audio.play_ambience()
 	_new_run()
+	Juice.reveal([_backdrop, _view])
 
 
 func _process(delta: float) -> void:
@@ -218,7 +223,9 @@ func _new_run() -> void:
 	_backdrop.dish = _dish
 	var dish_runs: int = SaveProfile.dish_runs(Save.data, _dish)
 	var tier: int = DishDefs.tier_for_runs(dish_runs, _dish)
-	var params: RunParams = MutationRules.params(SaveProfile.mutation_levels(Save.data))
+	var params: RunParams = MutationRules.params(
+		SaveProfile.mutation_levels(Save.data), SaveProfile.practice_by_dish(Save.data)
+	)
 	var seed_value: int = hash([GameConfig.GAME_ID, SaveProfile.runs(Save.data), _dish])
 	_sim = DishSim.new(DishDefs.spec(_dish, tier), params, SimRng.new(seed_value))
 	_was_consumed_before = SaveProfile.dish_consumed(Save.data, _dish)
@@ -235,6 +242,8 @@ func _new_run() -> void:
 	var best: float = SaveProfile.dish_best(Save.data, _dish)
 	_view.overlay.best = best
 	_goal = DishGoals.next_after(best)
+	_passed = 0.0
+	_marks = 0
 	_hud.set_run_info(
 		_dish,
 		SaveProfile.runs(Save.data) + 1,
@@ -246,11 +255,13 @@ func _new_run() -> void:
 	_show_lessons()
 	_hud.set_ready_mode(true)
 	_hud.set_hint("HINT_DROP")
+	var news: String = ""
 	if (
 		(tier > 0 or _dish > DishDefs.DISH_AGAR)
 		and SaveProfile.mark_hint(Save.data, "news_%d_%d" % [_dish, tier])
 	):
-		Events.toast_requested.emit(DishDefs.tier_news_key(_dish, tier))
+		news = DishDefs.tier_news_key(_dish, tier)
+	_hud.set_news(news)
 
 
 func _play(delta: float) -> void:
@@ -276,7 +287,7 @@ func _try_burst(at: Vector2) -> void:
 	if _sim.burst(at.x, at.y):
 		SaveProfile.mark_hint(Save.data, "did_burst")
 		return
-	_view.overlay.add_ring(at, 4.0, Color(Palette.TEXT_DIM, 0.8), 0.3)
+	_view.overlay.add_glow(at, 5.0, Color(Palette.TEXT_DIM, 0.8), 0.3)
 
 
 func _pointer_button(pressed: bool, cut: bool) -> void:
@@ -341,14 +352,20 @@ func _update_pointer() -> void:
 
 
 ## A mark on the rim was reached for the first time: a small victory in the middle of a run.
+func marks_passed() -> int:
+	return _marks
+
+
 func _check_goal() -> void:
 	var share: float = _sim.grid.coverage()
-	if _sim.consumed or share < _goal:
+	if _sim.consumed or share < _goal or _passed >= _goal:
 		return
+	_marks += 1
+	_passed = _goal
 	_goal = DishGoals.next_after(share)
 	_hud.set_goal(_goal)
-	_view.overlay.add_ring(Vector2(DishGrid.CENTER, DishGrid.CENTER), 88.0, Palette.ACCENT, 0.9)
-	_shake.add_trauma(0.3)
+	_view.overlay.add_glow(_pointer, 30.0, Palette.mycelium(_dish), 0.8)
+	_shake.add_trauma(0.2)
 	Audio.play_sfx_pitched(&"buy", 1.26)
 
 

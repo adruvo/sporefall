@@ -35,6 +35,11 @@ uniform float surge = 0.0;
 // 1 while the colony is led, 0 when the mat has fallen asleep and only creeps.
 uniform float awake = 1.0;
 uniform float takeover = 0.0;
+// The last stand: gold burns in the veins, more and more.
+uniform float stand = 0.0;
+// The sides of the forks. Edge: 1 ragged net, -1 plump cushion. Skin: 1 plates, -1 thorns.
+uniform float look_edge = 0.0;
+uniform float look_skin = 0.0;
 uniform float motion = 1.0;
 uniform float dim = 0.0;
 // Cold room: heat coils as x, y, radius (all -1..1 of the dish) and heat 0..1.
@@ -270,7 +275,12 @@ void fragment() {
 	col += col_rival * halo.g * 0.3;
 
 	// Mycelium body. The streaks move the threshold, so the edge ends in fine hairs.
-	float body = smoothstep(0.3, 0.52, a.r + (fiber - 0.5) * 0.2 * (1.0 - a.r * 0.7));
+	float ragged = max(look_edge, 0.0);
+	float plump = max(-look_edge, 0.0);
+	float plated = max(look_skin, 0.0);
+	float thorny = max(-look_skin, 0.0);
+	float hairs = 0.2 * (1.0 + 0.55 * ragged + 0.25 * thorny) * (1.0 - 0.8 * plump);
+	float body = smoothstep(0.3, 0.52, a.r + (fiber - 0.5) * hairs * (1.0 - a.r * 0.7));
 	float seconds = max(birth_now - birth, 0.0) * 51.0;
 	float fresh = exp(-seconds * 1.1) * (1.0 - takeover);
 	float young = exp(-seconds * 0.22);
@@ -285,7 +295,16 @@ void fragment() {
 	// Growth in the cold is stiff and pale.
 	float chill = step(0.001, cold) * (1.0 - warmth) * (1.0 - takeover);
 	myc = mix(myc, vec3(dot(myc, vec3(0.3, 0.5, 0.2))) * vec3(0.7, 0.9, 1.15), chill * 0.45);
-	myc *= mix(0.6 + 0.62 * fiber, 1.0, fresh * 0.6);
+	myc *= mix(0.6 + 0.62 * fiber, 1.0, max(fresh * 0.6, plump * 0.7));
+	// A cushion stands in round tufts, a net lets the gel show through.
+	float tuft = smoothstep(0.3, 0.72, noise_c);
+	myc *= 1.0 + plump * (0.75 * tuft - 0.22);
+	myc += col_myc * plump * tuft * 0.1;
+	myc *= 1.0 - 0.3 * ragged * (1.0 - fiber);
+	// Armor: plates with a dark joint and a lit edge.
+	float joint = abs(fract(depth * 24.0 + noise_b * 0.9) - 0.5) * 2.0;
+	myc *= 1.0 - 0.6 * plated * smoothstep(0.8, 0.95, joint);
+	myc += col_rim * plated * smoothstep(0.62, 0.8, joint) * smoothstep(0.92, 0.8, joint) * 0.22;
 	// The finale sinks the mat so the burning veins carry the picture.
 	myc *= 1.0 - 0.45 * takeover;
 
@@ -293,7 +312,7 @@ void fragment() {
 	float height = a.r * 0.5 + vein * 1.1;
 	vec2 slope = vec2(ax.r * 0.5 + bx.a * 1.1, ay.r * 0.5 + by.a * 1.1) - height;
 	float light = dot(slope, vec2(0.6, 0.8));
-	myc *= clamp(1.0 + light * 2.2, 0.35, 1.9);
+	myc *= clamp(1.0 + light * (2.2 + 1.6 * plump), 0.35, 1.9);
 
 	// Veins: twigs are thin and dim, trunks wide and bright. Pulses run out along them.
 	float twig = smoothstep(0.1, 0.34, vein);
@@ -301,12 +320,15 @@ void fragment() {
 	float wave = 0.5 + 0.5 * sin(depth * 60.0 - pulse_phase + noise_a.g * 1.5);
 	float pulse = wave * wave * wave * wave;
 	vec3 vein_col = mix(col_myc, col_hot, 0.18 + 0.5 * trunk);
-	float vein_light = twig * 0.3 + trunk * 0.55;
+	vein_col = mix(vein_col, col_rival, thorny * 0.5 * (1.0 - trunk));
+	vein_col = mix(vein_col, col_sap * 1.15, stand * 0.75);
+	float vein_light = (twig * 0.3 + trunk * 0.55) * (1.0 + 0.4 * ragged - 0.35 * plump);
 	vein_light *= 0.72 + 0.75 * pulse * (0.35 + trunk);
 	myc = myc * (1.0 - 0.6 * trunk) + vein_col * vein_light;
 	myc += col_myc * vein_glow * (0.22 + 0.3 * pulse);
 	// A surge is golden sap that races through the trunks.
 	myc += col_sap * surge * (trunk * (0.25 + 0.8 * pulse) + vein_glow * 0.18);
+	myc += col_sap * stand * (trunk * (0.12 + 0.6 * pulse) + twig * 0.12 * pulse + vein_glow * 0.14);
 	// Under the lamp the colony fluoresces before it burns.
 	myc += (col_hot * 0.3 + col_lamp * 0.3) * beam * (0.5 + 0.5 * fiber);
 	// Sick growth: black pits in acid yellow that boils along the front.
@@ -320,7 +342,9 @@ void fragment() {
 
 	// A bright living rim where the colony is still growing.
 	float rim_line = body * (1.0 - smoothstep(0.5, 0.86, a.r));
-	col += col_myc * rim_line * (0.1 + 0.55 * young);
+	vec3 rim_glow = mix(col_myc, col_rival, thorny * 0.75);
+	rim_glow = mix(rim_glow, col_rim, plated * 0.7);
+	col += rim_glow * rim_line * (0.1 + 0.55 * young) * (1.0 - 0.35 * ragged) + rim_glow * rim_line * 0.22 * (plated + thorny);
 
 	// Scars: dry amber craters where nutrients were eaten.
 	float scar_rim = smoothstep(0.5, 0.75, a.a);

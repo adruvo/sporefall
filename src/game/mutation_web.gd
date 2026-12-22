@@ -334,7 +334,9 @@ func _show_pages() -> void:
 	_page_name.text = tr("WEB_PAGE_%d" % _page)
 	_page_name.add_theme_color_override("font_color", color)
 	var levels: Dictionary[String, int] = SaveProfile.mutation_levels(Save.data)
-	var share: float = MutationRules.adaptation(levels, _page)
+	var share: float = MutationRules.adaptation(
+		levels, _page, SaveProfile.practice(Save.data, _page)
+	)
 	_adapted_text.visible = _page > 0 and not _is_sealed()
 	_adapted_bar.visible = _page > 0 and not _is_sealed()
 	_adapted_text.text = tr("WEB_ADAPTED").format({"share": roundi(share * 100.0)})

@@ -35,6 +35,9 @@ const PEAKS: Dictionary[StringName, float] = {
 	&"power_cut": 0.6,
 	&"glass": 0.62,
 	&"turn": 0.3,
+	&"stand": 0.6,
+	&"heart": 0.42,
+	&"shift": 0.36,
 }
 
 ## Sounds that come many times in a run, each made in several takes.
@@ -85,7 +88,7 @@ static func _layers(sound: StringName) -> PackedFloat32Array:
 			return _verbs(sound)
 		&"ice", &"frost", &"pump", &"squish", &"needle", &"outbreak", &"rot":
 			return _hazards(sound)
-		&"stamp", &"fruit", &"power_cut", &"glass", &"turn":
+		&"stamp", &"fruit", &"power_cut", &"glass", &"turn", &"stand", &"heart", &"shift":
 			return _finale(sound)
 	return _moments(sound)
 
@@ -158,6 +161,23 @@ static func _finale(sound: StringName) -> PackedFloat32Array:
 			SfxSynth.pluck(mix, 0.0, 440.0, 0.2, 0.6)
 			SfxSynth.pluck(mix, 0.09, 659.3, 0.3, 0.6)
 			SfxSynth.swish(mix, 0.0, 0.18, 1200.0, 2600.0, 0.4, 0.6, 0.5)
+		&"stand":
+			# The whole dish draws breath: a low horn, a fifth on top, wind that rises.
+			mix = SfxSynth.silence(1.6)
+			SfxSynth.pluck(mix, 0.0, 73.4, 1.4, 1.2, 1.2)
+			SfxSynth.pluck(mix, 0.22, 110.0, 1.2, 0.9, 1.1)
+			SfxSynth.pluck(mix, 0.44, 146.8, 1.1, 0.8, 1.05)
+			SfxSynth.swish(mix, 0.0, 1.4, 240.0, 3200.0, 0.8, 0.6, 0.75)
+		&"heart":
+			mix = SfxSynth.silence(0.34)
+			SfxSynth.pluck(mix, 0.0, 55.0, 0.16, 1.2, 2.2)
+			SfxSynth.pluck(mix, 0.15, 49.0, 0.18, 0.9, 2.0)
+		&"shift":
+			# A relay falls and a motor winds up.
+			mix = SfxSynth.silence(0.8)
+			SfxSynth.swish(mix, 0.0, 0.04, 2600.0, 900.0, 1.0, 0.4)
+			SfxSynth.pluck(mix, 0.02, 164.8, 0.7, 0.8, 0.7)
+			SfxSynth.swish(mix, 0.05, 0.7, 300.0, 1400.0, 0.6, 0.8, 0.8)
 	return mix
 
 

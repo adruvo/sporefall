@@ -306,6 +306,20 @@ func test_the_last_dish_ends_with_the_epilogue_and_its_credits() -> void:
 	assert_int(game.mode()).is_equal(Game.Mode.READY)
 
 
+func test_a_covered_dish_is_held_and_its_mark_counts_once() -> void:
+	var runner: GdUnitSceneRunner = scene_runner(GAME)
+	var game: Game = await _start(runner)
+	await _action(runner, &"action_primary")
+	await _action(runner, &"action_primary", false)
+	for cell: int in DishGrid.CELLS:
+		game.sim().grid.set_mycelium(cell, 0, 0)
+	await runner.simulate_frames(20)
+	assert_int(game.mode()).is_equal(Game.Mode.RUNNING)
+	assert_bool(game.sim().stand.is_active()).is_true()
+	# The first mark and the last one, not one in every frame of the stand.
+	assert_int(game.marks_passed()).is_equal(2)
+
+
 func test_a_press_skips_the_celebration_to_its_stamp() -> void:
 	var runner: GdUnitSceneRunner = scene_runner(GAME)
 	var game: Game = await _start(runner)

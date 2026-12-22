@@ -35,7 +35,11 @@ func _draw() -> void:
 	var fade: float = 1.0 - view.takeover
 	if fade <= 0.02:
 		return
-	if sim.hazards.frost.is_cold() and sim.phase != DishSim.Phase.ENDED:
+	if (
+		sim.hazards.frost.is_cold()
+		and sim.hazards.frost.powered
+		and sim.phase != DishSim.Phase.ENDED
+	):
 		_draw_coil_clock(sim, cell)
 	if sim.hazards.stream.is_active():
 		_draw_inlet(sim, cell)
@@ -75,17 +79,19 @@ func _draw_inlet(sim: DishSim, cell: float) -> void:
 	var mouth: Vector2 = middle + out * cell * 84.0
 	var back: Vector2 = middle + out * cell * 97.0
 	var glass: Color = Palette.glass(sim.spec.dish)
-	draw_line(mouth + Vector2(2, 4), back + Vector2(2, 4), Color(0, 0, 0, 0.4), cell * 6.0, true)
-	draw_line(mouth, back, glass.darkened(0.7), cell * 5.6, true)
-	draw_line(mouth, back, glass.darkened(0.35), cell * 3.6, true)
+	SoftBrush.line(
+		self, mouth + Vector2(2, 4), back + Vector2(2, 4), Color(0, 0, 0, 0.4), cell * 6.0
+	)
+	SoftBrush.line(self, mouth, back, glass.darkened(0.7), cell * 5.6)
+	SoftBrush.line(self, mouth, back, glass.darkened(0.35), cell * 3.6)
 	draw_line(
 		mouth - out.orthogonal() * cell,
 		back - out.orthogonal() * cell,
 		Color(1, 1, 1, 0.45),
 		cell * 0.6
 	)
-	draw_circle(mouth, cell * 2.6, glass.darkened(0.6), true, -1.0, true)
-	draw_circle(mouth, cell * 1.6, Color(0.0, 0.03, 0.04), true, -1.0, true)
+	SoftBrush.disc(self, mouth, cell * 2.6, glass.darkened(0.6))
+	SoftBrush.disc(self, mouth, cell * 1.6, Color(0.0, 0.03, 0.04))
 
 
 ## Rod shaped bacteria with a tail that beats faster while they eat.
@@ -122,8 +128,8 @@ func _draw_swimmers(sim: DishSim, cell: float) -> void:
 
 func _capsule(from: Vector2, to: Vector2, radius: float, color: Color) -> void:
 	draw_line(from, to, color, radius * 2.0)
-	draw_circle(from, radius, color, true, -1.0, true)
-	draw_circle(to, radius, color, true, -1.0, true)
+	SoftBrush.disc(self, from, radius, color)
+	SoftBrush.disc(self, to, radius, color)
 
 
 ## The injector swings in from the rim and its tip goes down on the marked spot.
@@ -143,14 +149,14 @@ func _draw_needle(sim: DishSim, cell: float) -> void:
 	var hub: Vector2 = tip + away * cell * NEEDLE_LENGTH * 0.45
 	var end: Vector2 = tip + away * cell * NEEDLE_LENGTH
 	var drop: Vector2 = Vector2(cell * 2.0, cell * 3.0) * (1.2 - ease_in)
-	draw_line(tip + drop, end + drop, Color(0, 0, 0, 0.3), cell * 3.0, true)
-	draw_line(tip, hub, steel.darkened(0.3), maxf(cell * 0.8, 2.0), true)
-	draw_line(tip, hub, steel, maxf(cell * 0.3, 1.0), true)
-	draw_line(hub, end, steel.darkened(0.65), cell * 5.4, true)
-	draw_line(hub, end, Palette.SICK.darkened(0.35), cell * 3.6, true)
+	SoftBrush.line(self, tip + drop, end + drop, Color(0, 0, 0, 0.3), cell * 3.0)
+	SoftBrush.line(self, tip, hub, steel.darkened(0.3), maxf(cell * 0.8, 2.0))
+	SoftBrush.line(self, tip, hub, steel, maxf(cell * 0.3, 1.0))
+	SoftBrush.line(self, hub, end, steel.darkened(0.65), cell * 5.4)
+	SoftBrush.line(self, hub, end, Palette.SICK.darkened(0.35), cell * 3.6)
 	var shine: Vector2 = away.orthogonal() * cell * 1.1
-	draw_line(hub + shine, end + shine, Color(1, 1, 1, 0.5), cell * 0.6, true)
-	draw_line(hub - shine * 3.2, hub + shine * 3.2, steel, cell * 1.0, true)
+	SoftBrush.line(self, hub + shine, end + shine, Color(1, 1, 1, 0.5), cell * 0.6)
+	SoftBrush.line(self, hub - shine * 3.2, hub + shine * 3.2, steel, cell * 1.0)
 
 
 ## A plug at the rim with the sign of its machine. Growth eats through it, then it is dead.
@@ -162,21 +168,30 @@ func _draw_socket(sim: DishSim, line: int, cell: float) -> void:
 	var dead: bool = lines.is_cut(line)
 	var color: Color = machine_color(line)
 	var ink: Color = color.darkened(0.7).lerp(Color(0.12, 0.12, 0.13), 0.5 if dead else 0.0)
+	var works: bool = sim.hazards.shifts.current == line
+	var wakes: bool = sim.hazards.shifts.coming == line and sim.phase == DishSim.Phase.RUNNING
+	var blink: float = 0.5 if Juice.reduced_motion else 0.5 + 0.5 * sin(_time * 10.0)
+	# One machine is awake, the others are only there.
+	if not dead and not works:
+		color = color.darkened(0.5 - (0.5 * blink if wakes else 0.0))
 	var cable: Color = Color("2b2f35") if dead else color.darkened(0.45)
 	var end: Vector2 = at + out * cell * CABLE_REACH
-	draw_line(at + Vector2(2, 5), end + Vector2(2, 5), Color(0, 0, 0, 0.4), cell * 3.6, true)
-	draw_line(at, end, cable.darkened(0.4), cell * 3.4, true)
-	draw_line(at, end, cable, cell * 1.8, true)
-	if not dead and not Juice.reduced_motion:
+	SoftBrush.line(self, at + Vector2(2, 5), end + Vector2(2, 5), Color(0, 0, 0, 0.4), cell * 3.6)
+	SoftBrush.line(self, at, end, cable.darkened(0.4), cell * 3.4)
+	SoftBrush.line(self, at, end, cable, cell * 1.8)
+	if works and not Juice.reduced_motion:
 		var run: float = fmod(_time * 0.9 + float(line) * 0.3, 1.0)
-		draw_circle(end.lerp(at, run), cell * 1.0, color.lightened(0.5), true, -1.0, true)
-	var radius: float = PowerLines.RADIUS * cell
-	draw_circle(at + Vector2(1.5, 4.0), radius, Color(0, 0, 0, 0.4), true, -1.0, true)
-	draw_circle(at, radius, ink, true, -1.0, true)
+		SoftBrush.disc(self, end.lerp(at, run), cell * 1.0, color.lightened(0.5))
+	var radius: float = PowerLines.RADIUS * cell * (1.35 if works else 1.0)
+	if works or wakes:
+		var halo: float = radius * (1.5 + 0.25 * blink)
+		SoftBrush.disc(self, at, halo, Color(color, 0.3))
+	SoftBrush.disc(self, at + Vector2(1.5, 4.0), radius, Color(0, 0, 0, 0.4))
+	SoftBrush.disc(self, at, radius, ink)
 	draw_arc(at, radius, 0.0, TAU, 40, cable, maxf(cell * 0.8, 2.5), true)
 	_machine_sign(at, line, radius * 0.5, Color(0.45, 0.47, 0.5) if dead else color.lightened(0.3))
 	if dead:
-		draw_line(at - out * radius, at + out * radius, Color(0, 0, 0, 0.8), cell * 1.4, true)
+		SoftBrush.line(self, at - out * radius, at + out * radius, Color(0, 0, 0, 0.8), cell * 1.4)
 		return
 	var eaten: float = lines.eaten[line]
 	if eaten > 0.0:
@@ -197,22 +212,22 @@ func _machine_sign(at: Vector2, line: int, radius: float, color: Color) -> void:
 	var width: float = maxf(radius * 0.22, 2.0)
 	match line:
 		PowerLines.Machine.LAMP:
-			draw_circle(at, radius * 0.4, color, true, -1.0, true)
+			SoftBrush.disc(self, at, radius * 0.4, color)
 			for ray: int in 8:
 				var out: Vector2 = Vector2.RIGHT.rotated(TAU * float(ray) / 8.0)
-				draw_line(at + out * radius * 0.62, at + out * radius, color, width, true)
+				SoftBrush.line(self, at + out * radius * 0.62, at + out * radius, color, width)
 		PowerLines.Machine.COOLING:
 			for arm: int in 6:
 				var out: Vector2 = Vector2.RIGHT.rotated(TAU * float(arm) / 6.0)
 				var twig: Vector2 = out.orthogonal() * radius * 0.25
-				draw_line(at, at + out * radius, color, width, true)
-				draw_line(
-					at + out * radius * 0.6 + twig, at + out * radius * 0.4, color, width, true
+				SoftBrush.line(self, at, at + out * radius, color, width)
+				SoftBrush.line(
+					self, at + out * radius * 0.6 + twig, at + out * radius * 0.4, color, width
 				)
-				draw_line(
-					at + out * radius * 0.6 - twig, at + out * radius * 0.4, color, width, true
+				SoftBrush.line(
+					self, at + out * radius * 0.6 - twig, at + out * radius * 0.4, color, width
 				)
 		_:
 			var down: Vector2 = Vector2(-0.7, 0.7)
-			draw_line(at + down * radius, at - down * radius * 0.1, color, width * 0.7, true)
-			draw_line(at - down * radius * 0.1, at - down * radius, color, width * 2.6, true)
+			SoftBrush.line(self, at + down * radius, at - down * radius * 0.1, color, width * 0.7)
+			SoftBrush.line(self, at - down * radius * 0.1, at - down * radius, color, width * 2.6)

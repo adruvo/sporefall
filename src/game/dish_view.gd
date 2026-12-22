@@ -39,6 +39,10 @@ var _pulse: float = 0.0
 var _surge: float = 0.0
 var _awake: float = 1.0
 var _swirl: float = 0.0
+## A machine of the lab fades in and out with its shift.
+var _lamp: float = 0.0
+var _cold: float = 0.0
+var _stand: float = 0.0
 var _drawn_tick: int = -1
 var _drawn_shake: Vector2 = Vector2.ZERO
 var _since: float = 0.0
@@ -48,8 +52,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_material = ShaderMaterial.new()
 	_material.shader = ShaderVariant.current(SHADER)
-	_material.set_shader_parameter("noise_tex", make_noise(0.02, 3))
-	_material.set_shader_parameter("fiber_tex", make_noise(0.09, 2))
+	_material.set_shader_parameter("noise_tex", Grain.pattern(0.02, 3))
+	_material.set_shader_parameter("fiber_tex", Grain.pattern(0.09, 2))
 	_surface = ColorRect.new()
 	_surface.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_surface.material = _material
@@ -66,6 +70,10 @@ func _ready() -> void:
 	strains.view = self
 	strains.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(strains)
+	var rim: RimLayer = RimLayer.new()
+	rim.view = self
+	rim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(rim)
 	overlay = DishOverlay.new()
 	overlay.view = self
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -129,7 +137,10 @@ func _process(delta: float) -> void:
 ## Lamp, coils and current change during a run, a cut power line stops them for good.
 func _update_hazards(delta: float) -> void:
 	var hazards: DishHazards = sim.hazards
-	_material.set_shader_parameter("lamp_width", hazards.chamber.width)
+	_lamp = move_toward(_lamp, hazards.chamber.width, delta * 1.6)
+	_material.set_shader_parameter("lamp_width", _lamp)
+	_stand = move_toward(_stand, _stand_heat(), delta * 2.0)
+	_material.set_shader_parameter("stand", _stand)
 	if hazards.frost.is_active():
 		var coils: PackedVector4Array = PackedVector4Array()
 		coils.resize(MAX_COILS)
@@ -141,13 +152,21 @@ func _update_hazards(delta: float) -> void:
 				hazards.frost.heat[coil]
 			)
 		_material.set_shader_parameter("coils", coils)
-		_material.set_shader_parameter("cold", 1.0 if hazards.frost.powered else 0.25)
+		_cold = move_toward(_cold, 1.0 if hazards.frost.powered else 0.25, delta * 1.5)
+		_material.set_shader_parameter("cold", _cold)
 	if hazards.stream.is_active():
 		if not Juice.reduced_motion:
 			var speed: float = absf(hazards.stream.flow) * sim.spec.stream * SWIRL_SPEED
 			_swirl = fmod(_swirl + delta * speed, 1.0)
 		_material.set_shader_parameter("stream", sim.spec.stream * hazards.stream.spin)
 		_material.set_shader_parameter("stream_phase", _swirl)
+
+
+## How much of the sap burns in the veins: more and more until the dish is taken.
+func _stand_heat() -> float:
+	if not sim.stand.is_active() or sim.phase == DishSim.Phase.ENDED:
+		return 0.0
+	return (0.35 + 0.65 * sim.stand.progress()) * (1.0 if sim.stand.is_holding else 0.3)
 
 
 ## The square of the grid inside this control, in local pixels.
@@ -209,7 +228,12 @@ func _upload(force: bool) -> void:
 func _apply_dish() -> void:
 	_apply_colors()
 	var chamber: UvChamber = sim.chamber
-	_material.set_shader_parameter("cold", 1.0 if sim.hazards.frost.is_active() else 0.0)
+	_lamp = chamber.width
+	_cold = 1.0 if sim.hazards.frost.is_active() else 0.0
+	_stand = 0.0
+	_material.set_shader_parameter("cold", _cold)
+	_material.set_shader_parameter("look_edge", sim.params.look_edge)
+	_material.set_shader_parameter("look_skin", sim.params.look_skin)
 	_material.set_shader_parameter("stream", sim.spec.stream)
 	_material.set_shader_parameter("virus", 1.0 if sim.hazards.virus.is_active() else 0.0)
 	_material.set_shader_parameter("lamp_count", sim.spec.uv_lamps)
@@ -244,18 +268,3 @@ func _on_setting_changed(key: StringName) -> void:
 		_apply_colors()
 	if key == &"simple_effects" or key == &"":
 		_material.shader = ShaderVariant.current(SHADER)
-
-
-static func make_noise(frequency: float, octaves: int) -> NoiseTexture2D:
-	var noise: FastNoiseLite = FastNoiseLite.new()
-	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	noise.frequency = frequency
-	noise.fractal_octaves = octaves
-	noise.seed = 11
-	var texture: NoiseTexture2D = NoiseTexture2D.new()
-	texture.width = 256
-	texture.height = 256
-	texture.seamless = true
-	texture.generate_mipmaps = true
-	texture.noise = noise
-	return texture

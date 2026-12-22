@@ -8,12 +8,14 @@ signal mutations_pressed
 signal dish_step_pressed(direction: int)
 
 const LEGEND_RUNS_PHONE: int = 6
+const LEGEND_RUNS: int = 12
 const PANEL_WIDTH: float = 400.0
 const PHONE_SCALE: float = 1.3
 const EDGE: float = 40.0
 
 var _dish_label: Label
 var _run_label: Label
+var _news: Label
 var _biomass: Label
 var _bank: Label
 var _chain: Label
@@ -25,6 +27,7 @@ var _goal_text: String = ""
 var _goal_from: float = 0.0
 var _goal_to: float = 0.9
 var _feat_box: Control
+var _has_feats: bool = false
 var _energy: Control
 var _burst: Control
 var _legend: ControlsLegend
@@ -78,7 +81,8 @@ func set_run_info(dish: int, run_number: int, goal: float, can_switch: bool, pai
 	_coverage.color = Palette.mycelium(dish)
 	_goal.color = Palette.mycelium(dish)
 	_feats.set_dish(dish, paid)
-	_feat_box.visible = run_number > 2 or dish > 0
+	_has_feats = run_number > 2 or dish > 0
+	_feat_box.visible = _has_feats
 	_run_label.text = tr("HUD_RUN").format({"run": run_number})
 	_dish_row.visible = can_switch
 	_banner.visible = false
@@ -116,9 +120,20 @@ func set_lessons(taught: int, with_keys: bool) -> void:
 ## Buttons that only make sense before the spore is dropped.
 func set_ready_mode(ready: bool) -> void:
 	_mutations.visible = ready and not _first_run
+	if not ready and _news.visible:
+		set_news("")
 	if not ready and _dish_row.visible:
 		_dish_row.visible = false
 		_fit_panels()
+
+
+## What is new on this dish. It takes the place of the challenges until the spore is dropped,
+## so the panel never grows into the buttons of a phone.
+func set_news(key: String) -> void:
+	_news.text = key
+	_news.visible = not key.is_empty()
+	_feat_box.visible = _has_feats and key.is_empty()
+	_fit_panels()
 
 
 ## Greys out the way to a dish that does not exist or is not open yet.
@@ -128,9 +143,9 @@ func set_dish_steps(back: bool, forward: bool) -> void:
 		button.disabled = not (back if index == 0 else forward)
 
 
-## A phone has no room to spare: there the legend goes once the hand knows its three gestures.
+## The legend goes once the hand knows its three gestures. The pause menu keeps it.
 func _wants_legend() -> bool:
-	return _taught > 0 and not (Mobile.is_phone() and _run_number > LEGEND_RUNS_PHONE)
+	return _taught > 0 and _run_number <= (LEGEND_RUNS_PHONE if Mobile.is_phone() else LEGEND_RUNS)
 
 
 ## The readouts step back while the dish has its great moment.
@@ -180,11 +195,17 @@ func refresh(sim: DishSim, bank: int) -> void:
 	_coverage.value = share
 	_goal.share = (share - _goal_from) / maxf(_goal_to - _goal_from, 0.01)
 	_goal.alarm = sim.threats.strains_alive > 0 and not sim.consumed
-	_goal.text = _goal_text
+	var goal_text: String = _goal_text
+	_goal.stand = sim.stand.is_active() and not sim.consumed
 	if sim.consumed:
-		_goal.text = tr("HUD_GOAL_DONE")
+		goal_text = tr("HUD_GOAL_DONE")
 	elif _goal.alarm:
-		_goal.text = tr("HUD_STRAIN")
+		goal_text = tr("HUD_STRAIN")
+	elif _goal.stand:
+		_goal.share = sim.stand.progress()
+		goal_text = tr("HUD_HOLD").format({"seconds": ceili(sim.stand.seconds_left())})
+	# Set once: every other text is a new drawing.
+	_goal.text = goal_text
 	if _feats.refresh(sim):
 		Audio.play_sfx_pitched(&"buy", 1.5)
 	_energy_bar.value = sim.energy / maxf(sim.params.energy_max, 1.0)
@@ -262,6 +283,9 @@ func _build_left() -> void:
 	_feat_box = _meter(column, "HUD_FEATS")
 	_feats = FeatList.new()
 	_feat_box.add_child(_feats)
+	_news = _label(column, &"HintLabel")
+	_news.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_news.visible = false
 	_pin(panel, Control.PRESET_TOP_LEFT)
 
 
@@ -310,8 +334,8 @@ func _build_bottom() -> void:
 	var holder: CenterContainer = CenterContainer.new()
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	holder.offset_top = -150.0
-	holder.offset_bottom = -44.0
+	holder.offset_top = -90.0
+	holder.offset_bottom = -4.0
 	add_child(holder)
 	holder.add_child(_hint_chip)
 	_hint = Label.new()

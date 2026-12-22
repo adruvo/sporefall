@@ -22,6 +22,12 @@ var alarm: bool = false:
 			alarm = value
 			queue_redraw()
 var color: Color = Palette.ACCENT
+## The last stand: the plate counts the seconds that are still to hold.
+var stand: bool = false:
+	set(value):
+		if stand != value:
+			stand = value
+			queue_redraw()
 
 var _font: Font
 
@@ -38,12 +44,14 @@ func _ready() -> void:
 
 func _draw() -> void:
 	var ink: Color = Palette.rival() if alarm else color
+	if stand and not alarm:
+		ink = Palette.nutrient()
 	var room: Rect2 = Rect2(Vector2.ZERO, size)
 	var plate: StyleBoxFlat = StyleBoxFlat.new()
 	plate.bg_color = Color("03090b")
 	plate.set_corner_radius_all(12)
 	plate.set_border_width_all(2)
-	plate.border_color = Color(ink, 0.85) if alarm else Palette.OUTLINE
+	plate.border_color = Color(ink, 0.85) if alarm or stand else Palette.OUTLINE
 	draw_style_box(plate, room)
 	var bar: Rect2 = Rect2(14.0, size.y - 15.0, size.x - 28.0, 6.0)
 	draw_rect(bar, Color(Palette.OUTLINE, 0.7))
