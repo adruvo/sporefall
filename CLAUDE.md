@@ -37,8 +37,8 @@ tools\run_tests.cmd --headless res://test/unit/save_store_test.gd
 tools\coverage_report.cmd            every non-view class must be named in a test
 tools\autoplay.cmd [WxH]             scripted playtest, screenshots in out\autoplay
 tools\screenshots.cmd                the same at 1920x1080, 1280x800 and 2560x1080
-tools\autoplay.cmd WxH late|uv        only a late run of dish 1 or dish 2
-tools\bench.cmd [frames]             frame time of a full, busy dish (3000uv = dish 2)
+tools\autoplay.cmd WxH late|dish3|final   one late run; "campaign" plays the whole game
+tools\bench.cmd [frames]             frame time of a full, busy dish (3000d5 = dish 5, 3000d5low)
 tools\build_theme.cmd                regenerate src\ui\theme\main_theme.tres
 tools\export.cmd [demo]              release builds in build\
 tools\android.cmd debug|run|log       Android debug APK, install and start, see docs\mobile.md
@@ -107,13 +107,20 @@ tools\steam_check.cmd                check the Steam adapter against the running
   `test/unit/bot_and_balance_test.gd` green (dish 1 falls in 8 to 14
   bot runs, active play clearly beats passive play).
 - A new mutation: one line in `MutationDefs`, its effect in `MutationRules.params`, two keys
-  in the CSV (`MUT_<ID>_NAME`, `MUT_<ID>_DESC`). The tests check the keys and the layout.
+  in the CSV (`MUT_<ID>_NAME`, `MUT_<ID>_DESC`), its drawing in `MutationIcons`. The tests check the keys and the layout.
 - Mouse and touch reach the game through `Game._gui_input`; keys and gamepad through
   `_unhandled_input`. Keep every full screen child of the game on `MOUSE_FILTER_IGNORE`.
 - The dish shader reads two RGBA8 textures written by `DishGrid`. All eight channels are in
   use (table in `docs/architecture.md`): share a channel before you think of a third texture.
-- Dish 2 rules live in `UvChamber`, pruning in `Pruner`, the vein tree in `VeinTree`.
-- New sound: a layer recipe and a peak level in `GameSounds`. The tests measure both.
+- Every dish has its rule in one class (`UvChamber`, `FrostField`, `StreamField`,
+  `VirusFront`, `PowerLines`), all owned and stepped by `DishHazards`. Pruning is in
+  `Pruner`, the vein tree in `VeinTree`, the mat in `MatSpread`.
+- A fork is two nodes that name each other in `other_side`. The save holds only the active
+  side, turning it is free (`SaveProfile.turn_fork`). Never grant both sides in a tool.
+- A new dish needs: `DishDefs`, a page of mutations, colors in `Palette`, props in
+  `LabProps`, `DISH_NAME`, `NEWS_n_0..4`, `END_TITLE_n`, `END_TEXT_n` and `WEB_PAGE_n`.
+- New sound: a layer recipe and a peak level in `GameSounds`; a sound that comes often goes
+  into `FREQUENT` and gets several takes. The tests measure all of them.
 
 ## Changing shared pieces
 

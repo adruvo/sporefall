@@ -5,7 +5,7 @@ it and cut it. Each run lasts about 40 seconds; biomass buys mutations in a web 
 how the colony grows; a dish is finished when 90 percent of it is covered.
 
 Godot 4.7.2 (standard build), GDScript only, statically typed. This repository holds the
-playable slice: dish 1 and dish 2 complete.
+complete game: six dishes, from the agar plate to the way out of the lab.
 
 ## How it plays
 
@@ -15,7 +15,7 @@ playable slice: dish 1 and dish 2 complete.
 - Tap a thick patch to burst it into spores that seed new colonies.
 - Amber nutrient nodes pay biomass, more along a chain. Magenta rival colonies bite back
   until you grow into their core. Pale antibiotic discs block growth.
-- Between runs, spend biomass in the mutation web. 36 nodes on five arms; some of them
+- Between runs, spend biomass in the mutation web. 64 nodes on six pages, five forks where one side excludes the other; some of them
   change a rule instead of a number.
 - Keyboard and gamepad: move the cursor with WASD or the left stick, Space / A to drop,
   pull and burst, Shift / X to prune, Escape / Start to pause.

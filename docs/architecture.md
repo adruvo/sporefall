@@ -41,7 +41,13 @@ DishSim            one run: phases, tips, mat spread, nutrients, payout
   Pruner           what a cut is worth, the surge after it, where a shoot breaks out
   ChainReaction    finds food for tips that smell, queues the jumps of the chain mutation
   DishThreats      rival colonies (growth, bite, tough core), antibiotics
-  UvChamber        dish 2: lamps, plate shadows, sun blooms, flash marks
+  MatSpread        the mat behind the tips: a frontier queue with a budget per tick
+  DishHazards      everything a dish does to the colony in one place, stepped once per tick
+    UvChamber      dish 2: lamps, plate shadows, sun blooms, flash marks
+    FrostField     dish 3: heat coils in turns, ice that grows, melts and shatters
+    StreamField    dish 4: the current, drifting food, swimmers that graze
+    VirusFront     dish 5: needle, spread through connected growth, scabs, immunity
+    PowerLines     dish 6: sockets at the rim that switch the machines off for good
   SporeCloud       spores in flight after a burst
   SimEvents        what happened this tick, for sound and effects; the view clears it
   CellQueue        ring queue of frontier cells without duplicates
@@ -51,6 +57,7 @@ RunParams          every number and rule switch of a run; MutationRules.params b
 MutationRules      costs, reachability in the web, effect texts
 RunResult          what a finished run pays and which records it can beat
 DishGoals          the marks on the rim, what is next and what reaching one pays
+BotReflexes        how the bot answers a swimmer, a needle and the cold
 BotPlayer / CampaignBot   a scripted player in five styles for balance, hints and the menu dish
 ```
 
@@ -64,18 +71,22 @@ Channels of the two textures, the only data the shader gets per cell:
 
 | | R | G | B | A |
 | --- | --- | --- | --- | --- |
-| `tex_a` | mycelium | rival | antibiotic | scar of an eaten nutrient |
-| `tex_b` | way to the first spore | birth time | symbiont | vein strength |
+| `tex_a` | mycelium | rival | antibiotic, ice | scar of an eaten nutrient, scab of a cut |
+| `tex_b` | way to the first spore | birth time | symbiont, or sick in a dish with a virus | vein strength |
 
 `tex_b` is zero without mycelium, so a blurred channel divided by the blurred mycelium has
-no seam at the edge. Both textures are full: a new value needs a channel that can be shared.
+no seam at the edge. Both textures are full: a new value needs a channel that can be shared. Ice and
+antibiotic never appear in one dish; the shader knows which one from the dish.
 
 The view (`src/game/`) is `Game` (input, loop, flow), `DishView` (uploads the two buffers
 and runs `dish.gdshader`), `ChamberLayer` (lamps, plates, blooms, flash
-marks of dish 2), `DishOverlay` (nodes, tips, spores, rings, numbers, pointer),
+marks of dish 2), `HazardLayer` (coil clock, inlet, swimmers, needle, sockets), `DishOverlay` (nodes, tips, spores, rings, numbers, pointer),
 `RunFx` (turns `SimEvents` into sound, shake and particles), `RunCoach` (hints and their
 markers in the dish), `GameHud` with `ControlsLegend`, `RunSummary` with `GoalBar`,
-`MutationWeb` and `EndScreen`. `GestureReader` in `src/core/` turns one pointer into the
+`TakeoverStage` (fruiting bodies, spores and the stamp over an eaten dish), `Overrun` (the
+colony leaves the last dish), `MutationWeb` and `EndScreen`. The web is a `WebStage` (lens,
+hyphae, fork marks) with `MutationNode` buttons, one `PageTab` per dish and the drawings of
+`MutationIcons`. `GestureReader` in `src/core/` turns one pointer into the
 three verbs: hold = pull, fast swipe = cut, short tap = burst.
 
 ## Autoloads
@@ -175,9 +186,20 @@ are stored as `InputEvent` objects in the config file, only for actions the play
 - Texts are translation keys from `locale/strings.csv` (en, sk). No literal UI text in code.
 - Motion goes through `Juice` presets and respects the reduced motion setting.
 
+### The laboratory
+
+`src/ui/lab/` holds what makes the screen a workbench. `Backdrop` stacks `bench.gdshader`
+(slate, lamp, drafting ring, light of the colony), `LabProps` (instruments, drawn once per
+dish and size) and the spores in the air. Bench and instruments are painted into a
+`SubViewport` and again only when the dish, the size or the glow of the colony has changed. Readouts are `InstrumentPanel` housings with `Dial`
+and `Vial` in them. All of it is drawn in code. With simple graphics the shader leaves out
+its second layer of detail and the air is empty.
+
+On a phone (`Mobile.is_phone()`) every page stands in a `PhonePage`, which enlarges it until
+it fills the safe area.
+
 ## Dev tools
 
 `DevTools` reads arguments after `--` and attaches a tool node from `tools/`:
-`--autoplay=smoke` (scripted playtest with screenshots; `late` and `uv` play one late run of
-dish 1 or 2) and `--bench=N` (performance bench).
+`--autoplay=smoke` (scripted playtest with screenshots; more scenarios in `docs/testing.md`) and `--bench=N` (performance bench).
 The `tools/`, `test/`, `docs/`, `ci/` folders and gdUnit4 are excluded from exports.

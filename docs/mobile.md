@@ -37,7 +37,7 @@ tools\build_icon.cmd            redraw assets\icon from tools\icon_art.gd
 
 Debug arguments: `--frame-stats` prints frame times every few seconds, `--fake-store` makes
 purchases succeed without a store (debug builds only). On a desktop `--phone` shows the phone
-UI and `--safe-area=0,90,0,40` pretends a notch (left, top, right, bottom in pixels).
+UI (every page in a `PhonePage`, larger readouts, touch sized buttons) and `--safe-area=0,90,0,40` pretends a notch (left, top, right, bottom in pixels).
 
 The Gradle project in `android/` is generated and not in git. Minimum SDK 24, target 36:
 Google Play asks for 36 in new apps and updates since 2026-08-31.

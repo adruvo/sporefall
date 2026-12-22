@@ -46,6 +46,8 @@ official `.tpz` from the Godot GitHub release). CI installs them itself.
 - Creating the app, the demo app and DLC apps (each gets an app id) and their depots.
 - Store pages, capsule art, age rating survey, review by Valve (allow days to weeks).
 - A build machine login for SteamCMD (Steam Guard code on first login).
+- `GameConfig.STORE_URL`. The demo has a store button in the menu and on its last card. As
+  long as the address is empty the button answers that the page is on its way.
 
 ### GodotSteam
 
