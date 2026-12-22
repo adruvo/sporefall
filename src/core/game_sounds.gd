@@ -23,7 +23,36 @@ const PEAKS: Dictionary[StringName, float] = {
 	&"buy": 0.36,
 	&"count": 0.16,
 	&"takeover": 0.66,
+	&"stamp": 0.6,
+	&"fruit": 0.24,
+	&"ice": 0.36,
+	&"frost": 0.14,
+	&"pump": 0.32,
+	&"squish": 0.34,
+	&"needle": 0.34,
+	&"outbreak": 0.42,
+	&"rot": 0.12,
+	&"power_cut": 0.6,
+	&"glass": 0.62,
+	&"turn": 0.3,
 }
+
+## Sounds that come many times in a run, each made in several takes.
+const FREQUENT: Array[StringName] = [
+	&"nutrient",
+	&"cut",
+	&"burst",
+	&"land",
+	&"fizz",
+	&"bite",
+	&"zap",
+	&"bloom",
+	&"fruit",
+	&"ice",
+	&"squish",
+	&"rot",
+]
+const TAKES: int = 4
 
 
 static func build() -> Dictionary[StringName, AudioStream]:
@@ -34,13 +63,102 @@ static func build() -> Dictionary[StringName, AudioStream]:
 	return sounds
 
 
+## The other takes of the frequent sounds, at the same level as the first one.
+static func takes() -> Dictionary[StringName, Array]:
+	var result: Dictionary[StringName, Array] = {}
+	for sound: StringName in FREQUENT:
+		var made: Array[AudioStream] = []
+		for take: int in range(1, TAKES):
+			SfxSynth.take = take
+			var buffer: PackedFloat32Array = SfxSynth.normalize(_layers(sound), PEAKS[sound])
+			made.append(SfxSynth.to_stream(buffer))
+		result[sound] = made
+	SfxSynth.take = 0
+	return result
+
+
 static func _layers(sound: StringName) -> PackedFloat32Array:
 	match sound:
 		&"nutrient", &"land", &"bite", &"fizz", &"tick", &"count", &"zap", &"bloom":
 			return _small(sound)
 		&"cut", &"surge", &"burst", &"drop":
 			return _verbs(sound)
+		&"ice", &"frost", &"pump", &"squish", &"needle", &"outbreak", &"rot":
+			return _hazards(sound)
+		&"stamp", &"fruit", &"power_cut", &"glass", &"turn":
+			return _finale(sound)
 	return _moments(sound)
+
+
+## The enemies of the later dishes.
+static func _hazards(sound: StringName) -> PackedFloat32Array:
+	var mix: PackedFloat32Array = SfxSynth.silence(0.5)
+	match sound:
+		&"ice":
+			# A crack and a handful of splinters that fall.
+			SfxSynth.swish(mix, 0.0, 0.05, 6500.0, 2500.0, 1.0, 0.4, 0.02)
+			for chip: int in 6:
+				var freq: float = [2093.0, 2637.0, 1760.0, 3136.0, 2349.0, 2794.0][chip]
+				SfxSynth.pluck(
+					mix, 0.03 + 0.045 * float(chip), freq, 0.16, 0.4 - 0.04 * float(chip)
+				)
+		&"frost":
+			SfxSynth.swish(mix, 0.0, 0.45, 7000.0, 4200.0, 0.8, 0.8, 0.4)
+			SfxSynth.pluck(mix, 0.1, 2793.8, 0.2, 0.2)
+		&"pump":
+			SfxSynth.pluck(mix, 0.0, 65.4, 0.4, 1.0, 1.5)
+			SfxSynth.swish(mix, 0.05, 0.4, 300.0, 900.0, 0.8, 0.6, 0.5)
+		&"squish":
+			mix = SfxSynth.silence(0.26)
+			SfxSynth.swish(mix, 0.0, 0.09, 1400.0, 280.0, 1.0, 0.5, 0.05, 9)
+			SfxSynth.pluck(mix, 0.02, 174.6, 0.2, 0.8, 2.4)
+		&"needle":
+			SfxSynth.swish(mix, 0.0, 0.3, 3200.0, 6800.0, 0.5, 0.85, 0.7)
+			SfxSynth.pluck(mix, 0.02, 1244.5, 0.3, 0.5)
+			SfxSynth.pluck(mix, 0.2, 1174.7, 0.28, 0.5)
+		&"outbreak":
+			SfxSynth.pluck(mix, 0.0, 92.5, 0.45, 1.0, 0.6)
+			SfxSynth.pluck(mix, 0.06, 98.0, 0.4, 0.8, 0.6)
+			SfxSynth.swish(mix, 0.0, 0.4, 500.0, 1500.0, 0.6, 0.6, 0.5, 13)
+		&"rot":
+			mix = SfxSynth.silence(0.18)
+			SfxSynth.swish(mix, 0.0, 0.15, 900.0, 200.0, 1.0, 0.5, 0.1, 31)
+	return mix
+
+
+## The celebration, the last dish and the turning of a fork.
+static func _finale(sound: StringName) -> PackedFloat32Array:
+	var mix: PackedFloat32Array = SfxSynth.silence(0.6)
+	match sound:
+		&"stamp":
+			SfxSynth.pluck(mix, 0.0, 55.0, 0.5, 1.3, 3.5)
+			SfxSynth.swish(mix, 0.0, 0.06, 2200.0, 500.0, 1.0, 0.4, 0.02)
+			SfxSynth.pluck(mix, 0.02, 196.0, 0.25, 0.5, 1.4)
+		&"fruit":
+			mix = SfxSynth.silence(0.2)
+			SfxSynth.pluck(mix, 0.0, 523.25, 0.18, 0.8, 0.5)
+			SfxSynth.swish(mix, 0.02, 0.12, 900.0, 3000.0, 0.4, 0.6, 0.3)
+		&"power_cut":
+			# The hum of a machine runs down, then a relay falls.
+			mix = SfxSynth.silence(1.1)
+			SfxSynth.swish(mix, 0.0, 0.12, 6500.0, 900.0, 1.0, 0.3, 0.02)
+			SfxSynth.pluck(mix, 0.0, 220.0, 0.9, 0.9, 3.0)
+			SfxSynth.pluck(mix, 0.05, 110.0, 1.0, 0.9, 3.0)
+			SfxSynth.swish(mix, 0.7, 0.05, 1600.0, 500.0, 0.7, 0.5)
+		&"glass":
+			mix = SfxSynth.silence(1.6)
+			SfxSynth.pluck(mix, 0.0, 61.7, 0.8, 1.2, 3.0)
+			SfxSynth.swish(mix, 0.0, 0.3, 7500.0, 2500.0, 1.0, 0.3, 0.02)
+			for shard: int in 14:
+				var freq: float = 1800.0 + float((shard * 787) % 2600)
+				SfxSynth.pluck(
+					mix, 0.05 + 0.075 * float(shard), freq, 0.3, 0.42 - 0.02 * float(shard)
+				)
+		&"turn":
+			SfxSynth.pluck(mix, 0.0, 440.0, 0.2, 0.6)
+			SfxSynth.pluck(mix, 0.09, 659.3, 0.3, 0.6)
+			SfxSynth.swish(mix, 0.0, 0.18, 1200.0, 2600.0, 0.4, 0.6, 0.5)
+	return mix
 
 
 ## Sounds that can come many times a second: short and dry.

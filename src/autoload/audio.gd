@@ -28,6 +28,9 @@ var _music: AudioStreamPlayer
 ## Second bed, louder the more of the dish is covered.
 var _growth: AudioStreamPlayer
 var _growth_level: float = 0.0
+## More recordings of the frequent sounds, and the one that played last.
+var _takes: Dictionary[StringName, Array] = {}
+var _last_take: Dictionary[StringName, int] = {}
 var _task: int = -1
 var _built: Dictionary[StringName, AudioStream] = {}
 var _wants_ambience: bool = false
@@ -91,6 +94,7 @@ func finish_loading() -> void:
 
 func _build_sounds() -> void:
 	_built = GameSounds.build()
+	_takes = GameSounds.takes()
 	_built[&"ambience"] = SfxSynth.ambient_loop()
 	_built[&"growth"] = SfxSynth.growth_loop()
 
@@ -121,7 +125,7 @@ func play_sfx_pitched(sound: StringName, pitch_scale: float) -> void:
 		_warn_unknown(sound)
 		return
 	var player: AudioStreamPlayer = _sfx_players[_next_sfx]
-	player.stream = _streams[sound]
+	player.stream = _pick_take(sound)
 	player.pitch_scale = clampf(pitch_scale, 0.25, 4.0)
 	player.play()
 	_next_sfx = (_next_sfx + 1) % _sfx_players.size()
@@ -173,10 +177,21 @@ func _play(
 		_warn_unknown(sound)
 		return next
 	var player: AudioStreamPlayer = players[next]
-	player.stream = _streams[sound]
+	player.stream = _pick_take(sound)
 	player.pitch_scale = 1.0 + randf_range(-pitch_variation, pitch_variation)
 	player.play()
 	return (next + 1) % players.size()
+
+
+## Never the same recording twice in a row.
+func _pick_take(sound: StringName) -> AudioStream:
+	if not is_loaded() or not _takes.has(sound):
+		return _streams[sound]
+	var made: Array = _takes[sound]
+	var last: int = _last_take.get(sound, 0)
+	var next: int = (last + randi_range(1, made.size())) % (made.size() + 1)
+	_last_take[sound] = next
+	return _streams[sound] if next == 0 else made[next - 1]
 
 
 func _make_player(bus: StringName) -> AudioStreamPlayer:
@@ -213,6 +228,9 @@ func _ensure_bus(bus: StringName) -> void:
 func _on_node_added(node: Node) -> void:
 	if node is BaseButton:
 		var button: BaseButton = node
+		# A button that moves to another parent enters the tree a second time.
+		if button.pressed.is_connected(play_ui.bind(&"ui_click")):
+			return
 		button.focus_entered.connect(play_ui.bind(&"ui_hover"))
 		button.mouse_entered.connect(play_ui.bind(&"ui_hover"))
 		button.pressed.connect(play_ui.bind(&"ui_click"))

@@ -72,6 +72,18 @@ func test_every_game_sound_hits_its_level_without_clipping() -> void:
 		assert_int(absi(stream.data.decode_s16(stream.data.size() - 2))).is_less(60)
 
 
+func test_frequent_sounds_have_takes_that_differ_and_keep_the_level() -> void:
+	var first: Dictionary[StringName, AudioStream] = GameSounds.build()
+	var takes: Dictionary[StringName, Array] = GameSounds.takes()
+	assert_int(SfxSynth.take).is_equal(0)
+	for sound: StringName in GameSounds.FREQUENT:
+		assert_int(takes[sound].size()).is_equal(GameSounds.TAKES - 1)
+		var main: AudioStreamWAV = first[sound]
+		for take: AudioStreamWAV in takes[sound]:
+			assert_bool(take.data == main.data).is_false()
+			assert_float(_measure(take).x).is_equal_approx(GameSounds.PEAKS[sound], 0.03)
+
+
 func test_beds_are_quiet_and_loop_without_a_click() -> void:
 	for stream: AudioStreamWAV in [SfxSynth.ambient_loop(4.0), SfxSynth.growth_loop(2.0)]:
 		var level: Vector3 = _measure(stream)

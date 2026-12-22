@@ -6,8 +6,12 @@ extends RefCounted
 const MIX_RATE: int = 44100
 const BED_RATE: int = 22050
 
-
 ## One enveloped tone that can glide from freq_start to freq_end. 16 bit mono.
+## Which recording of a sound is made: later takes sit a hair off the first one, so a sound
+## that comes often never repeats itself exactly. Only GameSounds.takes sets it.
+static var take: int = 0
+
+
 static func tone(
 	freq_start: float,
 	freq_end: float,
@@ -72,6 +76,7 @@ static func pluck(
 	var from: int = int(at * float(MIX_RATE))
 	var frames: int = mini(int(seconds * float(MIX_RATE)), buffer.size() - from)
 	var phase: float = 0.0
+	freq *= 1.0 + 0.011 * float(take)
 	for frame: int in frames:
 		var progress: float = float(frame) / float(frames)
 		var settle: float = exp(-progress * 14.0)
@@ -98,7 +103,9 @@ static func swish(
 	var from: int = int(at * float(MIX_RATE))
 	var frames: int = mini(int(seconds * float(MIX_RATE)), buffer.size() - from)
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = seed_value
+	rng.seed = seed_value + take * 101
+	freq_start *= 1.0 + 0.07 * float(take)
+	freq_end *= 1.0 - 0.05 * float(take)
 	var low: float = 0.0
 	var band: float = 0.0
 	var damping: float = lerpf(1.4, 0.12, resonance)
