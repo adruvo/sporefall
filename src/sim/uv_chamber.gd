@@ -12,12 +12,15 @@ const ESCAPE_SPORES: int = 3
 const ESCAPE_BIOMASS: float = 12.0
 const PHOTO_ENERGY: float = 0.12
 const ASH_CHANCE: float = 0.02
+const SPIN_UP: float = 0.7
 
 var angle: float = 0.0
 ## Width of one lamp wedge after mutations.
 var width: float = 0.0
 ## Grows with the share of the dish that is taken, 1 at the start.
 var pressure: float = 1.0
+## Above 0 while the dish makes its last stand: the lamps race.
+var fury: float = 0.0
 ## Tick until which a bloom stays open, by node. 0 means closed.
 var open_until: PackedInt32Array = PackedInt32Array()
 ## The marked circle that flashes next. flash_tick is -1 when there is none.
@@ -39,6 +42,7 @@ var _events: SimEvents
 var _burn_budget: float = 0.0
 var _flash_wait: float = 0.0
 var _off: bool = false
+var _full_width: float = 0.0
 var _shade_angle: PackedFloat32Array = PackedFloat32Array()
 var _shade_from: PackedFloat32Array = PackedFloat32Array()
 var _shade_half: PackedFloat32Array = PackedFloat32Array()
@@ -61,7 +65,8 @@ func _init(
 	open_until.resize(content.node_count())
 	if not is_active():
 		return
-	width = spec.uv_width * params.lamp_width
+	_full_width = spec.uv_width * params.lamp_width
+	width = _full_width
 	angle = rng.range_float(0.0, TAU)
 	for shade: int in content.shade_count():
 		var wedge: Vector3 = DishLayout.shadow_of(content, shade)
@@ -74,11 +79,11 @@ func is_active() -> bool:
 	return _spec.uv_width > 0.0
 
 
-## The power line is cut: the lamp goes out for the rest of the run.
-func switch_off() -> void:
-	width = 0.0
+## The lamp of the lab goes out after its shift, and for good without its power line.
+func set_power(on: bool) -> void:
+	width = _full_width if on else 0.0
 	flash_tick = -1
-	_off = true
+	_off = not on
 
 
 func shadow_count() -> int:
@@ -95,8 +100,11 @@ func in_shadow(x: float, y: float) -> bool:
 		return false
 	var dx: float = x - DishGrid.CENTER
 	var dy: float = y - DishGrid.CENTER
-	var reach: float = sqrt(dx * dx + dy * dy)
-	var at: float = atan2(dy, dx)
+	return _shaded(atan2(dy, dx), sqrt(dx * dx + dy * dy))
+
+
+## The same for a point that is already known by its angle and its distance from the middle.
+func _shaded(at: float, reach: float) -> bool:
 	for shade: int in _shade_angle.size():
 		if reach < _shade_from[shade]:
 			continue
@@ -139,15 +147,19 @@ func step(tick: int, front: CellQueue, alive: PackedByteArray) -> void:
 	flash_hits = 0
 	if not is_active() or _off:
 		return
-	angle = wrapf(angle + _spec.uv_speed, 0.0, TAU)
+	angle = wrapf(angle + _spec.uv_speed * (1.0 + fury * SPIN_UP), 0.0, TAU)
 	_burn(front)
 	_open_blooms(tick, alive)
 	_step_flash(tick, front)
 
 
-## The lamps scorch random mycelium cells inside their wedges.
+## The lamps scorch random mycelium cells inside their wedges. Rays that the pigment stops are
+## not thrown at all: they only count for the energy, which saves most of the work of a tick.
 func _burn(front: CellQueue) -> void:
-	_burn_budget += _spec.uv_burn * _params.lamp_width * pressure
+	var immune: bool = _params.uv_resist >= 1.0
+	var let_in: float = 1.0 if immune else 1.0 - _params.uv_resist
+	var photo: float = PHOTO_ENERGY * _params.uv_resist / let_in if _params.rule_photo else 0.0
+	_burn_budget += _spec.uv_burn * _params.lamp_width * pressure * let_in
 	while _burn_budget >= 1.0:
 		_burn_budget -= 1.0
 		var distance: float = sqrt(_rng.next_float()) * DishGrid.RADIUS
@@ -157,11 +169,10 @@ func _burn(front: CellQueue) -> void:
 		var x: float = DishGrid.CENTER + cos(at) * distance
 		var y: float = DishGrid.CENTER + sin(at) * distance
 		var cell: int = DishGrid.index_of(x, y)
-		if _grid.kind[cell] != DishGrid.MYCELIUM or in_shadow(x, y):
+		if _grid.kind[cell] != DishGrid.MYCELIUM or _shaded(at, distance):
 			continue
-		if _rng.chance(_params.uv_resist):
-			if _params.rule_photo:
-				energy += PHOTO_ENERGY
+		energy += photo
+		if immune:
 			continue
 		_scorch(cell, front)
 		if _rng.chance(0.1):

@@ -18,6 +18,8 @@ const MARKS: Dictionary[int, PackedFloat32Array] = {
 	0: [], 1: [0.5], 2: [0.34, 0.64], 3: [0.28, 0.48, 0.68]
 }
 const TRIES: int = 24
+## Ticks between two drops while the dish makes its last stand.
+const STAND_PAUSE: int = 40
 
 ## Where the next one lands. tick is -1 without one.
 var mark_at: Vector2 = Vector2.ZERO
@@ -25,11 +27,14 @@ var mark_tick: int = -1
 ## Drops that are used up, and how many of them were caught in the air.
 var used: int = 0
 var caught: int = 0
+## The last stand of a dish without a machine: drops come one after the other.
+var raging: bool = false
 
 var _grid: DishGrid
 var _spec: DishSpec
 var _rng: SimRng
 var _events: SimEvents
+var _next: int = 0
 
 
 func _init(grid: DishGrid, spec: DishSpec, rng: SimRng, events: SimEvents) -> void:
@@ -63,8 +68,9 @@ func step(tick: int, busy: bool, threats: DishThreats) -> void:
 			threats.land_strain(mark_at.x, mark_at.y, STRAIN_RADIUS)
 			_events.add(SimEvents.Kind.STRAIN_LAND, mark_at.x, mark_at.y, 0.0, MARK_RADIUS)
 		return
-	var shares: PackedFloat32Array = marks()
-	if busy or used >= shares.size() or _grid.coverage() < shares[used]:
+	if raging and threats.strains_alive > 0:
+		_next = tick + STAND_PAUSE
+	if busy or not _is_due(tick):
 		return
 	var spot: Vector2 = _find_spot()
 	if spot == Vector2.ZERO:
@@ -79,9 +85,17 @@ func step(tick: int, busy: bool, threats: DishThreats) -> void:
 func catch_at(x: float, y: float, reach: float) -> bool:
 	if mark_tick < 0 or mark_at.distance_to(Vector2(x, y)) > reach + CATCH_REACH:
 		return false
+	_next = mark_tick - WARNING + STAND_PAUSE * 2
 	mark_tick = -1
 	caught += 1
 	return true
+
+
+func _is_due(tick: int) -> bool:
+	if raging:
+		return tick >= _next
+	var shares: PackedFloat32Array = marks()
+	return used < shares.size() and _grid.coverage() >= shares[used]
 
 
 ## Thick mat away from the rim. ZERO when a few tries find none.

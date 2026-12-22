@@ -33,6 +33,8 @@ const TURNS: PackedInt32Array = [
 
 ## False once its power line is cut (dish 6): no cold, no new ice, and the rest melts.
 var powered: bool = true
+## Above 0 while the dish makes its last stand: ice breaks in from all sides.
+var fury: float = 0.0
 var coil_x: PackedFloat32Array = PackedFloat32Array()
 var coil_y: PackedFloat32Array = PackedFloat32Array()
 ## 0 cold to 1 warm, by coil.
@@ -52,6 +54,9 @@ var _events: SimEvents
 var _fronts: PackedInt32Array = PackedInt32Array()
 var _turns: PackedInt32Array = PackedInt32Array()
 var _budget: float = 0.0
+## Tick from which the coils count their turns, and the coil that was first.
+var _turn_from: int = 0
+var _turn_first: int = 0
 
 
 func _init(
@@ -81,15 +86,23 @@ func is_cold() -> bool:
 	return powered and is_active()
 
 
+## The cooling of the lab works in shifts. Every shift starts with the next coil.
+func set_power(on: bool, tick: int) -> void:
+	if on and not powered and _spec.coils > 0:
+		_turn_first = (warm_coil(tick) + 1) % _spec.coils
+		_turn_from = tick
+	powered = on
+
+
 ## The coil whose turn it is.
 func warm_coil(tick: int) -> int:
 	@warning_ignore("integer_division")
-	return (tick / _spec.coil_ticks) % maxi(_spec.coils, 1)
+	return (_turn_first + (tick - _turn_from) / _spec.coil_ticks) % maxi(_spec.coils, 1)
 
 
 ## Share of its turn the warm coil still has, 1 to 0.
 func turn_left(tick: int) -> float:
-	return 1.0 - float(tick % _spec.coil_ticks) / float(_spec.coil_ticks)
+	return 1.0 - float((tick - _turn_from) % _spec.coil_ticks) / float(_spec.coil_ticks)
 
 
 ## 1 inside a warm circle, 0 out in the cold.
@@ -122,7 +135,7 @@ func step(tick: int, front: CellQueue) -> void:
 	_melt(front)
 	if not powered or _spec.ice_growth <= 0.0:
 		return
-	if tick % _spec.ice_period == 0:
+	if tick % maxi(int(float(_spec.ice_period) / (1.0 + fury * 4.0)), 1) == 0:
 		_seed_ice()
 	_budget += _spec.ice_growth * pressure
 	while _budget >= 1.0:
@@ -203,7 +216,11 @@ func _can_freeze(cell: int) -> bool:
 	var at: Vector2 = DishGrid.cell_center(cell)
 	if warmth(at.x, at.y) > 0.25:
 		return false
-	return not (_params.rule_old_wood and _grid.age_of(cell, _grid.now) > OLD_TICKS)
+	if kind == DishGrid.EMPTY:
+		return true
+	if _params.rule_old_wood and _grid.age_of(cell, _grid.now) > OLD_TICKS:
+		return false
+	return _params.ice_share >= 1.0 or _rng.chance(_params.ice_share)
 
 
 ## turn is the direction of a new growing point, -1 for a cell that only thickens.

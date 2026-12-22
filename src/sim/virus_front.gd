@@ -96,6 +96,18 @@ func step(tick: int, front: CellQueue) -> void:
 	_open_scabs(tick, front)
 
 
+## The injector of the lab works in shifts. The first needle comes soon after the start.
+func set_power(on: bool) -> void:
+	powered = on
+	mark_tick = -1
+	hurry(0.6)
+
+
+## Brings the next needle closer: share of the wait that is over.
+func hurry(share: float) -> void:
+	_wait = maxf(_wait, float(_spec.virus_period) * share)
+
+
 ## The cut cells close with a scab. Sick ones are cut out for good.
 func seal(cells: PackedInt32Array, tick: int) -> void:
 	if not is_active():
@@ -145,7 +157,7 @@ func _step_needle(tick: int) -> void:
 			return
 		outbreaks += 1
 		for cell: int in _grid.cells_in_circle(mark_at.x, mark_at.y, MARK_RADIUS):
-			_infect(cell, int(float(_spec.virus_reach) * pressure), tick, 1.0)
+			_infect(cell, int(float(_spec.virus_reach) * pressure * _params.virus_share), tick, 1.0)
 		_events.add(SimEvents.Kind.OUTBREAK, mark_at.x, mark_at.y)
 		return
 	_wait += pressure

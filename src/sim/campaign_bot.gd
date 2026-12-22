@@ -24,7 +24,9 @@ func _init(seed_value: int, style: BotPlayer.Style = BotPlayer.Style.ACTIVE) -> 
 func play_run(data: Dictionary) -> RunResult:
 	var dish: int = SaveProfile.current_dish(data)
 	var tier: int = DishDefs.tier_for_runs(SaveProfile.dish_runs(data, dish), dish)
-	var params: RunParams = MutationRules.params(SaveProfile.mutation_levels(data))
+	var params: RunParams = MutationRules.params(
+		SaveProfile.mutation_levels(data), SaveProfile.practice_by_dish(data)
+	)
 	var rng: SimRng = SimRng.new(_seed * 1000 + runs_played)
 	var sim: DishSim = DishSim.new(DishDefs.spec(dish, tier), params, rng)
 	var bot: BotPlayer = BotPlayer.new(SimRng.new(_seed * 7919 + runs_played), _style)

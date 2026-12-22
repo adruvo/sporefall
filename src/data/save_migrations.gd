@@ -9,8 +9,11 @@ extends RefCounted
 ##      dishes: {"0": {runs, best, consumed}}, records: {biomass, coverage, chain, kills},
 ##      hints: [], ending_seen}
 ## v2: every entry of dishes also has feats, the challenges done there as bits
+## v3: every entry of dishes also has practice, runs on it that count for the used gel on top
 
-const CURRENT_VERSION: int = 2
+const CURRENT_VERSION: int = 3
+## A dish somebody has played before practice counted keeps the ground it had won.
+const OLD_PRACTICE: int = 11
 
 
 static func defaults() -> Dictionary:
@@ -54,6 +57,8 @@ static func migrate(data: Dictionary) -> Dictionary:
 	var result: Dictionary = data.duplicate(true)
 	if version_of(result) == 1:
 		_v1_to_v2(result)
+	if version_of(data) <= 2:
+		_v2_to_v3(result)
 	result["version"] = CURRENT_VERSION
 	return _fill_missing(result, defaults())
 
@@ -67,6 +72,21 @@ static func _v1_to_v2(data: Dictionary) -> void:
 		if dishes[key] is Dictionary:
 			var dish: Dictionary = dishes[key]
 			dish["feats"] = 0
+
+
+## Before 0.7.0 the mutations alone made a colony used to the gel of the lab.
+static func _v2_to_v3(data: Dictionary) -> void:
+	if not data.get("dishes") is Dictionary:
+		return
+	var dishes: Dictionary = data["dishes"]
+	for index: int in DishDefs.DISH_COUNT:
+		# A dish that is open but not played yet may have its page of the web already.
+		var is_open: bool = index > 0 and SaveProfile.dish_consumed(data, index - 1)
+		if is_open and not dishes.has(str(index)):
+			dishes[str(index)] = {"runs": 0, "best": 0.0, "consumed": false, "feats": 0}
+		if dishes.get(str(index)) is Dictionary:
+			var dish: Dictionary = dishes[str(index)]
+			dish["practice"] = OLD_PRACTICE
 
 
 ## Adds keys that exist in the template but not in the data. Keeps everything else.

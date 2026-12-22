@@ -172,7 +172,7 @@ func test_a_save_from_before_the_challenges_starts_with_none() -> void:
 	var text: String = FileAccess.get_file_as_string("res://test/fixtures/saves/v1.json")
 	var old: Dictionary = JSON.parse_string(text)
 	var data: Dictionary = SaveMigrations.migrate(old)
-	assert_int(SaveMigrations.version_of(data)).is_equal(2)
+	assert_int(SaveMigrations.version_of(data)).is_equal(SaveMigrations.CURRENT_VERSION)
 	assert_int(SaveProfile.biomass(data)).is_equal(140)
 	assert_int(SaveProfile.mutation_level(data, "vigor")).is_equal(2)
 	assert_int(SaveProfile.dish_runs(data, 0)).is_equal(6)
@@ -196,3 +196,36 @@ func test_hints_and_ending_flags() -> void:
 	assert_bool(SaveProfile.ending_seen(data)).is_false()
 	SaveProfile.set_ending_seen(data)
 	assert_bool(SaveProfile.ending_seen(data)).is_true()
+
+
+func test_a_save_from_before_the_last_stand_keeps_everything() -> void:
+	var owned: Dictionary = {}
+	for def: MutationDef in MutationDefs.all():
+		if not (def.is_fork() and owned.has(def.other_side)):
+			owned[def.id] = float(def.max_level)
+	var old: Dictionary = {
+		"version": 2.0,
+		"biomass": 777.0,
+		"mutations": owned,
+		"dish": 5.0,
+		"dishes":
+		{
+			"0": {"runs": 11.0, "best": 1.0, "consumed": true, "feats": 7.0},
+			"5": {"runs": 1.0, "best": 0.5, "consumed": false, "feats": 1.0},
+		},
+	}
+	var data: Dictionary = SaveMigrations.migrate(old)
+	assert_int(SaveProfile.biomass(data)).is_equal(777)
+	assert_int(SaveProfile.mutation_count(data)).is_equal(SaveProfile.mutation_count(old))
+	assert_int(SaveProfile.dish_feats(data, 0)).is_equal(7)
+	assert_bool(SaveProfile.dish_consumed(data, 0)).is_true()
+	assert_int(SaveProfile.dish_runs(data, 5)).is_equal(1)
+	var params: RunParams = MutationRules.params(
+		SaveProfile.mutation_levels(data), SaveProfile.practice_by_dish(data)
+	)
+	assert_bool(params.rule_mortar).is_true()
+	assert_bool(params.rule_store).is_true()
+	# Its colony was used to the lab and stays so. A new one still has to get there.
+	assert_float(params.adapted[DishDefs.DISH_LAB]).is_equal_approx(1.0, 0.001)
+	var fresh: RunParams = MutationRules.params(SaveProfile.mutation_levels(data))
+	assert_float(fresh.adapted[DishDefs.DISH_LAB]).is_equal_approx(0.5, 0.001)

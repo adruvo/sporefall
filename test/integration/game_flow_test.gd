@@ -242,6 +242,8 @@ func _consume(runner: GdUnitSceneRunner, game: Game) -> void:
 	await _action(runner, &"action_primary", false)
 	for cell: int in DishGrid.CELLS:
 		game.sim().grid.set_mycelium(cell, 0, 0)
+	# On the last second there is nothing left to hold.
+	game.sim().ticks_left = 2
 	await runner.simulate_frames(5)
 	assert_int(game.mode()).is_equal(Game.Mode.TAKEOVER)
 	await await_millis(int(Game.TAKEOVER_SECONDS * 1000.0) + 500)
@@ -311,6 +313,7 @@ func test_a_press_skips_the_celebration_to_its_stamp() -> void:
 	await _action(runner, &"action_primary", false)
 	for cell: int in DishGrid.CELLS:
 		game.sim().grid.set_mycelium(cell, 0, 0)
+	game.sim().ticks_left = 2
 	await runner.simulate_frames(5)
 	await await_millis(int(Game.TAKEOVER_SKIP_AFTER * 1000.0) + 200)
 	await _action(runner, &"action_primary")

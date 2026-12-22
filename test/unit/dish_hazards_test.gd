@@ -289,8 +289,7 @@ func test_a_dead_machine_stops_its_hazard_and_pays() -> void:
 	)
 	sim.drop_spore(C, C)
 	var hazards: DishHazards = sim.hazards
-	assert_bool(hazards.chamber.is_active()).is_true()
-	assert_bool(hazards.frost.is_cold()).is_true()
+	assert_int(hazards.shifts.alive()).is_equal(3)
 	for cell: int in DishGrid.CELLS:
 		sim.grid.set_mycelium(cell, 0, 0)
 	var ticks_left: int = sim.ticks_left
@@ -300,6 +299,7 @@ func test_a_dead_machine_stops_its_hazard_and_pays() -> void:
 			hazards.lines.eaten[line] = maxf(hazards.lines.eaten[line], 0.99)
 		hazards.step(sim)
 		sim.ticks += 1
+	assert_int(hazards.shifts.alive()).is_equal(0)
 	assert_float(hazards.chamber.width).is_equal(0.0)
 	assert_bool(hazards.frost.powered).is_false()
 	assert_bool(hazards.virus.powered).is_false()

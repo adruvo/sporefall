@@ -11,6 +11,8 @@ const HIT_RADIUS: float = 4.2
 const RETARGET_TICKS: int = 25
 const SWIM_SPEED: float = 0.42
 const SWIMMER_FOOD: float = 6.0
+## Swimmers on top of the usual ones in the swarm of the last stand.
+const SWARM_EXTRA: int = 4
 ## Where new food and new swimmers come in.
 const INLET_RING: float = 80.0
 ## Share of the stream a spore in flight gives in to.
@@ -92,6 +94,24 @@ func carry(from: Vector2, to: Vector2) -> Vector2:
 	var out: Vector2 = to - middle
 	var push: float = at((from.x + to.x) * 0.5, (from.y + to.y) * 0.5).length() * signf(flow)
 	return middle + out.rotated(push * ticks * SPORE_DRIFT / maxf(out.length(), 12.0))
+
+
+## The last stand: the pump turns, and every swimmer there is comes in one swarm.
+func swarm(tick: int) -> void:
+	if not is_active():
+		return
+	spin = -spin
+	_events.add(SimEvents.Kind.PUMP, DishGrid.CENTER, DishGrid.CENTER, spin)
+	for extra: int in SWARM_EXTRA:
+		swimmer_x.append(0.0)
+		swimmer_y.append(0.0)
+		swimmer_dir.append(0.0)
+		swimmer_back.append(tick + 1)
+	var wait: int = 0
+	for index: int in swimmer_back.size():
+		if swimmer_back[index] != 0:
+			wait += 1
+			swimmer_back[index] = tick + 9 * wait
 
 
 func swimmers_alive() -> int:

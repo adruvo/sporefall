@@ -19,10 +19,16 @@ var frost: FrostField
 var stream: StreamField
 var virus: VirusFront
 var lines: PowerLines
+## Who of the machines works when.
+var shifts: LabShifts
 ## What the lab drops on a strong colony.
 var drops: StrainDrops
+## The poison of the last stand.
+var poison: DieBack
 
 var _rng: SimRng
+var _events: SimEvents
+var _fury: float = 0.0
 
 
 func _init(
@@ -40,18 +46,26 @@ func _init(
 	virus = VirusFront.new(grid, spec, params, rng, events)
 	lines = PowerLines.new(grid, spec, params, rng, events)
 	drops = StrainDrops.new(grid, spec, rng, events)
+	shifts = LabShifts.new(spec.power_lines, rng)
+	_events = events
+	poison = DieBack.new(rng)
+	if shifts.is_active():
+		_hand_over(0)
 
 
 func step(sim: DishSim) -> void:
 	var front: CellQueue = sim.mat.front
 	# The more of the dish is taken, the harder its enemy works.
-	var pressure: float = 1.0 + sim.spec.answer * sim.grid.coverage()
+	var pressure: float = 1.0 + sim.spec.answer * sim.grid.coverage() + _fury
 	chamber.pressure = pressure
 	frost.pressure = pressure
 	stream.pressure = pressure
 	virus.pressure = pressure
-	drops.step(sim.ticks, chamber.flash_tick >= 0 or virus.mark_tick >= 0, sim.threats)
+	_step_shifts(sim)
+	var busy: bool = chamber.flash_tick >= 0 or virus.mark_tick >= 0 or shifts.current >= 0
+	drops.step(sim.ticks, busy, sim.threats)
 	_step_chamber(sim, front)
+	poison.step(sim)
 	frost.step(sim.ticks, front)
 	_step_stream(sim, front)
 	virus.step(sim.ticks, front)
@@ -60,6 +74,47 @@ func step(sim: DishSim) -> void:
 	var machine: int = lines.step(sim.ticks)
 	if machine >= 0:
 		_cut_power(sim, machine)
+
+
+## The dish makes its last stand: every enemy does what it does best, only harder. force is
+## 1 for the longest stand and less for a short one.
+func rage(tick: int, force: float, poison_rate: float) -> void:
+	_fury = LastStand.FURY * force
+	poison.rate = poison_rate * force
+	chamber.fury = _fury
+	frost.fury = _fury
+	stream.swarm(tick)
+	shifts.hurry = true
+	if virus.is_active() and not shifts.is_active():
+		virus.hurry(1.0)
+	drops.raging = not (
+		chamber.is_active() or frost.is_active() or stream.is_active() or virus.is_active()
+	)
+	if shifts.is_active() and shifts.alive() == 0:
+		drops.raging = true
+
+
+## The machines of the lab take turns. A strain on the dish or in the air holds the next one
+## back.
+func _step_shifts(sim: DishSim) -> void:
+	if not shifts.is_active():
+		return
+	var change: LabShifts.Change = shifts.step(drops.is_marked() or sim.threats.strains_alive > 0)
+	if change == LabShifts.Change.NONE:
+		return
+	var machine: int = shifts.current if shifts.current >= 0 else shifts.coming
+	if change != LabShifts.Change.ANNOUNCED:
+		_hand_over(sim.ticks)
+	if machine >= 0:
+		var at: Vector2 = lines.socket(machine)
+		_events.add(SimEvents.Kind.SHIFT, at.x, at.y, float(machine), float(change))
+
+
+## Gives the power to the machine whose shift it is and takes it from the others.
+func _hand_over(tick: int) -> void:
+	chamber.set_power(shifts.current == PowerLines.Machine.LAMP)
+	frost.set_power(shifts.current == PowerLines.Machine.COOLING, tick)
+	virus.set_power(shifts.current == PowerLines.Machine.INJECTOR)
 
 
 ## Called for a cut, before the cells are gone. Swimmers under the blade die.
@@ -96,6 +151,11 @@ func blast(sim: DishSim, x: float, y: float) -> int:
 	)
 	if strain > 0:
 		sim.kill_colony(strain)
+	var stores: Vector2 = sim.stores.open_near(spot, sim.params.burst_radius)
+	if stores.x > 0.0:
+		extra += mini(int(stores.x) * FoodStores.SPORES, FoodStores.MOST_SPORES)
+		sim.biomass += stores.y
+		sim.events.add(SimEvents.Kind.STORE, x, y, stores.y)
 	var reach: float = sim.params.burst_radius + BURST_CLEAN
 	if virus.burn_out(x, y, reach) > 0:
 		extra += CURE_SPORES
@@ -179,14 +239,10 @@ func _reward_hits(sim: DishSim, spots: PackedVector2Array) -> void:
 
 
 func _cut_power(sim: DishSim, machine: int) -> void:
-	match machine:
-		PowerLines.Machine.LAMP:
-			chamber.switch_off()
-		PowerLines.Machine.COOLING:
-			frost.powered = false
-		PowerLines.Machine.INJECTOR:
-			virus.powered = false
-			virus.mark_tick = -1
+	shifts.lose(machine)
+	_hand_over(sim.ticks)
+	if _fury > 0.0 and shifts.alive() == 0:
+		drops.raging = true
 	sim.biomass += PowerLines.LINE_FOOD
 	sim.ticks_left += sim.params.line_ticks
 	if not sim.params.rule_legion:

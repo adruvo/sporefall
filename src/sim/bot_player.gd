@@ -224,6 +224,8 @@ func _try_burst(sim: DishSim) -> void:
 	var spot: Vector2 = Vector2.ZERO
 	if _style == Style.ACTIVE or _style == Style.NO_PRUNE:
 		spot = BotReflexes.urgent_burst(sim)
+	if spot == Vector2.ZERO and _style == Style.ACTIVE:
+		spot = BotReflexes.full_store(sim)
 	if spot == Vector2.ZERO:
 		spot = find_burst(sim)
 	if spot != Vector2.ZERO:

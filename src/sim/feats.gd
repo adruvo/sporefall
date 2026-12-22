@@ -6,7 +6,7 @@ extends RefCounted
 enum Kind { KILLS, BLOOMS, SHATTER, SWAT, CURES, LINES, CATCH, SPARE }
 
 const PER_DISH: int = 3
-const SPARE_SECONDS: int = 20
+const SPARE_SECONDS: int = 12
 ## The trick of every dish and how often it has to work in one run.
 const TRICKS: Array[Kind] = [
 	Kind.KILLS, Kind.BLOOMS, Kind.SHATTER, Kind.SWAT, Kind.CURES, Kind.LINES

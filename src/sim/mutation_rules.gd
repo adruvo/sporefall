@@ -8,7 +8,7 @@ const COST_SCALE: float = 3.2
 ## The outer rings of the dish 1 web cost this much more per ring, so the first picks stay
 ## cheap. The nodes of later dishes have one flat factor instead.
 const RING_COST: float = 1.7
-const LATER_DISH_COST: float = 0.75
+const LATER_DISH_COST: float = 0.8
 
 
 static func level_of(levels: Dictionary[String, int], id: String) -> int:
@@ -82,8 +82,11 @@ static func effect_text(def: MutationDef, level: int) -> String:
 	return ""
 
 
-## The numbers and rules of a run for a set of owned levels.
-static func params(levels: Dictionary[String, int]) -> RunParams:
+## The numbers and rules of a run for a set of owned levels. dish_runs are the runs played so
+## far, by dish.
+static func params(
+	levels: Dictionary[String, int], dish_runs: PackedInt32Array = PackedInt32Array()
+) -> RunParams:
 	var p: RunParams = RunParams.new()
 	p.tip_life *= 1.0 + 0.35 * float(level_of(levels, "vigor"))
 	p.max_tips += level_of(levels, "vigor")
@@ -144,22 +147,25 @@ static func params(levels: Dictionary[String, int]) -> RunParams:
 	p.shade_width = 1.0 + 0.4 * float(level_of(levels, "umbra"))
 	p.lamp_width = 1.0 - 0.15 * float(level_of(levels, "lens"))
 	for dish: int in DishDefs.DISH_COUNT:
-		p.adapted.append(adaptation(levels, dish))
+		var runs: int = dish_runs[dish] if dish < dish_runs.size() else 0
+		p.adapted.append(adaptation(levels, dish, runs))
 	_late_params(p, levels)
 	_fork_params(p, levels)
 	return p
 
 
 ## How used a colony is to the ground of a dish, 0 to 1: the share of grown levels on the
-## page of that dish.
-static func adaptation(levels: Dictionary[String, int], dish: int) -> float:
+## page of that dish. In the lab half of it comes with the runs themselves: there every run gets a
+## little further, lucky or not.
+static func adaptation(levels: Dictionary[String, int], dish: int, runs: int = 0) -> float:
 	var grown: int = 0
 	var total: int = 0
 	for def: MutationDef in MutationDefs.all():
 		if def.dish_required == dish:
 			grown += mini(level_of(levels, def.id), def.max_level)
 			total += def.max_level
-	return float(grown) / float(maxi(total, 1))
+	var bred: float = float(grown) / float(maxi(total, 1)) * (1.0 - DishDefs.PRACTICE[dish])
+	return bred + DishDefs.PRACTICE[dish] * minf(float(runs) / float(DishDefs.PRACTICE_RUNS), 1.0)
 
 
 static func _late_params(p: RunParams, levels: Dictionary[String, int]) -> void:

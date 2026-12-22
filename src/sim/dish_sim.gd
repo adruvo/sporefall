@@ -32,6 +32,9 @@ var mat: MatSpread = MatSpread.new()
 var pruner: Pruner
 ## How awake the mat is: the verbs drive it.
 var drive: Drive
+## The climax: holding a dish that fights back.
+var stand: LastStand = LastStand.new()
+var stores: FoodStores = FoodStores.new()
 ## Share of its growth the colony has on this ground, 1 on a gel it is used to.
 var vitality: float = 1.0
 var veins: VeinTree
@@ -157,7 +160,7 @@ func prune(from: Vector2, to: Vector2) -> int:
 	var fresh: float = float(cells.size()) if pruner.is_ready(ticks) else 0.0
 	var shoots: int = pruner.bleed(cells, ticks)
 	for cell: int in cells:
-		_remove_mycelium(cell)
+		lose_cell(cell)
 	hazards.virus.seal(cells, ticks)
 	var mass: int = cells.size()
 	var pool: float = 0.0
@@ -220,7 +223,7 @@ func burst(x: float, y: float) -> bool:
 	var count: int = params.burst_spores + hazards.blast(self, x, y)
 	for cell: int in grid.cells_in_circle(x, y, params.burst_radius):
 		if grid.kind[cell] == DishGrid.MYCELIUM and not _rng.chance(params.burst_keep):
-			_remove_mycelium(cell)
+			lose_cell(cell)
 			mass += 1
 	var reach: float = params.burst_range * params.burst_reach
 	if params.rule_mortar:
@@ -279,7 +282,7 @@ func step() -> void:
 		peak_cells = grid.mycelium_cells
 		@warning_ignore("integer_division")
 		biomass += float(peak_cells / COVER_CELLS_PER_BIOMASS - paid)
-	if grid.coverage() >= spec.goal and threats.strains_alive == 0:
+	if stand.step(self):
 		consumed = true
 		biomass += CONSUME_BONUS * float(spec.dish + 1)
 		time_bonus = roundi(biomass * TIME_SHARE * minf(seconds_left(), TIME_MOST))
@@ -497,7 +500,7 @@ func grow(cell: int, from: int = -1, symbiont: bool = false) -> void:
 		eat_node(node, cell)
 
 
-func _remove_mycelium(cell: int) -> void:
+func lose_cell(cell: int) -> void:
 	hazards.virus.forget(cell)
 	grid.clear(cell)
 	wake_around(cell)
@@ -540,7 +543,8 @@ func kill_colony(colony_id: int) -> void:
 	var gain: float = (25.0 + float(size) * 0.04) * params.bounty_mult
 	biomass += gain
 	colonies_killed += 1
-	energy = minf(energy + 25.0, params.energy_max)
+	gain_energy(25.0 + params.kill_energy)
+	pruner.feed_rush(params.kill_surge)
 	for tip: int in tip_count:
 		tip_life[tip] = maxf(tip_life[tip], params.tip_life * 0.7)
 	events.add(SimEvents.Kind.COLONY_DEAD, core.x, core.y, gain, float(changed.size()))
@@ -576,6 +580,8 @@ func eat_node(node: int, from: int) -> void:
 		spawn_tip(x, y, angle, params.tip_life, params.max_tips * 2)
 	events.add(SimEvents.Kind.NUTRIENT, x, y, gain, float(chain), content.node_radius[node])
 	pruner.feed_rush(params.food_surge)
+	if params.rule_store:
+		stores.keep(Vector2(x, y), gain)
 	if params.rule_chain:
 		_food.queue_from(node, node_alive, ticks)
 

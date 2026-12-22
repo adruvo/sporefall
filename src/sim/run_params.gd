@@ -92,9 +92,16 @@ var surge_length: float = 1.0
 var spore_patch: float = 3.0
 var burst_reach: float = 1.0
 var bite_share: float = 1.0
+## Share of the ice, of the virus and of the poison that gets into the mat.
+var ice_share: float = 1.0
+var virus_share: float = 1.0
+var poison_share: float = 1.0
 var rival_energy: float = 0.0
 ## Ticks of surge that every eaten nutrient starts.
 var food_surge: float = 0.0
+## Ticks of surge and the energy that a dissolved rival gives on top.
+var kill_surge: float = 0.0
+var kill_energy: float = 0.0
 
 ## Rule switches. Each one changes how the colony behaves, not only a number.
 var rule_chemotaxis: bool = false
@@ -116,6 +123,11 @@ var rule_apoptosis: bool = false
 var rule_fever: bool = false
 var rule_legion: bool = false
 var rule_mortar: bool = false
+## How the colony looks, no rule reads it. Edge: 1 for a ragged net, -1 for a plump cushion.
+## Skin: 1 for armor plates, -1 for thorns.
+var look_edge: float = 0.0
+var look_skin: float = 0.0
+var rule_store: bool = false
 
 
 ## The same colony on ground it is not used to. The mat suffers in full (MatSpread); tips

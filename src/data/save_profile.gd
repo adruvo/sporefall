@@ -76,6 +76,18 @@ static func dish_runs(data: Dictionary, dish: int) -> int:
 	return _int(_dish(data, dish).get("runs", 0))
 
 
+## Runs that count for getting used to a gel (MutationRules.adaptation).
+static func practice(data: Dictionary, dish: int) -> int:
+	return dish_runs(data, dish) + _int(_dish(data, dish).get("practice", 0))
+
+
+static func practice_by_dish(data: Dictionary) -> PackedInt32Array:
+	var played: PackedInt32Array = PackedInt32Array()
+	for dish: int in DishDefs.DISH_COUNT:
+		played.append(practice(data, dish))
+	return played
+
+
 ## Best coverage reached on a dish, 0 to 1.
 static func dish_best(data: Dictionary, dish: int) -> float:
 	return clampf(_float(_dish(data, dish).get("best", 0.0)), 0.0, 1.0)

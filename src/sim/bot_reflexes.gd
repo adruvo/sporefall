@@ -41,6 +41,14 @@ static func urgent_burst(sim: DishSim) -> Vector2:
 	return _beside_strain(sim)
 
 
+## A store of food that can be burst open, ZERO without one.
+static func full_store(sim: DishSim) -> Vector2:
+	for spot: Vector2 in sim.stores.spots:
+		if sim.can_burst(spot.x, spot.y):
+			return spot
+	return Vector2.ZERO
+
+
 ## A patch right next to the core of a strain, ZERO without one.
 static func _beside_strain(sim: DishSim) -> Vector2:
 	if sim.threats.strains_alive <= 0:

@@ -16,6 +16,12 @@ const TIER_RUNS: PackedInt32Array = [0, 2, 3, 5, 8]
 ## The colony is strong by then, so the later dishes show their hazards faster.
 const TIER_RUNS_UV: PackedInt32Array = [0, 1, 2, 3, 5]
 const TIER_RUNS_LATE: PackedInt32Array = [0, 1, 2, 4, 6]
+## Share of its ground a colony gets used to by playing on it, by dish, and in how many runs.
+const PRACTICE: PackedFloat32Array = [0.0, 0.0, 0.0, 0.0, 0.0, 0.5]
+const PRACTICE_RUNS: int = 11
+## Cells per tick that the poison of the longest last stand kills. The lamps burn for
+## themselves and need little of it.
+const POISON: PackedFloat32Array = [34.0, 7.0, 30.0, 21.0, 22.0, 24.0]
 
 
 static func name_key(dish: int) -> String:
@@ -44,6 +50,7 @@ static func spec(dish: int, tier: int) -> DishSpec:
 	var result: DishSpec = DishSpec.new()
 	result.dish = clampi(dish, 0, DISH_COUNT - 1)
 	result.tier = clampi(tier, 0, MAX_TIER)
+	result.poison = POISON[result.dish]
 	match result.dish:
 		DISH_UV:
 			_fill_uv(result)
@@ -154,18 +161,22 @@ static func _fill_lab(result: DishSpec) -> void:
 	var tier: int = result.tier
 	_fill_late(result)
 	result.strange_ground = 0.03
-	result.rivals = [1, 1, 1, 1, 2][tier]
+	result.rivals = 1
+	result.rival_growth = 1.6
+	# This dish shows nearly everything from the first run on. The colony grows into it, so
+	# every run gets a little further instead of balancing on the edge of the goal.
+	result.gel = 0.48
+	result.strain_drops = 2
+	# The machines take turns (LabShifts), so each of them is as strong as in its own dish.
 	result.shades = 2
-	result.blooms = 2
 	result.uv_lamps = 1
-	result.uv_width = [0.5, 0.55, 0.6, 0.65, 0.7][tier]
+	result.uv_width = [0.86, 0.88, 0.9, 0.92, 0.94][tier]
 	result.uv_speed = 0.011
 	result.uv_burn = 330.0
-	result.flash_period = 0 if tier < 3 else 240
-	result.cold = 0.45
+	result.cold = 0.6
 	result.coil_radius = 38.0
-	result.ice_growth = [1.0, 1.5, 2.0, 2.5, 3.0][tier]
+	result.ice_growth = [5.2, 5.4, 5.6, 5.8, 6.0][tier]
 	result.ice_seeds = 2
-	result.virus_period = [420, 390, 360, 330, 300][tier]
-	result.virus_reach = [14, 16, 18, 20, 24][tier]
+	result.virus_period = [122, 119, 116, 113, 110][tier]
+	result.virus_reach = [18, 19, 20, 21, 22][tier]
 	result.power_lines = 3

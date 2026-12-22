@@ -50,6 +50,15 @@ enum Kind {
 	CAUGHT,
 	## A stroke cut a rival to pieces. value is the number of cells that died.
 	SEVER,
+	## The lab: a machine announces itself, starts or ends its shift. value is the machine, x2
+	## the LabShifts.Change.
+	SHIFT,
+	## The dish is nearly taken and fights back. value is how many seconds it takes to hold it.
+	STAND,
+	## A burst opened stores of food. value is what they paid.
+	STORE,
+	## Poison breaks a hole into the mat during the last stand.
+	HOLE,
 }
 
 const STRIDE: int = 5

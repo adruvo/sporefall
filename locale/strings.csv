@@ -229,10 +229,10 @@ NEWS_4_1,"A cut closes with a scab. Nothing crosses it for a while, the virus ne
 NEWS_4_2,A stronger strain. It runs farther before it dies.,"Silnejší kmeň. Kým zanikne, zabehne ďalej."
 NEWS_4_3,"The needle comes more often, and a rival waits for the gaps.","Ihla prichádza častejšie a súper čaká na medzery."
 NEWS_4_4,The last strain. Keep the colony in pieces it can lose.,"Posledný kmeň. Drž kolóniu v častiach, ktoré môže stratiť."
-NEWS_5_0,"The lab. Lamp, cooling and injector work at once. Grow over a socket at the rim and its machine is dead.","Laboratórium. Lampa, chladenie aj injektor idú naraz. Prerasť zásuvku na okraji a jej stroj je mŕtvy."
+NEWS_5_0,"The lab. Lamp, cooling and injector take turns. Grow over a socket at the rim and its machine is dead.","Laboratórium. Lampa, chladenie a injektor sa striedajú. Prerasť zásuvku na okraji a jej stroj je mŕtvy."
 NEWS_5_1,They turned everything up. Which machine hurts you most?,Všetko pridali na výkone. Ktorý stroj ti škodí najviac?
 NEWS_5_2,"Two strains fall now. No dish is yours while one of them stands.","Padajú už dva kmene. Kým jeden stojí, miska nie je tvoja."
-NEWS_5_3,Flashes again. The lamp has the shortest patience.,Znova záblesky. Lampa má najmenej trpezlivosti.
+NEWS_5_3,"Longer beams, thicker ice. The breaks between the machines are yours.","Širšie lúče, hrubší ľad. Prestávky medzi strojmi sú tvoje."
 NEWS_5_4,Everything they have left. The door is right behind the glass.,"Všetko, čo im ostalo. Dvere sú hneď za sklom."
 END_TITLE_0,Nothing left but you,"Nezostalo nič, len ty"
 END_TEXT_0,The lab moved you to the UV chamber. A lamp sweeps the dish and burns what it touches. New mutations have awakened.,"Laboratórium ťa presunulo do UV komory. Lampa krúži nad miskou a spáli, čoho sa dotkne. Prebudili sa nové mutácie."
@@ -381,3 +381,11 @@ PROMISE_2,Ice buries what stands still. Carry your own fire and break it from be
 PROMISE_3,"The ground flows and has teeth. Hold on, or learn to ride the current.","Pôda tečie a má zuby. Drž sa, alebo sa nauč plávať s prúdom."
 PROMISE_4,"A needle, a virus, a race through your own veins. Give up a part to save the rest.","Ihla, vírus a preteky vlastnými žilami. Obetuj časť a zachrániš zvyšok."
 PROMISE_5,"Every machine at once, and the sockets that feed them. The way out is behind the glass.","Všetky stroje naraz a zásuvky, z ktorých žijú. Cesta von je za sklom."
+FX_STAND,The dish fights back!,Miska sa bráni!
+HUD_HOLD,Hold {seconds} s,Vydrž {seconds} s
+HINT_STAND,Hold the dish until the ring closes,"Udrž misku, kým sa kruh nezavrie"
+HINT_STAND_LOST,You are losing ground: grow back over it,Strácaš porast: dorasť späť
+HINT_SHIFT_0,Next: the lamp,Nasleduje lampa
+HINT_SHIFT_1,Next: the cooling,Nasleduje chladenie
+HINT_SHIFT_2,Next: the injector,Nasleduje injektor
+SUMMARY_HELD,"Covered, but held for only {held} of {all} s","Pokrytá, ale udržaná len {held} z {all} s"

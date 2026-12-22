@@ -107,6 +107,8 @@ func test_covering_the_goal_consumes_the_dish_and_pays_a_bonus() -> void:
 	sim.drop_spore(C, C)
 	for cell: int in DishGrid.CELLS:
 		sim.grid.set_mycelium(cell, 0, 0)
+	# On the last second there is nothing left to hold.
+	sim.ticks_left = 2
 	sim.step()
 	assert_bool(sim.consumed).is_true()
 	assert_int(sim.phase).is_equal(DishSim.Phase.ENDED)
