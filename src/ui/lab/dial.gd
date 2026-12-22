@@ -6,6 +6,8 @@ extends Control
 const START: float = PI * 0.75
 const SWEEP: float = PI * 1.5
 const FINEST: float = 0.0015
+## Widest number, as a share of the radius.
+const WIDEST: float = 1.08
 
 ## 0 to 1.
 var value: float = 0.0:
@@ -53,9 +55,9 @@ func _ready() -> void:
 func _draw() -> void:
 	var middle: Vector2 = size * 0.5
 	var radius: float = minf(size.x, size.y) * 0.5 - 3.0
-	draw_circle(middle + Vector2(0.0, 3.0), radius, Color(0.0, 0.0, 0.0, 0.5), true, -1.0, true)
-	draw_circle(middle, radius, Palette.OUTLINE.darkened(0.1), true, -1.0, true)
-	draw_circle(middle, radius - 5.0, Color("03090b"), true, -1.0, true)
+	SoftBrush.disc(self, middle + Vector2(0.0, 3.0), radius, Color(0.0, 0.0, 0.0, 0.5))
+	SoftBrush.disc(self, middle, radius, Palette.OUTLINE.darkened(0.1))
+	SoftBrush.disc(self, middle, radius - 5.0, Color("03090b"))
 	draw_arc(middle, radius - 2.0, PI * 1.05, PI * 1.7, 32, Color(Palette.TEXT, 0.4), 2.0, true)
 	var track: float = radius * 0.8
 	var width: float = radius * 0.13
@@ -63,12 +65,12 @@ func _draw() -> void:
 	for tick: int in 21:
 		var out: Vector2 = Vector2.RIGHT.rotated(START + SWEEP * float(tick) / 20.0)
 		var long: float = 0.62 if tick % 5 == 0 else 0.67
-		draw_line(
+		SoftBrush.line(
+			self,
 			middle + out * radius * long,
 			middle + out * radius * 0.7,
 			Color(Palette.TEXT_DIM, 0.45),
-			1.5,
-			true
+			1.5
 		)
 
 
@@ -82,18 +84,18 @@ func _draw_hand() -> void:
 		_hand.draw_arc(middle, track, START, end, 64, Color(color, 0.22), width * 2.2, true)
 		_hand.draw_arc(middle, track, START, end, 64, color, width, true)
 		var tip: Vector2 = middle + Vector2.RIGHT.rotated(end) * track
-		_hand.draw_circle(tip, width * 0.72, color.lightened(0.55), true, -1.0, true)
+		SoftBrush.disc(_hand, tip, width * 0.72, color.lightened(0.55))
 	for mark: float in marks:
 		var out: Vector2 = Vector2.RIGHT.rotated(START + SWEEP * mark)
 		var is_next: bool = is_equal_approx(mark, next_mark)
 		var ink: Color = Color.WHITE if is_next else Color(Palette.TEXT_DIM, 0.8)
 		var from: float = 0.68 if is_next else 0.74
-		_hand.draw_line(
+		SoftBrush.line(
+			_hand,
 			middle + out * radius * from,
 			middle + out * radius * 0.92,
 			ink,
-			4.0 if is_next else 2.0,
-			true
+			4.0 if is_next else 2.0
 		)
 	_draw_number(middle, radius)
 	# The glass over the scale.
@@ -105,14 +107,16 @@ func _draw_hand() -> void:
 func _draw_number(middle: Vector2, radius: float) -> void:
 	if text.is_empty():
 		return
-	var share: float = 0.62
-	if text.length() == 3:
-		share = 0.5
-	elif text.length() > 3:
-		share = 0.4
-	var font_size: int = int(radius * share)
+	var font_size: int = int(radius * 0.62)
+	# The number stays inside the scale, however many digits it has.
+	while font_size > 12 and _width(font_size) > radius * WIDEST:
+		font_size -= 1
 	var extent: Vector2 = _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 	var at: Vector2 = middle + Vector2(-extent.x * 0.5, float(font_size) * 0.36)
 	_hand.draw_string(
 		_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color.lightened(0.25)
 	)
+
+
+func _width(font_size: int) -> float:
+	return _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x

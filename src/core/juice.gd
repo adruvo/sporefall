@@ -74,6 +74,18 @@ static func slide_in(target: Control, offset: Vector2, duration: float = 0.28) -
 	return tween
 
 
+## Builds a screen over several frames: the layers appear one after another, so their first
+## drawing (letters, textures) does not add up to one long frame.
+static func reveal(layers: Array[CanvasItem]) -> void:
+	for layer: CanvasItem in layers:
+		layer.hide()
+	var tree: SceneTree = layers[0].get_tree()
+	for layer: CanvasItem in layers:
+		await tree.process_frame
+		if is_instance_valid(layer):
+			layer.show()
+
+
 static func _tween(target: CanvasItem) -> Tween:
 	var tween: Tween = target.create_tween()
 	tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)

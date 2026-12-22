@@ -58,22 +58,22 @@ func _draw() -> void:
 		for bubble: int in 0 if Juice.simple_effects else 5:
 			var share: float = fposmod(_time * 0.12 + float(bubble) * 0.23, 1.0)
 			var at: Vector2 = from + Vector2(reach * share, sin(float(bubble) * 2.4 + _time) * 4.0)
-			draw_circle(at, 1.6 + float(bubble % 3), Color(1.0, 1.0, 1.0, 0.4), true, -1.0, true)
+			SoftBrush.disc(self, at, 1.6 + float(bubble % 3), Color(1.0, 1.0, 1.0, 0.4))
 	if _flash > 0.0:
 		_tube(from, to, half - 4.0, Color(1.0, 1.0, 1.0, _flash * 0.6))
 	for step: int in range(1, 4):
 		var x: float = lerpf(from.x, to.x, float(step) / 4.0)
 		draw_line(Vector2(x, 4.0), Vector2(x, 11.0), Color(Palette.TEXT, 0.35), 2.0)
-	draw_line(
+	SoftBrush.line(
+		self,
 		from + Vector2(0.0, -half * 0.45),
 		to + Vector2(0.0, -half * 0.45),
 		Color(1.0, 1.0, 1.0, 0.24),
-		2.5,
-		true
+		2.5
 	)
 
 
 func _tube(from: Vector2, to: Vector2, radius: float, tint: Color) -> void:
 	draw_line(from, to, tint, radius * 2.0)
-	draw_circle(from, radius, tint, true, -1.0, true)
-	draw_circle(to, radius, tint, true, -1.0, true)
+	SoftBrush.disc(self, from, radius, tint)
+	SoftBrush.disc(self, to, radius, tint)

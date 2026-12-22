@@ -79,7 +79,7 @@ func _draw_row(index: int, y: float) -> void:
 	var at: Vector2 = Vector2(14.0, y)
 	var radius: float = 10.0 + 4.0 * _flash[index]
 	if done:
-		draw_circle(at, radius, color, true, -1.0, true)
+		SoftBrush.disc(self, at, radius, color)
 		var tick: PackedVector2Array = PackedVector2Array(
 			[at + Vector2(-5.0, 0.0), at + Vector2(-1.5, 4.0), at + Vector2(5.5, -4.5)]
 		)

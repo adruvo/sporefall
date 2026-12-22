@@ -39,6 +39,7 @@ func _ready() -> void:
 	_refresh_progress()
 	Audio.play_ambience()
 	UiOverlay.focus(_play)
+	Juice.reveal([_backdrop, _dish])
 	Juice.slide_in(_content, Vector2(-60.0, 0.0), 0.4)
 
 

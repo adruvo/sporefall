@@ -53,7 +53,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_material = ShaderMaterial.new()
 	_material.shader = BENCH
-	_material.set_shader_parameter("grain_tex", DishView.make_noise(0.03, 4))
+	_material.set_shader_parameter("grain_tex", Grain.pattern(0.03, 4))
 	_bench = ColorRect.new()
 	_bench.material = _material
 	_props = LabProps.new()
@@ -72,6 +72,8 @@ func _ready() -> void:
 	_picture = TextureRect.new()
 	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_picture.texture = _canvas.get_texture()
+	# The things on the bench are the longest drawing of a new screen, they get its second frame.
+	_props.hide()
 	for layer: Control in [_bench, _props]:
 		layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_canvas.add_child(layer)
@@ -106,6 +108,9 @@ func place_dish(at: Vector2, radius: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if not _props.visible:
+		_props.show()
+		_paint()
 	var step: float = GLOW_STEP_SIMPLE if Juice.simple_effects else GLOW_STEP
 	if absf(glow - _painted_glow) > step:
 		_paint()

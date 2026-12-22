@@ -44,7 +44,7 @@ func _draw() -> void:
 ## White thorns around the core: the one thing on the dish that has to go first.
 func _draw_crown(at: Vector2, cell: float) -> void:
 	var color: Color = Palette.rival()
-	draw_circle(at, cell * 5.6, Color(0.06, 0.0, 0.05, 0.72), true, -1.0, true)
+	SoftBrush.disc(self, at, cell * 5.6, Color(0.06, 0.0, 0.05, 0.72))
 	for thorn: int in CROWN:
 		var angle: float = TAU * float(thorn) / float(CROWN) + _time * 0.5
 		var out: Vector2 = Vector2.RIGHT.rotated(angle)
@@ -57,8 +57,8 @@ func _draw_crown(at: Vector2, cell: float) -> void:
 			Color.WHITE
 		)
 	draw_arc(at, cell * 4.5, 0.0, TAU, 40, Color.WHITE, maxf(cell * 0.7, 3.0), true)
-	draw_circle(at, cell * 2.6, color, true, -1.0, true)
-	draw_circle(at - Vector2.ONE * cell * 0.7, cell * 0.8, color.lightened(0.7), true, -1.0, true)
+	SoftBrush.disc(self, at, cell * 2.6, color)
+	SoftBrush.disc(self, at - Vector2.ONE * cell * 0.7, cell * 0.8, color.lightened(0.7))
 
 
 func _draw_pipette(sim: DishSim, cell: float) -> void:
@@ -76,14 +76,14 @@ func _draw_pipette(sim: DishSim, cell: float) -> void:
 	var glass: Color = Palette.glass(sim.spec.dish)
 	var color: Color = Palette.rival()
 	var shadow: Vector2 = Vector2(cell * 3.0, cell * 5.0)
-	draw_line(tip + shadow, end + shadow, Color(0, 0, 0, 0.35), cell * 4.0, true)
-	draw_line(tip, neck, glass.darkened(0.35), cell * 1.6, true)
-	draw_line(neck, end, Color(glass.darkened(0.6), 0.95), cell * 5.0, true)
-	draw_line(neck, end, color.darkened(0.15), cell * 3.2, true)
+	SoftBrush.line(self, tip + shadow, end + shadow, Color(0, 0, 0, 0.35), cell * 4.0)
+	SoftBrush.line(self, tip, neck, glass.darkened(0.35), cell * 1.6)
+	SoftBrush.line(self, neck, end, Color(glass.darkened(0.6), 0.95), cell * 5.0)
+	SoftBrush.line(self, neck, end, color.darkened(0.15), cell * 3.2)
 	var side: Vector2 = lean.orthogonal() * cell * 1.4
-	draw_line(neck + side, end + side, Color(1, 1, 1, 0.55), cell * 0.6, true)
+	SoftBrush.line(self, neck + side, end + side, Color(1, 1, 1, 0.55), cell * 0.6)
 	var drop_at: Vector2 = tip.lerp(at, fall * fall)
 	var swell: float = cell * lerpf(0.8, 2.4, minf(share * 1.2, 1.0))
-	draw_circle(drop_at, swell * 1.25, Color(0.1, 0.0, 0.06), true, -1.0, true)
-	draw_circle(drop_at, swell, color, true, -1.0, true)
-	draw_circle(drop_at - Vector2.ONE * swell * 0.35, swell * 0.3, Color.WHITE, true, -1.0, true)
+	SoftBrush.disc(self, drop_at, swell * 1.25, Color(0.1, 0.0, 0.06))
+	SoftBrush.disc(self, drop_at, swell, color)
+	SoftBrush.disc(self, drop_at - Vector2.ONE * swell * 0.35, swell * 0.3, Color.WHITE)

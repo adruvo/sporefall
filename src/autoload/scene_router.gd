@@ -7,6 +7,8 @@ signal scene_changed(path: String)
 const MAIN_MENU: String = "res://src/ui/main_menu/main_menu.tscn"
 const GAME: String = "res://src/game/game.tscn"
 const FADE_SECONDS: float = 0.22
+## Frames a new scene gets behind the fade to build itself (Juice.reveal).
+const BUILD_FRAMES: int = 4
 const OVERLAY_LAYER: int = 100
 
 var is_transitioning: bool = false
@@ -55,6 +57,8 @@ func go_to(path: String) -> void:
 	if error != OK:
 		push_error("Cannot open scene %s: %s" % [path, error_string(error)])
 	await get_tree().scene_changed
+	for frame: int in BUILD_FRAMES:
+		await get_tree().process_frame
 	await _fade_to(0.0)
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.gui_disable_input = false

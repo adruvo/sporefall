@@ -14,7 +14,7 @@ static func create(at: Vector2, radius: float, area: Vector2) -> Overrun:
 	overrun._material = ShaderMaterial.new()
 	overrun._material.shader = preload("res://src/game/overrun.gdshader")
 	var material_made: ShaderMaterial = overrun._material
-	material_made.set_shader_parameter("noise_tex", DishView.make_noise(0.02, 4))
+	material_made.set_shader_parameter("noise_tex", Grain.pattern(0.02, 4))
 	material_made.set_shader_parameter("col_myc", Palette.mycelium(DishDefs.DISH_LAB))
 	material_made.set_shader_parameter("col_hot", Palette.mycelium_hot(DishDefs.DISH_LAB))
 	material_made.set_shader_parameter("col_deep", Palette.mycelium_deep(DishDefs.DISH_LAB))

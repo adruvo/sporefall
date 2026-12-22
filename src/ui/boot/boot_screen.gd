@@ -31,6 +31,9 @@ var _splash: Texture2D
 var _time: float = 0.0
 var _shown: float = 0.0
 var _warm: int = 0
+var _grain: int = 0
+## Every text of the menu with the letters it needs, painted ahead one per frame.
+var _texts: Array[Control] = []
 var _leaving: bool = false
 
 
@@ -61,9 +64,21 @@ func _process(delta: float) -> void:
 		_warm_up(SHADERS[_warm])
 		_warm += 1
 		return
+	if _grain < Grain.ALL.size():
+		Grain.pattern(Grain.ALL[_grain].x, int(Grain.ALL[_grain].y))
+		_grain += 1
+		return
+	if kept == null:
+		kept = ResourceLoader.load_threaded_get(SCENES[0])
+		SoftBrush.texture()
+		_collect_texts()
+		return
+	if not _texts.is_empty():
+		var twin: Control = _texts.pop_back()
+		_warm_text(twin)
+		return
 	if _time >= MIN_SECONDS and _shown >= 1.0:
 		_leaving = true
-		kept = ResourceLoader.load_threaded_get(SCENES[0])
 		_open_menu()
 
 
@@ -94,6 +109,28 @@ func _warm_up(path: String) -> void:
 	pixel.material = material_used
 	pixel.show_behind_parent = true
 	add_child(pixel)
+
+
+func _collect_texts() -> void:
+	if not kept is PackedScene:
+		return
+	var menu: Node = (kept as PackedScene).instantiate()
+	for kind: String in ["Label", "Button"]:
+		for found: Node in menu.find_children("*", kind, true, false):
+			var twin: Control = found.duplicate(0) as Control
+			twin.unique_name_in_owner = false
+			_texts.append(twin)
+	menu.free()
+
+
+## Letters are painted when a text is drawn for the first time. All texts of the menu in one
+## frame were a hitch of a tenth of a second, so each gets a frame here, where nobody sees it.
+func _warm_text(twin: Control) -> void:
+	twin.show()
+	twin.show_behind_parent = true
+	twin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	twin.focus_mode = Control.FOCUS_NONE
+	add_child(twin)
 
 
 func _open_menu() -> void:
