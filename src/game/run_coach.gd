@@ -43,6 +43,29 @@ func update(sim: DishSim, data: Dictionary, delta: float) -> String:
 	_overlay.clear_marker()
 	if sim.threats.colonies_alive > 0 and not SaveProfile.hint_seen(data, "did_kill"):
 		return "HINT_RIVAL"
+	return _teach_dish(sim, data)
+
+
+## The later dishes bring one new thing to do each. The word comes when it is needed.
+func _teach_dish(sim: DishSim, data: Dictionary) -> String:
+	var hazards: DishHazards = sim.hazards
+	if hazards.stream.kills > 0:
+		SaveProfile.mark_hint(data, "did_swat")
+	if hazards.virus.cures > 0:
+		SaveProfile.mark_hint(data, "did_cure")
+	if hazards.frost.shattered > 0:
+		SaveProfile.mark_hint(data, "did_shatter")
+	if hazards.lines.lines_left < hazards.lines.count():
+		SaveProfile.mark_hint(data, "did_unplug")
+	if hazards.stream.swimmers_alive() > 0 and not SaveProfile.hint_seen(data, "did_swat"):
+		return "HINT_SWIMMER"
+	if hazards.virus.mark_tick >= 0 and not SaveProfile.hint_seen(data, "did_cure"):
+		_overlay.mark_spot(hazards.virus.mark_at, sim.params.burst_radius)
+		return "HINT_NEEDLE"
+	if hazards.frost.ice_cells > 40 and not SaveProfile.hint_seen(data, "did_shatter"):
+		return "HINT_ICE"
+	if hazards.lines.count() > 0 and not SaveProfile.hint_seen(data, "did_unplug"):
+		return "HINT_SOCKET"
 	return ""
 
 

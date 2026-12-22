@@ -56,17 +56,23 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_font = ThemeBuilder.display_font(700)
+	_glow = make_glow()
+
+
+## A soft round light, the base of everything that glows.
+static func make_glow() -> GradientTexture2D:
 	var gradient: Gradient = Gradient.new()
 	gradient.set_color(0, Color(1.0, 1.0, 1.0, 1.0))
 	gradient.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
 	gradient.add_point(0.35, Color(1.0, 1.0, 1.0, 0.35))
-	_glow = GradientTexture2D.new()
-	_glow.gradient = gradient
-	_glow.fill = GradientTexture2D.FILL_RADIAL
-	_glow.fill_from = Vector2(0.5, 0.5)
-	_glow.fill_to = Vector2(1.0, 0.5)
-	_glow.width = 64
-	_glow.height = 64
+	var glow: GradientTexture2D = GradientTexture2D.new()
+	glow.gradient = gradient
+	glow.fill = GradientTexture2D.FILL_RADIAL
+	glow.fill_from = Vector2(0.5, 0.5)
+	glow.fill_to = Vector2(1.0, 0.5)
+	glow.width = 64
+	glow.height = 64
+	return glow
 
 
 func reset() -> void:
@@ -353,9 +359,10 @@ func _draw_spores(sim: DishSim, cell: float) -> void:
 		var ground: Vector2 = view.grid_to_local(spores.position_of(spore))
 		var reach: float = spores.from[spore].distance_to(spores.to[spore]) * cell
 		var at: Vector2 = ground - Vector2(0.0, sin(progress * PI) * reach * 0.28)
-		draw_circle(ground, cell * 0.8, Color(0.0, 0.0, 0.0, 0.35))
-		_glow_at(at, cell * 4.0, Color(Palette.SPORE, 0.8))
-		draw_circle(at, cell * 0.9, Palette.SPORE, true, -1.0, true)
+		var large: float = 2.6 if spores.heavy[spore] != 0 else 1.0
+		draw_circle(ground, cell * 0.8 * large, Color(0.0, 0.0, 0.0, 0.35))
+		_glow_at(at, cell * 4.0 * large, Color(Palette.SPORE, 0.8))
+		draw_circle(at, cell * 0.9 * large, Palette.SPORE, true, -1.0, true)
 
 
 ## Sap drops swing out to the side and speed up toward the edge.

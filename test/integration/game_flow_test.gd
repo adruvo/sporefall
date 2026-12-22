@@ -269,6 +269,94 @@ func test_consuming_dish_one_ends_the_slice_and_unlocks_dish_two() -> void:
 	assert_float(game.sim().chamber.width).is_greater(0.0)
 
 
+func _late_save(dish: int) -> void:
+	var dishes: Dictionary = {}
+	for before_dish: int in dish:
+		dishes[str(before_dish)] = {"runs": 9, "best": 1.0, "consumed": true}
+	Save.data["dishes"] = dishes
+	Save.data["biomass"] = 100000
+	Save.data["mutations"] = {"vigor": 1, "dense": 1, "mat": 1}
+	SaveProfile.set_current_dish(Save.data, dish)
+
+
+func test_the_last_dish_ends_with_the_epilogue_and_its_credits() -> void:
+	_late_save(DishDefs.DISH_LAB)
+	var runner: GdUnitSceneRunner = scene_runner(GAME)
+	var game: Game = await _start(runner)
+	assert_int(game.sim().spec.dish).is_equal(DishDefs.DISH_LAB)
+	await _consume(runner, game)
+	var summary: RunSummary = runner.find_child("RunSummary", true, false)
+	await _press(runner, summary.primary_button())
+	assert_object(runner.find_child("Overrun", true, false)).is_not_null()
+	var ending: EndScreen = runner.find_child("EndScreen", true, false)
+	assert_str(String(ending.primary_button().name)).is_equal("Credits")
+	await _press(runner, ending.primary_button())
+	var credits: CreditsScreen = runner.find_child("CreditsScreen", true, false)
+	assert_object(credits).is_not_null()
+	credits.close()
+	await runner.simulate_frames(3)
+	var stay: Button = runner.find_child("KeepGrowing", true, false)
+	await _press(runner, stay)
+	var web: MutationWeb = runner.find_child("MutationWeb", true, false)
+	web.close()
+	await runner.simulate_frames(3)
+	assert_object(runner.find_child("Overrun", true, false)).is_null()
+	assert_int(game.mode()).is_equal(Game.Mode.READY)
+
+
+func test_a_press_skips_the_celebration_to_its_stamp() -> void:
+	var runner: GdUnitSceneRunner = scene_runner(GAME)
+	var game: Game = await _start(runner)
+	await _action(runner, &"action_primary")
+	await _action(runner, &"action_primary", false)
+	for cell: int in DishGrid.CELLS:
+		game.sim().grid.set_mycelium(cell, 0, 0)
+	await runner.simulate_frames(5)
+	await await_millis(int(Game.TAKEOVER_SKIP_AFTER * 1000.0) + 200)
+	await _action(runner, &"action_primary")
+	await runner.simulate_frames(4)
+	var stage: TakeoverStage = runner.find_child("TakeoverStage", true, false)
+	assert_bool(stage.has_stamped()).is_true()
+
+
+func test_shoulder_buttons_change_the_dish_and_the_page_of_the_web() -> void:
+	_late_save(DishDefs.DISH_REACTOR)
+	var runner: GdUnitSceneRunner = scene_runner(GAME)
+	var game: Game = await _start(runner)
+	await _action(runner, &"page_prev")
+	await _action(runner, &"page_prev", false)
+	assert_int(game.sim().spec.dish).is_equal(DishDefs.DISH_COLD)
+	await _action(runner, &"page_next")
+	await _action(runner, &"page_next", false)
+	await _action(runner, &"page_next")
+	assert_int(game.sim().spec.dish).is_equal(DishDefs.DISH_REACTOR)
+	game.open_mutations()
+	await runner.simulate_frames(3)
+	var web: MutationWeb = runner.find_child("MutationWeb", true, false)
+	assert_int(web.page()).is_equal(DishDefs.DISH_REACTOR)
+	assert_bool(web.node_for("anchor").visible).is_true()
+	assert_bool(web.node_for("vigor").visible).is_false()
+	await _action(runner, &"page_next", false)
+	await _action(runner, &"page_next")
+	assert_int(web.page()).is_equal(DishDefs.DISH_AGAR)
+	web.show_page(DishDefs.DISH_LAB)
+	assert_int(web.page()).is_equal(DishDefs.DISH_AGAR)
+
+
+func test_the_web_turns_a_fork() -> void:
+	_late_save(DishDefs.DISH_AGAR)
+	var runner: GdUnitSceneRunner = scene_runner(GAME)
+	var game: Game = await _start(runner)
+	game.open_mutations()
+	await runner.simulate_frames(3)
+	var web: MutationWeb = runner.find_child("MutationWeb", true, false)
+	assert_bool(web.buy(MutationDefs.by_id("runner"))).is_true()
+	assert_int(web.node_for("cushion").state).is_equal(MutationNode.State.RESTING)
+	assert_bool(web.buy(MutationDefs.by_id("cushion"))).is_true()
+	assert_int(web.node_for("cushion").state).is_equal(MutationNode.State.MAXED)
+	assert_int(web.node_for("runner").state).is_equal(MutationNode.State.RESTING)
+
+
 func test_demo_ends_with_the_wishlist_screen_and_stays_on_dish_one() -> void:
 	Platform.entitlements = _demo_entitlements()
 	var runner: GdUnitSceneRunner = scene_runner(GAME)

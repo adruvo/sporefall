@@ -3,6 +3,10 @@ extends Control
 ## Short message at the top of the screen. Shown through Events.toast_requested.
 
 const VISIBLE_SECONDS: float = 2.6
+## Long news stay until a slow reader is through.
+const SECONDS_PER_LETTER: float = 0.065
+## Longer texts break into two lines of about the same length.
+const ONE_LINE: int = 60
 const TOP_MARGIN: float = 56.0
 
 var _panel: PanelContainer
@@ -23,13 +27,25 @@ func _ready() -> void:
 	_panel.add_child(_label)
 
 
+static func _folded(text: String) -> String:
+	var words: String = TranslationServer.translate(text)
+	if words.length() <= ONE_LINE:
+		return text
+	@warning_ignore("integer_division")
+	var middle: int = words.length() / 2
+	var before: int = words.rfind(" ", middle)
+	var after: int = words.find(" ", middle)
+	var cut: int = before if after < 0 or middle - before <= after - middle else after
+	return words if cut < 0 else words.substr(0, cut) + "\n" + words.substr(cut + 1)
+
+
 func current_text() -> String:
 	return _label.text if _panel.visible else ""
 
 
 ## text is a translation key or plain text.
 func show_message(text: String) -> void:
-	_label.text = text
+	_label.text = _folded(text)
 	_panel.visible = true
 	_panel.modulate.a = 0.0
 	_panel.reset_size()
@@ -48,6 +64,6 @@ func show_message(text: String) -> void:
 		Tween.EASE_OUT
 	)
 	_tween.set_parallel(false)
-	_tween.tween_interval(VISIBLE_SECONDS)
+	_tween.tween_interval(maxf(VISIBLE_SECONDS, float(_label.text.length()) * SECONDS_PER_LETTER))
 	_tween.tween_property(_panel, "modulate:a", 0.0, 0.3)
 	_tween.tween_callback(_panel.hide)

@@ -8,7 +8,7 @@ signal again_requested
 
 var _result: RunResult
 var _beaten: PackedStringArray = PackedStringArray()
-var _content: CenterContainer
+var _content: Container
 var _panel: PanelContainer
 var _primary: Button
 var _bar: GoalBar
@@ -31,10 +31,8 @@ func _ready() -> void:
 	dim.color = Color(Palette.BACKGROUND_DEEP, 0.55)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
-	_content = CenterContainer.new()
-	SafeArea.keep(_content)
-	add_child(_content)
-	_panel = PanelContainer.new()
+	_content = PhonePage.frame(self)
+	_panel = InstrumentPanel.new()
 	_panel.custom_minimum_size = Vector2(820.0, 0.0)
 	_content.add_child(_panel)
 	var column: VBoxContainer = VBoxContainer.new()

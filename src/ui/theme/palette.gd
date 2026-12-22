@@ -25,6 +25,59 @@ const ANTIBIOTIC: Color = Color("9ad4ff")
 const SYMBIONT: Color = Color("a987ff")
 const LAMP: Color = Color("8a55ff")
 const SPORE: Color = Color("f6ffd2")
+const HEAT: Color = Color("ff8b3d")
+const SICK: Color = Color("e6ff4a")
+const ICE: Color = Color("d5f1ff")
+
+## One entry per dish: agar plate, UV chamber, cold room, bioreactor, blood agar, the lab.
+const DISH_MYCELIUM: PackedColorArray = [
+	Color("1fe0b0"),
+	Color("a4f23c"),
+	Color("38b6ff"),
+	Color("f2dcb0"),
+	Color("4fe9e4"),
+	Color("37f5a6"),
+]
+const DISH_HOT: PackedColorArray = [
+	Color("dcfff0"),
+	Color("fbffd0"),
+	Color("e2f6ff"),
+	Color("fffbee"),
+	Color("eaffff"),
+	Color("f0ffe4"),
+]
+const DISH_DEEP: PackedColorArray = [
+	Color("06404e"),
+	Color("0f4a3c"),
+	Color("10306e"),
+	Color("5a4433"),
+	Color("0f4660"),
+	Color("0a4a44"),
+]
+const DISH_AGAR: PackedColorArray = [
+	Color("0a2c30"),
+	Color("20103d"),
+	Color("0c2036"),
+	Color("0b3038"),
+	Color("430a14"),
+	Color("1d2026"),
+]
+const DISH_ROOM: PackedColorArray = [
+	Color("12403e"),
+	Color("33206a"),
+	Color("1c4566"),
+	Color("1d4a45"),
+	Color("571f2c"),
+	Color("5a4530"),
+]
+const DISH_GLASS: PackedColorArray = [
+	Color("8cd9d9"),
+	Color("b59cff"),
+	Color("b4e2ff"),
+	Color("9fe0d0"),
+	Color("ffb0b4"),
+	Color("ffe0b8"),
+]
 
 ## Set by Settings. When on, meaning is never carried by red against green.
 static var color_safe: bool = false
@@ -48,30 +101,29 @@ static func rival() -> Color:
 	return Color("ff8a1e") if color_safe else Color("ff3d9a")
 
 
-## The colony, the gel and the glass have their own colors in every dish: luminous teal on
-## dark green agar first, then fluorescent lime on violet agar under the lamp.
+## The colony, the gel and the glass have their own colors in every dish.
 static func mycelium(dish: int) -> Color:
-	return Color("a4f23c") if dish == 1 else MYCELIUM
+	return DISH_MYCELIUM[clampi(dish, 0, DISH_MYCELIUM.size() - 1)]
 
 
 static func mycelium_hot(dish: int) -> Color:
-	return Color("fbffd0") if dish == 1 else MYCELIUM_HOT
+	return DISH_HOT[clampi(dish, 0, DISH_HOT.size() - 1)]
 
 
 static func mycelium_deep(dish: int) -> Color:
-	return Color("0f4a3c") if dish == 1 else Color("06404e")
+	return DISH_DEEP[clampi(dish, 0, DISH_DEEP.size() - 1)]
 
 
 static func agar(dish: int) -> Color:
-	return Color("1a0d33") if dish == 1 else AGAR
+	return DISH_AGAR[clampi(dish, 0, DISH_AGAR.size() - 1)]
 
 
 static func room(dish: int) -> Color:
-	return Color("2b1a55") if dish == 1 else BACKGROUND_GLOW
+	return DISH_ROOM[clampi(dish, 0, DISH_ROOM.size() - 1)]
 
 
 static func glass(dish: int) -> Color:
-	return Color("b59cff") if dish == 1 else Color("8cd9d9")
+	return DISH_GLASS[clampi(dish, 0, DISH_GLASS.size() - 1)]
 
 
 ## Color of one arm of the mutation web.

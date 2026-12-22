@@ -59,7 +59,10 @@ func test_keyboard_moves_focus_down_and_up() -> void:
 	await _key(runner, KEY_DOWN)
 	assert_str(_focused()).is_equal("Settings")
 	await _key(runner, KEY_DOWN)
+	assert_str(_focused()).is_equal("Credits")
+	await _key(runner, KEY_DOWN)
 	assert_str(_focused()).is_equal("Quit")
+	await _key(runner, KEY_UP)
 	await _key(runner, KEY_UP)
 	assert_str(_focused()).is_equal("Settings")
 
@@ -88,6 +91,39 @@ func test_enter_opens_settings_and_escape_returns_focus() -> void:
 	await runner.simulate_frames(3)
 	assert_object(runner.find_child("SettingsScreen", true, false)).is_null()
 	assert_str(_focused()).is_equal("Settings")
+
+
+func test_credits_open_roll_and_close_with_a_gamepad() -> void:
+	var runner: GdUnitSceneRunner = scene_runner(MENU)
+	await runner.simulate_frames(3)
+	await _pad(runner, JOY_BUTTON_DPAD_DOWN)
+	await _pad(runner, JOY_BUTTON_DPAD_DOWN)
+	await _pad(runner, JOY_BUTTON_A)
+	var credits: CreditsScreen = runner.find_child("CreditsScreen", true, false)
+	assert_object(credits).is_not_null()
+	assert_str(_focused()).is_equal("Back")
+	assert_str(tr("CREDITS_ENGINE_TEXT")).contains("Godot")
+	await _pad(runner, JOY_BUTTON_B)
+	await runner.simulate_frames(3)
+	assert_object(runner.find_child("CreditsScreen", true, false)).is_null()
+	assert_str(_focused()).is_equal("Credits")
+
+
+func test_only_the_demo_shows_the_way_to_the_store() -> void:
+	var before: Entitlements = Platform.entitlements
+	var full: GdUnitSceneRunner = scene_runner(MENU)
+	await full.simulate_frames(3)
+	var hidden: Button = full.find_child("Store", true, false)
+	assert_bool(hidden.visible).is_false()
+	Platform.entitlements = Entitlements.new(
+		Platform.backend, Platform.iap, Entitlements.Model.PREMIUM, true, {}, "unlock"
+	)
+	var demo: GdUnitSceneRunner = scene_runner(MENU)
+	await demo.simulate_frames(3)
+	var store: Button = demo.find_child("Store", true, false)
+	assert_bool(store.visible).is_true()
+	store.pressed.emit()
+	Platform.entitlements = before
 
 
 func test_gamepad_a_opens_settings_and_b_closes_it() -> void:
@@ -151,7 +187,7 @@ func test_rebinding_a_key_from_the_settings_screen() -> void:
 	await _key(runner, KEY_DOWN)
 	await _key(runner, KEY_ENTER)
 	var screen: SettingsScreen = runner.find_child("SettingsScreen")
-	for step: int in 10:
+	for step: int in 11:
 		await _key(runner, KEY_DOWN)
 	var button: Button = get_viewport().gui_get_focus_owner()
 	assert_str(button.text).is_equal("W")

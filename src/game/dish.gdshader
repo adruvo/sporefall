@@ -35,10 +35,26 @@ uniform float surge = 0.0;
 uniform float takeover = 0.0;
 uniform float motion = 1.0;
 uniform float dim = 0.0;
+// 0 leaves out everything that is only decoration: condensation, caustics, fine streaks.
+uniform float quality = 1.0;
+// Cold room: heat coils as x, y, radius (all -1..1 of the dish) and heat 0..1.
+uniform float cold = 0.0;
+uniform vec4 coils[3];
+uniform vec3 col_heat : source_color = vec3(1.0, 0.55, 0.25);
+// Bioreactor: signed speed of the current and how far it has turned.
+uniform float stream = 0.0;
+uniform float stream_phase = 0.0;
+// Dishes with a virus read the symbiont channel as sickness.
+uniform float virus = 0.0;
+uniform vec3 col_sick : source_color = vec3(0.9, 1.0, 0.3);
+// Consumed for good: the glass of the last dish cracks.
+uniform float crack = 0.0;
 
 const float SIZE = 192.0;
 const float TEXEL = 1.0 / 192.0;
 const float DISH_R = 0.948;
+// Where the gel meets the glass wall.
+const float GEL_R = 0.905;
 
 // Cubic B-spline filter in four bilinear taps. Smooth to the second derivative, so cell
 // steps never show as stairs.
@@ -59,6 +75,35 @@ vec4 smooth_cells(sampler2D tex, vec2 uv) {
 	return mix(top, bottom, g1.y);
 }
 
+vec2 hash2(vec2 cell) {
+	vec3 q = fract(vec3(cell.xyx) * vec3(0.1031, 0.1030, 0.0973));
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.xx + q.yz) * q.zy);
+}
+
+vec2 rotate(vec2 v, float angle) {
+	float s = sin(angle);
+	float c = cos(angle);
+	return vec2(v.x * c - v.y * s, v.x * s + v.y * c);
+}
+
+// The liquid of the bioreactor. Two layers of the same pattern take turns being wound up
+// by the current, so the swirl never stretches to threads.
+float swirl(vec2 p, float r) {
+	float speed = sin(PI * clamp(r, 0.0, 1.0)) / max(r, 0.12);
+	float sum = 0.0;
+	for (int i = 0; i < 2; i++) {
+		float phase = fract(stream_phase + float(i) * 0.5);
+		vec2 at = rotate(p, -(phase - 0.5) * speed * 1.1 * sign(stream + 0.0001));
+		vec2 dir = normalize(vec2(-at.y, at.x) + vec2(0.0001)) * 0.03;
+		float streak = texture(noise_tex, at * 1.5 + float(i) * 0.37).r;
+		streak += texture(noise_tex, (at + dir) * 1.5 + float(i) * 0.37).r;
+		streak += texture(noise_tex, (at - dir) * 1.5 + float(i) * 0.37).r;
+		sum += streak / 3.0 * (1.0 - abs(phase * 2.0 - 1.0));
+	}
+	return sum;
+}
+
 void fragment() {
 	// The quad is 6 percent larger than the grid so the drop shadow has room.
 	vec2 p = (UV - 0.5) * 2.12;
@@ -75,8 +120,8 @@ void fragment() {
 	vec4 b = smooth_cells(state_b, uv);
 	vec2 ox = vec2(TEXEL * 1.1, 0.0);
 	vec2 oy = vec2(0.0, TEXEL * 1.1);
-	vec2 ax = smooth_cells(state_a, uv + ox).rg;
-	vec2 ay = smooth_cells(state_a, uv + oy).rg;
+	vec3 ax = smooth_cells(state_a, uv + ox).rgb;
+	vec3 ay = smooth_cells(state_a, uv + oy).rgb;
 	vec4 bx = smooth_cells(state_b, uv + ox);
 	vec4 by = smooth_cells(state_b, uv + oy);
 
@@ -109,15 +154,66 @@ void fragment() {
 	);
 	vec2 along = normalize(vec2(around.x - around.y, around.z - around.w) + vec2(0.00001));
 	float fiber = 0.0;
-	for (int i = -4; i <= 4; i++) {
-		fiber += texture(fiber_tex, (uv + along * TEXEL * float(i) * 1.2) * 5.0).r;
+	int taps = quality > 0.5 ? 4 : 1;
+	float stride = quality > 0.5 ? 1.2 : 3.6;
+	for (int i = -taps; i <= taps; i++) {
+		fiber += texture(fiber_tex, (uv + along * TEXEL * float(i) * stride) * 5.0).r;
 	}
-	fiber = clamp((fiber / 9.0 - 0.5) * 3.6 + 0.5, 0.0, 1.0);
+	fiber = clamp((fiber / float(taps * 2 + 1) - 0.5) * 3.6 + 0.5, 0.0, 1.0);
 
-	// Agar: dark gel, a little lighter in the middle, with a faint grain.
-	vec3 col = col_agar * (1.25 - r * 0.55);
-	col += (noise_b - 0.5) * 0.012;
-	col += col_agar * 0.6 * smoothstep(0.55, 0.0, length(p - vec2(-0.25, -0.3)));
+	// The gel: light falls in from the upper left, sinks into it and gathers again at the
+	// far wall. Two depths of the same grain slide against each other, which gives it a
+	// bottom.
+	vec2 from_light = p - vec2(-0.34, -0.42);
+	float pool = exp(-dot(from_light, from_light) * 1.5);
+	float far_wall = smoothstep(0.45, 1.0, r) * clamp(dot(p, vec2(0.6, 0.8)), 0.0, 1.0);
+	float grain_low = texture(noise_tex, guv * 3.1 + vec2(0.21, 0.67)).r;
+	float grain_deep = texture(noise_tex, guv * 1.3 + p * 0.05 + vec2(0.63, 0.12)).r;
+	vec3 col = col_agar * (0.66 + 1.15 * pool + 0.9 * far_wall * far_wall);
+	col *= 0.82 + 0.36 * grain_low + 0.3 * (grain_deep - 0.5);
+	// Fine pour lines of the gel, a hair of light each.
+	float pour = texture(fiber_tex, vec2(r * 2.6, 0.31) + noise_a.xy * 0.05).r;
+	col += col_agar * smoothstep(0.62, 0.8, pour) * 0.22;
+	// Trapped air bubbles deep in the gel.
+	vec2 bubble_at = guv * 17.0;
+	vec2 bubble_id = floor(bubble_at);
+	vec2 bubble_rnd = hash2(bubble_id);
+	vec2 bubble_off = fract(bubble_at) - 0.25 - bubble_rnd * 0.5;
+	float bubble_r = 0.05 + 0.1 * bubble_rnd.y;
+	float bubble = smoothstep(bubble_r, bubble_r - 0.04, length(bubble_off)) * step(0.72, bubble_rnd.x);
+	float bubble_lit = smoothstep(bubble_r * 0.7, 0.0, length(bubble_off + bubble_r * 0.4));
+	col += col_rim * bubble * (0.018 + 0.1 * bubble_lit);
+
+	if (stream != 0.0) {
+		float flow_light = swirl(p, r);
+		float thread = smoothstep(0.52, 0.72, flow_light);
+		col *= 0.62 + 0.85 * flow_light;
+		col += col_rim * thread * 0.085 * smoothstep(0.03, 0.2, r);
+	}
+
+	// Heat coils under the glass and the frost everywhere else.
+	float warmth = 0.0;
+	if (cold > 0.0) {
+		float wire = 0.0;
+		for (int i = 0; i < 3; i++) {
+			vec2 from_coil = p - coils[i].xy;
+			float coil_r = length(from_coil);
+			float turn = atan(from_coil.y, from_coil.x) / TAU;
+			float reach = clamp((coils[i].z - coil_r) / 0.094 + 0.5, 0.0, 1.0);
+			warmth = max(warmth, reach * coils[i].w);
+			float spiral = abs(fract(coil_r * 13.0 - turn) - 0.5) * 2.0;
+			float line = smoothstep(0.62, 0.9, spiral) * smoothstep(coils[i].z * 0.92, coils[i].z * 0.86, coil_r);
+			col += vec3(0.05, 0.055, 0.06) * line * 0.8;
+			wire += line * coils[i].w;
+			float edge = smoothstep(0.012, 0.0, abs(coil_r - coils[i].z)) * coils[i].w;
+			col += col_heat * edge * (0.35 + 0.25 * noise_b);
+			col += col_heat * coils[i].w * reach * 0.075;
+		}
+		col += col_heat * wire * 0.5;
+		float needles = texture(fiber_tex, guv * 6.0 + noise_a.xy * 0.4).r;
+		float rime = smoothstep(0.52, 0.78, needles) * smoothstep(0.35, 0.6, noise_a.g + r * 0.25);
+		col += col_rim * rime * (1.0 - warmth) * 0.1;
+	}
 
 	// Lamp wedges with the shadows of the plates cut out.
 	float beam = 0.0;
@@ -145,8 +241,9 @@ void fragment() {
 		col = mix(col, col * vec3(0.4, 0.5, 0.62), shade * 0.75);
 	}
 
-	// Antibiotic disc: pale haze with a dotted ring pattern.
-	float anti_mask = smoothstep(0.15, 0.7, a.b);
+	// Antibiotic disc: pale haze with a dotted ring pattern. In the cold the same channel
+	// is ice.
+	float anti_mask = smoothstep(0.15, 0.7, a.b) * (1.0 - step(0.001, cold));
 	float dots = smoothstep(0.55, 0.75, noise_b) * 0.5;
 	float rings = 0.5 + 0.5 * sin(a.b * 9.0 + noise_a.b * 6.0);
 	col = mix(col, col_anti * (0.2 + dots * 0.22 + rings * 0.08), anti_mask * 0.8);
@@ -169,7 +266,11 @@ void fragment() {
 	vec3 mature = mix(col_deep * 0.85, col_myc * 0.4, 0.1 + 0.3 * band + 0.3 * (1.0 - thick));
 	vec3 myc = mix(mature, col_myc * 0.85, young);
 	myc = mix(myc, mix(col_hot, col_myc, 0.25), fresh * 0.75);
-	myc = mix(myc, col_symbiont * 0.6, clamp(symbiont, 0.0, 1.0) * 0.6);
+	float marked = clamp(symbiont, 0.0, 1.0);
+	myc = mix(myc, col_symbiont * 0.6, marked * 0.6 * (1.0 - virus));
+	// Growth in the cold is stiff and pale.
+	float chill = step(0.001, cold) * (1.0 - warmth) * (1.0 - takeover);
+	myc = mix(myc, vec3(dot(myc, vec3(0.3, 0.5, 0.2))) * vec3(0.7, 0.9, 1.15), chill * 0.45);
 	myc *= mix(0.6 + 0.62 * fiber, 1.0, fresh * 0.6);
 	// The finale sinks the mat so the burning veins carry the picture.
 	myc *= 1.0 - 0.45 * takeover;
@@ -194,6 +295,10 @@ void fragment() {
 	myc += col_sap * surge * (trunk * (0.25 + 0.8 * pulse) + vein_glow * 0.18);
 	// Under the lamp the colony fluoresces before it burns.
 	myc += (col_hot * 0.3 + col_lamp * 0.3) * beam * (0.5 + 0.5 * fiber);
+	// Sick growth: black pits in acid yellow that boils along the front.
+	float sick = marked * virus * (1.0 - takeover);
+	float boil = 0.5 + 0.5 * sin(noise_c * 11.0 + noise_a.g * 7.0 - t * 4.0);
+	myc = mix(myc, col_sick * (0.12 + 0.95 * boil * boil), sick * 0.92);
 	col = mix(col, myc, body);
 
 	// A bright living rim where the colony is still growing.
@@ -205,6 +310,19 @@ void fragment() {
 	float scar = smoothstep(0.12, 0.3, a.a);
 	col = mix(col, col * vec3(0.5, 0.42, 0.4), scar * (1.0 - scar_rim) * 0.75);
 	col += col_sap * vec3(0.5, 0.36, 0.22) * scar_rim * (0.28 + 0.3 * fiber);
+
+	// Ice: a pale slab with facets, lit edges and the colony frozen in below.
+	if (cold > 0.0) {
+		float ice = smoothstep(0.22, 0.52, a.b + (fiber - 0.5) * 0.12);
+		vec2 ice_slope = vec2(ax.b, ay.b) - a.b;
+		float facet = texture(noise_tex, guv * 11.0 + vec2(noise_b * 0.25, 0.0)).g;
+		float ice_light = clamp(0.5 + dot(ice_slope, vec2(0.6, 0.8)) * 2.6 + (facet - 0.5) * 1.5, 0.0, 1.4);
+		vec3 ice_col = mix(vec3(0.26, 0.46, 0.6), vec3(0.8, 0.95, 1.0), ice_light * ice_light);
+		col *= 1.0 - 0.45 * smoothstep(0.02, 0.3, a.b) * (1.0 - ice);
+		col = mix(col, ice_col, ice * 0.88);
+		float ice_edge = ice * (1.0 - smoothstep(0.45, 0.8, a.b));
+		col += vec3(0.65, 0.9, 1.0) * ice_edge * 0.35;
+	}
 
 	// Rival bacteria: wet, blobby, slowly breathing.
 	float wobble = 0.06 * sin(t * 2.0 + noise_a.g * 12.0);
@@ -235,24 +353,77 @@ void fragment() {
 		col += body * col_hot * crest * (0.2 + 0.8 * twig + 0.3 * fiber);
 	}
 
-	// Glass: shadow under the rim, the rim itself, two reflections.
-	float inside = smoothstep(DISH_R + 0.004, DISH_R - 0.004, r);
-	col *= 1.0 - 0.6 * smoothstep(DISH_R - 0.09, DISH_R, r);
-	float rim = smoothstep(DISH_R - 0.006, DISH_R + 0.006, r) * smoothstep(1.0, 0.985, r);
+	// Glass. The gel climbs the wall a little, behind it stands the wall with its own
+	// thickness: a dark gap, a lit inner edge, the body of the glass and a bright lip.
+	float inside = smoothstep(DISH_R + 0.003, DISH_R - 0.003, r);
 	float rim_light = clamp(0.5 + 0.5 * dot(normalize(p + vec2(0.0001)), vec2(-0.6, -0.8)), 0.0, 1.0);
-	vec3 rim_col = mix(col_rim * 0.12, col_rim, pow(rim_light, 5.0));
-	rim_col += col_rim * 0.38 * pow(1.0 - rim_light, 8.0);
-	rim_col *= 0.7 + 0.3 * smoothstep(DISH_R, DISH_R + 0.02, r);
+	float toward = pow(rim_light, 5.0);
+	float away = pow(1.0 - rim_light, 6.0);
+	col *= 1.0 - 0.62 * smoothstep(GEL_R - 0.09 * (0.4 + rim_light), GEL_R + 0.02, r);
+	float meniscus = smoothstep(0.012, 0.0, abs(r - GEL_R));
+	col += col_rim * meniscus * (0.05 + 0.3 * away + 0.12 * toward);
+	float wall = smoothstep(GEL_R + 0.008, GEL_R + 0.02, r);
+	col += col_rim * wall * (0.03 + 0.12 * away);
+	float rim = smoothstep(DISH_R - 0.004, DISH_R + 0.004, r) * smoothstep(1.0, 0.99, r);
+	float across = clamp((r - DISH_R) / (1.0 - DISH_R), 0.0, 1.0);
+	vec3 rim_col = col_rim * (0.07 + 0.05 * noise_a.g);
+	rim_col += col_rim * smoothstep(0.2, 0.0, abs(across - 0.14)) * (0.12 + 0.75 * toward + 0.35 * away);
+	rim_col += col_rim * smoothstep(0.24, 0.0, abs(across - 0.78)) * (0.1 + 1.0 * toward + 0.22 * away);
+	rim_col += col_rim * 0.3 * toward * smoothstep(0.5, 0.0, abs(across - 0.45));
+	// The colony lends its light to the glass next to it.
+	rim_col += col_myc * texture(state_a, normalize(p) * 0.44 + 0.5).r * 0.16;
 	vec3 out_col = mix(rim_col, col, inside);
+
+	// Reflections on the lid: the window of the lab and a thin line opposite.
 	float shine_ang = atan(p.y, p.x);
-	float shine = smoothstep(0.035, 0.0, abs(r - 0.86)) * smoothstep(0.5, 0.0, abs(shine_ang + 2.2));
-	shine += smoothstep(0.02, 0.0, abs(r - 0.8)) * smoothstep(0.22, 0.0, abs(shine_ang - 0.95)) * 0.6;
-	out_col += col_rim * shine * 0.12 * inside;
+	vec2 pane = rotate(p - vec2(-0.47, -0.56), 0.72);
+	pane.y += pane.x * pane.x * 0.9;
+	float window = smoothstep(0.2, 0.185, abs(pane.x)) * smoothstep(0.07, 0.055, abs(pane.y));
+	window *= smoothstep(0.004, 0.012, abs(pane.x)) * smoothstep(0.9, 0.86, r);
+	float shine = window * (0.35 + 0.65 * smoothstep(0.07, -0.07, pane.y));
+	shine += smoothstep(0.012, 0.0, abs(r - 0.872)) * smoothstep(0.62, 0.0, abs(shine_ang - 0.95)) * 0.8;
+	out_col += col_rim * shine * 0.1 * inside;
+
+	// Breath on the cool side of the glass: droplets that catch the light.
+	if (quality > 0.5) {
+		float zone = smoothstep(0.7, 0.93, r) * smoothstep(0.42, 0.62, noise_a.r + 0.16 * away);
+		zone = max(zone, step(0.001, cold) * smoothstep(0.62, 0.9, r) * 0.9);
+		for (int i = 0; i < 2; i++) {
+			vec2 drop_at = guv * (i == 0 ? 46.0 : 78.0);
+			vec2 rnd = hash2(floor(drop_at) + float(i) * 57.0);
+			vec2 off = fract(drop_at) - 0.3 - rnd * 0.4;
+			float drop_r = 0.1 + 0.22 * rnd.x * rnd.y;
+			float drop = smoothstep(drop_r, drop_r - 0.07, length(off)) * step(0.35, rnd.x);
+			float glint = smoothstep(drop_r * 0.5, 0.0, length(off + vec2(0.35) * drop_r));
+			float rest = smoothstep(-0.2, 1.0, dot(off, vec2(0.7)) / drop_r);
+			out_col = mix(out_col, out_col * 0.82, drop * zone * inside * 0.8);
+			out_col += col_rim * drop * zone * inside * (glint * 0.5 + rest * 0.1);
+		}
+	}
+
+	// The last dish breaks: cracks run in from the rim, light comes through.
+	if (crack > 0.0) {
+		// Long rays that jitter along their way, tied by short chords.
+		float turn = atan(p.y, p.x) / 6.28318 * 17.0 + 17.0;
+		float jag = texture(noise_tex, vec2(r * 0.55, floor(turn) * 0.137)).r - 0.5;
+		jag += (texture(noise_tex, vec2(r * 2.3, floor(turn) * 0.311)).r - 0.5) * 0.35;
+		float ray = fract(turn) - 0.5 + jag * 0.9;
+		vec2 rnd_ray = hash2(vec2(floor(turn), 5.0));
+		vec2 rnd_link = hash2(vec2(floor(turn), 9.0));
+		float wide = ray * r * 6.28318 / 17.0;
+		float split = smoothstep(0.0055, 0.0012, abs(wide)) * step(0.55 * rnd_ray.x, r);
+		float chord = r - (0.5 + 0.42 * rnd_link.x) - (fract(turn) - 0.5) * (rnd_link.y - 0.5) * 0.3;
+		split = max(split, smoothstep(0.004, 0.001, abs(chord)) * step(rnd_ray.y, 0.6));
+		float shade = smoothstep(0.02, 0.0, abs(wide + 0.006)) * step(0.55 * rnd_ray.x, r);
+		float reached = smoothstep(1.0 - crack * 1.1, 1.04 - crack * 1.1, r);
+		out_col *= 1.0 - 0.5 * shade * reached;
+		out_col += mix(col_hot, vec3(1.0), 0.5) * split * reached * 0.9;
+	}
 	out_col *= 1.0 - dim * 0.6;
 
 	float alpha = max(inside, rim);
 	// Soft drop shadow of the dish on the bench.
-	float shadow = smoothstep(1.06, 0.98, length(p - vec2(0.012, 0.02))) * 0.55;
+	float shadow = smoothstep(1.06, 0.97, length(p - vec2(0.014, 0.024))) * 0.7;
 	float coverage = max(alpha, shadow * (1.0 - alpha));
 	COLOR = vec4(out_col * (alpha / max(coverage, 0.001)), coverage);
 }

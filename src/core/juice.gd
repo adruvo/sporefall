@@ -4,6 +4,8 @@ extends RefCounted
 ## With reduced_motion on, presets jump to the end state (fades stay, they are gentle).
 
 static var reduced_motion: bool = false
+## Low quality: leaves out decoration that costs drawing time and says nothing.
+static var simple_effects: bool = false
 
 
 ## Scale up from small with a little overshoot. For things that appear.

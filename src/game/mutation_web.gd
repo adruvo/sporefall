@@ -1,24 +1,35 @@
 class_name MutationWeb
 extends Control
-## The mutation web: five arms around the spore. Focus or hover a node to read what it
-## will do, press it (or Buy) to spend biomass. Closing it starts the next run.
+## The mutation web under the microscope: one page of nodes for every dish the colony knows.
+## Focus or hover a node to read what it will do, press it (or Buy) to spend biomass. The
+## sides of a fork can be turned for free. Closing it starts the next run.
 
 signal closed
 
-const DETAIL_WIDTH: float = 580.0
+## The tabs of the pages stand on the left of the lens.
+const TAB_ROOM: float = 110.0
 const ARM_NAMES: PackedStringArray = [
 	"ARM_GROWTH", "ARM_FEEDING", "ARM_SPORES", "ARM_WAR", "ARM_CONTROL"
 ]
 
+var _detail_width: float = 700.0 if Mobile.is_phone() else 580.0
 var _nodes: Dictionary[String, MutationNode] = {}
 var _selected: MutationDef
 var _content: Control
-var _web: Control
+var _web: WebStage
+var _page: int = 0
+var _tabs: Array[PageTab] = []
+var _page_name: Label
+var _adapted: VBoxContainer
+var _adapted_text: Label
+var _adapted_bar: Vial
 var _bank: Label
 var _arm: Label
 var _title: Label
 var _badge: PanelContainer
+var _badge_text: Label
 var _description: Label
+var _picture: Control
 var _level: Label
 var _effect: Label
 var _cost: Label
@@ -33,20 +44,16 @@ func _ready() -> void:
 	name = "MutationWeb"
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var dim: ColorRect = ColorRect.new()
-	dim.color = Color(Palette.BACKGROUND_DEEP, 0.96)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(dim)
+	Parts.dim(self, 0.88)
 	_content = Control.new()
 	SafeArea.keep(_content)
 	add_child(_content)
-	_web = Control.new()
+	_web = WebStage.new()
 	_web.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_web.offset_right = -DETAIL_WIDTH - 60.0
+	_web.offset_right = -_detail_width - 60.0
 	_web.offset_left = 20.0
 	_web.offset_top = 20.0
 	_web.offset_bottom = -20.0
-	_web.draw.connect(_draw_links)
 	_content.add_child(_web)
 	for def: MutationDef in MutationDefs.all():
 		var node: MutationNode = MutationNode.new()
@@ -57,7 +64,9 @@ func _ready() -> void:
 		_web.add_child(node)
 		_nodes[def.id] = node
 	_build_header()
+	_build_tabs()
 	_build_detail()
+	_page = mini(SaveProfile.current_dish(Save.data), _top_dish())
 	_web.resized.connect(func() -> void: _zoom_to(_wanted_unit()))
 	_refresh()
 	focus_best()
@@ -69,6 +78,33 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		Audio.play_ui(&"ui_back")
 		close()
+	elif event.is_action_pressed(&"page_prev"):
+		get_viewport().set_input_as_handled()
+		step_page(-1)
+	elif event.is_action_pressed(&"page_next"):
+		get_viewport().set_input_as_handled()
+		step_page(1)
+
+
+## Page of the web that is under the lens.
+func page() -> int:
+	return _page
+
+
+func step_page(direction: int) -> void:
+	var pages: int = _top_dish() + 1
+	if pages > 1:
+		show_page(posmod(_page + direction, pages))
+
+
+func show_page(new_page: int) -> void:
+	if new_page == _page or new_page > _top_dish():
+		return
+	_page = new_page
+	_unit = 0.0 if Juice.reduced_motion else _wanted_unit() * 0.55
+	Audio.play_ui(&"ui_move")
+	_refresh()
+	_focus_page()
 
 
 func node_for(id: String) -> MutationNode:
@@ -88,9 +124,15 @@ func close() -> void:
 	closed.emit()
 
 
-## Buys the next level of a node if the save allows it. Returns true when it did.
+## Buys the next level of a node, or turns a fork to it. Returns true when it did.
 func buy(def: MutationDef) -> bool:
 	var node: MutationNode = _nodes[def.id]
+	if SaveProfile.turn_fork(Save.data, def):
+		Save.save_game()
+		Audio.play_sfx(&"turn")
+		node.celebrate()
+		_refresh()
+		return true
 	if not SaveProfile.buy_mutation(Save.data, def):
 		Audio.play_ui(&"ui_error")
 		return false
@@ -101,16 +143,64 @@ func buy(def: MutationDef) -> bool:
 	return true
 
 
-## Opens on the cheapest mutation that can be bought, or on the way out when none can.
+## Opens on the cheapest mutation that can be bought, on the page of the dish if there is
+## one, or on the way out when none can.
 func focus_best() -> void:
-	var levels: Dictionary[String, int] = SaveProfile.mutation_levels(Save.data)
-	var def: MutationDef = MutationRules.cheapest(levels, _top_dish())
-	if def == null:
+	var here: MutationDef = _cheapest_affordable(_page)
+	if here == null:
+		here = _cheapest_affordable(-1)
+	if here == null:
+		var next: MutationDef = MutationRules.cheapest(
+			SaveProfile.mutation_levels(Save.data), _top_dish()
+		)
+		if next != null:
+			_open_page(next.dish_required)
+			_select(next)
 		UiOverlay.focus(_grow)
 		return
-	_select(def)
-	var affordable: bool = _nodes[def.id].state == MutationNode.State.AFFORDABLE
-	UiOverlay.focus(_nodes[def.id] if affordable else _grow)
+	_open_page(here.dish_required)
+	_select(here)
+	UiOverlay.focus(_nodes[here.id])
+
+
+func _first_of_page() -> MutationDef:
+	for def: MutationDef in MutationDefs.all():
+		if def.dish_required == _page:
+			return def
+	return MutationDefs.all()[0]
+
+
+func _open_page(new_page: int) -> void:
+	if new_page != _page:
+		_page = new_page
+		_unit = 0.0
+		_refresh()
+
+
+func _focus_page() -> void:
+	var def: MutationDef = _cheapest_affordable(_page)
+	if def == null:
+		for other: MutationDef in MutationDefs.all():
+			if other.dish_required == _page and _nodes[other.id].is_known():
+				def = other
+				break
+	if def != null:
+		_select(def)
+		UiOverlay.focus(_nodes[def.id])
+
+
+## Page -1 asks all of them. Null when the biomass reaches for nothing.
+func _cheapest_affordable(on_page: int) -> MutationDef:
+	var best: MutationDef = null
+	for def: MutationDef in MutationDefs.all():
+		var node: MutationNode = _nodes[def.id]
+		if node.state != MutationNode.State.AFFORDABLE:
+			continue
+		if on_page >= 0 and def.dish_required != on_page:
+			continue
+		if best == null or node.cost < _nodes[best.id].cost:
+			best = def
+	return best
 
 
 ## The demo never opens the second dish, so its nodes stay sealed there.
@@ -121,7 +211,11 @@ func _top_dish() -> int:
 
 
 func _center() -> Vector2:
-	return _web.size * 0.5 + Vector2(0.0, 16.0)
+	return _web.size * 0.5 + Vector2(TAB_ROOM * 0.5, 0.0)
+
+
+func _lens_radius() -> float:
+	return minf(_web.size.x - TAB_ROOM, _web.size.y) * 0.5 - 24.0
 
 
 func _wanted_unit() -> float:
@@ -129,12 +223,11 @@ func _wanted_unit() -> float:
 	for def: MutationDef in MutationDefs.all():
 		if _nodes[def.id].visible:
 			rings = maxf(rings, def.ring)
-	return minf(_web.size.x, _web.size.y - 40.0) / (2.0 * rings + 1.0)
+	return _lens_radius() / (rings + 0.72)
 
 
 func _spot(def: MutationDef) -> Vector2:
-	var angle: float = -PI * 0.5 + TAU * float(def.arm) / 5.0 + def.offset
-	return _center() + Vector2.RIGHT.rotated(angle) * def.ring * _unit
+	return _center() + def.place() * _unit
 
 
 ## Fits the known part of the web into the screen, the first nodes are big.
@@ -153,43 +246,92 @@ func _zoom_to(unit: float) -> void:
 
 
 func _place_nodes() -> void:
-	var scale_factor: float = clampf(_unit / 118.0, 0.6, 1.4)
+	var scale_factor: float = clampf(_unit / 118.0, 0.6, 1.5)
 	for def: MutationDef in MutationDefs.all():
 		var node: MutationNode = _nodes[def.id]
 		node.scale = Vector2.ONE * scale_factor
 		node.position = _spot(def) - node.size * 0.5
-	_web.queue_redraw()
+	_update_links()
 
 
-func _draw_links() -> void:
+func _update_links() -> void:
 	var levels: Dictionary[String, int] = SaveProfile.mutation_levels(Save.data)
-	var center: Vector2 = _center()
+	_web.center = _center()
+	_web.radius = _lens_radius()
+	_web.unit = _unit
+	_web.page = _page
+	_web.links.clear()
+	_web.forks = PackedVector2Array()
 	for def: MutationDef in MutationDefs.all():
 		if not _nodes[def.id].visible:
 			continue
-		var color: Color = Palette.arm(def.arm)
 		var owned: bool = MutationRules.level_of(levels, def.id) > 0
 		if def.links.is_empty():
-			_link(center, _spot(def), color, owned)
+			_add_link(_center(), def, owned)
 		for link: String in def.links:
-			if not _nodes[link].visible:
-				continue
-			var other: MutationDef = MutationDefs.by_id(link)
-			var both: bool = owned and MutationRules.level_of(levels, link) > 0
-			_link(_spot(other), _spot(def), color, both)
-	var unit: float = minf(_unit, 140.0)
-	_web.draw_circle(center, unit * 0.62, Color(Palette.MYCELIUM, 0.12), true, -1.0, true)
-	_web.draw_circle(center, unit * 0.4, Palette.MYCELIUM.darkened(0.5), true, -1.0, true)
-	_web.draw_arc(center, unit * 0.4, 0.0, TAU, 40, Palette.MYCELIUM_HOT, 4.0, true)
-	_web.draw_circle(center, unit * 0.14, Palette.MYCELIUM_HOT, true, -1.0, true)
+			if _nodes[link].visible:
+				var other: MutationDef = MutationDefs.by_id(link)
+				_add_link(_spot(other), def, owned and MutationRules.level_of(levels, link) > 0)
+		if def.is_fork() and def.offset < 0.0 and _nodes[def.id].is_known():
+			_web.forks.append(_spot(def))
+			_web.forks.append(_spot(MutationDefs.by_id(def.other_side)))
+	_web.queue_redraw()
 
 
-func _link(from: Vector2, to: Vector2, color: Color, alive: bool) -> void:
-	if alive:
-		_web.draw_line(from, to, Color(color, 0.25), 12.0, true)
-		_web.draw_line(from, to, color, 4.0, true)
-	else:
-		_web.draw_line(from, to, Color(Palette.OUTLINE, 0.9), 3.0, true)
+func _add_link(from: Vector2, def: MutationDef, alive: bool) -> void:
+	var link: WebStage.WebLink = WebStage.WebLink.new()
+	link.from = from
+	link.to = _spot(def)
+	link.color = Palette.arm(def.arm)
+	link.alive = alive
+	_web.links.append(link)
+
+
+func _build_tabs() -> void:
+	var column: VBoxContainer = VBoxContainer.new()
+	column.add_theme_constant_override("separation", 10)
+	column.position = Vector2(36.0, 196.0)
+	_content.add_child(column)
+	for index: int in DishDefs.DISH_COUNT:
+		var tab: PageTab = PageTab.new()
+		tab.name = "Page_%d" % index
+		tab.page = index
+		tab.pressed.connect(show_page.bind(index))
+		column.add_child(tab)
+		_tabs.append(tab)
+	_adapted = VBoxContainer.new()
+	_adapted.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_adapted.custom_minimum_size = Vector2(300.0, 0.0)
+	_adapted.anchor_top = 1.0
+	_adapted.anchor_bottom = 1.0
+	_adapted.offset_left = 40.0
+	_adapted.offset_bottom = -36.0
+	_adapted.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_content.add_child(_adapted)
+	_page_name = _label(_adapted, &"AccentLabel")
+	_adapted_text = _label(_adapted, &"DimLabel")
+	_adapted_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_adapted_bar = Vial.new()
+	_adapted_bar.custom_minimum_size = Vector2(0.0, 30.0)
+	_adapted.add_child(_adapted_bar)
+
+
+## Pages, their news and how used the colony is to the gel of this one.
+func _show_pages() -> void:
+	for tab: PageTab in _tabs:
+		tab.show_state(
+			tab.page == _page, _cheapest_affordable(tab.page) != null, tab.page > _top_dish()
+		)
+	var color: Color = Palette.mycelium(_page)
+	_page_name.text = tr("WEB_PAGE_%d" % _page)
+	_page_name.add_theme_color_override("font_color", color)
+	var levels: Dictionary[String, int] = SaveProfile.mutation_levels(Save.data)
+	var share: float = MutationRules.adaptation(levels, _page)
+	_adapted_text.visible = _page > 0
+	_adapted_bar.visible = _page > 0
+	_adapted_text.text = tr("WEB_ADAPTED").format({"share": roundi(share * 100.0)})
+	_adapted_bar.value = share
+	_adapted_bar.color = color
 
 
 func _build_header() -> void:
@@ -209,13 +351,13 @@ func _build_header() -> void:
 
 
 func _build_detail() -> void:
-	var panel: PanelContainer = PanelContainer.new()
-	panel.custom_minimum_size = Vector2(DETAIL_WIDTH, 0.0)
+	var panel: PanelContainer = InstrumentPanel.new()
+	panel.custom_minimum_size = Vector2(_detail_width, 0.0)
 	_content.add_child(panel)
 	panel.anchor_left = 1.0
 	panel.anchor_right = 1.0
 	panel.anchor_bottom = 1.0
-	panel.offset_left = -DETAIL_WIDTH - 40.0
+	panel.offset_left = -_detail_width - 40.0
 	panel.offset_right = -40.0
 	panel.offset_top = 40.0
 	panel.offset_bottom = -40.0
@@ -226,17 +368,22 @@ func _build_detail() -> void:
 	_arm = _label(column, &"SectionLabel")
 	_arm.uppercase = true
 	_title = _label(column, &"AccentLabel")
-	_title.add_theme_font_size_override("font_size", 40)
+	_title.add_theme_font_size_override("font_size", 46 if Mobile.is_phone() else 40)
 	_title.add_theme_color_override("font_color", Palette.TEXT)
 	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_badge = PanelContainer.new()
 	_badge.theme_type_variation = &"BadgePanel"
 	_badge.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	column.add_child(_badge)
-	_label(_badge, &"SectionLabel").text = tr("WEB_RULE_BADGE")
+	_badge_text = _label(_badge, &"SectionLabel")
+	_picture = Control.new()
+	_picture.custom_minimum_size = Vector2(0.0, 130.0 if Mobile.is_phone() else 190.0)
+	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_picture.draw.connect(_draw_picture)
+	column.add_child(_picture)
 	_description = _label(column, &"Label")
 	_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_description.custom_minimum_size = Vector2(DETAIL_WIDTH - 100.0, 150.0)
+	_description.custom_minimum_size = Vector2(_detail_width - 100.0, 150.0)
 	_level = _label(column, &"DimLabel")
 	_effect = _label(column, &"ValueLabel")
 	var spacer: Control = Control.new()
@@ -247,16 +394,20 @@ func _build_detail() -> void:
 	_buy.name = "Buy"
 	_buy.text = "WEB_BUY"
 	_buy.custom_minimum_size = Vector2(0.0, 76.0)
+	PhonePage.touch(_buy)
 	_buy.pressed.connect(_on_buy_pressed)
 	column.add_child(_buy)
 	_grow = Button.new()
 	_grow.name = "Grow"
 	_grow.text = "WEB_GROW"
 	_grow.custom_minimum_size = Vector2(0.0, 84.0)
+	PhonePage.touch(_grow)
 	_grow.pressed.connect(close)
 	column.add_child(_grow)
 	var hints: HintBar = HintBar.new()
-	hints.set_hints([&"ui_accept", &"ui_cancel"], ["HINT_BUY", "HINT_GROW"])
+	hints.set_hints(
+		[&"ui_accept", &"page_next", &"ui_cancel"], ["HINT_BUY", "HINT_PAGE", "HINT_GROW"]
+	)
 	column.add_child(hints)
 
 
@@ -266,6 +417,9 @@ func _label(parent: Control, variation: StringName) -> Label:
 		label.theme_type_variation = variation
 	label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	parent.add_child(label)
+	if Mobile.is_phone():
+		var font_size: int = label.get_theme_font_size("font_size")
+		label.add_theme_font_size_override("font_size", roundi(float(font_size) * 1.25))
 	return label
 
 
@@ -275,6 +429,8 @@ func _state_of(def: MutationDef, levels: Dictionary[String, int], bank: int) -> 
 		return MutationNode.State.MAXED
 	if _top_dish() < def.dish_required:
 		return MutationNode.State.LOCKED
+	if MutationRules.is_blocked(def, levels):
+		return MutationNode.State.RESTING
 	if not MutationRules.is_reachable(def, levels):
 		return MutationNode.State.HIDDEN
 	if bank >= MutationRules.cost_of(def, owned):
@@ -294,14 +450,17 @@ func _refresh() -> void:
 	for def: MutationDef in MutationDefs.all():
 		_nodes[def.id].visible = _is_shown(def)
 	_fit_web()
+	_show_pages()
 	if _selected == null:
-		_selected = MutationDefs.all()[0]
+		_selected = _first_of_page()
 	_show_detail()
 
 
 ## Known nodes, and as bare dots the ones right behind them. The rest of the web stays out
 ## of sight until it matters.
 func _is_shown(def: MutationDef) -> bool:
+	if def.dish_required != _page:
+		return false
 	if _nodes[def.id].is_known():
 		return true
 	if _nodes[def.id].state == MutationNode.State.LOCKED:
@@ -327,13 +486,20 @@ func _show_detail() -> void:
 	_buy.disabled = not can_buy
 	_buy.theme_type_variation = &"PrimaryButton" if can_buy else &""
 	_grow.theme_type_variation = &"" if can_buy else &"PrimaryButton"
+	_picture.queue_redraw()
 	_badge.visible = false
 	_effect.text = ""
 	_cost.text = ""
 	_title.text = tr(def.name_key())
 	_description.text = tr(def.description_key())
 	_badge.visible = def.is_rule()
+	_badge_text.text = tr("WEB_FORK_BADGE" if def.is_fork() else "WEB_RULE_BADGE")
+	_buy.text = "WEB_BUY"
 	_level.text = tr("WEB_LEVEL").format({"level": node.level, "max": def.max_level})
+	if def.is_fork():
+		_show_fork(def, node, color)
+		if node.state == MutationNode.State.RESTING or node.level > 0:
+			return
 	if not def.is_rule():
 		var now: String = MutationRules.effect_text(def, node.level)
 		var next: String = MutationRules.effect_text(def, mini(node.level + 1, def.max_level))
@@ -350,6 +516,52 @@ func _show_detail() -> void:
 	_cost.add_theme_color_override(
 		"font_color", Palette.nutrient() if can_buy else Palette.negative()
 	)
+
+
+## The chosen node large on a glass slide.
+func _draw_picture() -> void:
+	if _selected == null:
+		return
+	var color: Color = Palette.arm(_selected.arm)
+	var slide: StyleBoxFlat = StyleBoxFlat.new()
+	slide.bg_color = Palette.agar(_page).darkened(0.35)
+	slide.border_color = Color(Palette.glass(_page), 0.35)
+	slide.set_border_width_all(2)
+	slide.set_corner_radius_all(12)
+	var room: Rect2 = Rect2(Vector2.ZERO, _picture.size)
+	_picture.draw_style_box(slide, room)
+	var middle: Vector2 = room.get_center()
+	for halo: int in 4:
+		var reach: float = room.size.y * (0.44 - 0.07 * float(halo))
+		_picture.draw_circle(middle, reach, Color(color, 0.06), true, -1.0, true)
+	MutationIcons.draw(_picture, _selected.id, middle, room.size.y * 0.27, color.lightened(0.25))
+	var glint: Color = Color(1.0, 1.0, 1.0, 0.06)
+	var from: float = room.size.x * 0.06
+	_picture.draw_colored_polygon(
+		PackedVector2Array(
+			[
+				Vector2(from, 4.0),
+				Vector2(from + 70.0, 4.0),
+				Vector2(from + 10.0, room.size.y - 4.0),
+				Vector2(from - 20.0, room.size.y - 4.0)
+			]
+		),
+		glint
+	)
+
+
+## A fork says what the other side is, and a resting side offers the turn.
+func _show_fork(def: MutationDef, node: MutationNode, color: Color) -> void:
+	var other: MutationDef = MutationDefs.by_id(def.other_side)
+	_level.text = tr("WEB_FORK_OTHER").format({"name": tr(other.name_key())})
+	if node.level > 0:
+		_cost.text = tr("WEB_FORK_ACTIVE")
+		_cost.add_theme_color_override("font_color", color)
+	elif node.state == MutationNode.State.RESTING:
+		_cost.text = tr("WEB_TURN_FREE")
+		_cost.add_theme_color_override("font_color", Palette.TEXT)
+		_buy.text = "WEB_TURN"
+		_buy.disabled = false
 
 
 func _on_node_pressed(def: MutationDef) -> void:

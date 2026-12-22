@@ -1,12 +1,14 @@
 class_name MutationNode
 extends Button
 ## One node of the mutation web: a round (stat) or six sided (rule) button that draws its
-## arm color, a pictogram, level pips and its state.
+## arm color, an icon, level pips and its state. RESTING is the other side of a grown fork.
 
-enum State { HIDDEN, LOCKED, TOO_EXPENSIVE, AFFORDABLE, MAXED }
+enum State { HIDDEN, LOCKED, TOO_EXPENSIVE, AFFORDABLE, MAXED, RESTING }
 
 const NODE_SIZE: float = 92.0
 const PRICE_SIZE: int = 26
+## A fingertip hits a node also next to its rim.
+const TOUCH_REACH: float = 66.0
 
 var def: MutationDef
 var level: int = 0
@@ -58,6 +60,12 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
+func _has_point(point: Vector2) -> bool:
+	if Mobile.is_phone():
+		return point.distance_to(size * 0.5) < TOUCH_REACH
+	return Rect2(Vector2.ZERO, size).has_point(point)
+
+
 func _draw() -> void:
 	var center: Vector2 = size * 0.5
 	var radius: float = size.x * 0.4 * (1.0 + 0.25 * _joy * _joy)
@@ -67,40 +75,54 @@ func _draw() -> void:
 		draw_arc(center, radius * 0.28, 0.0, TAU, 24, Palette.OUTLINE_BRIGHT, 2.5, true)
 		return
 	var owned: bool = level > 0
-	var fill: Color = Palette.SURFACE_RAISED
+	var fill: Color = Palette.SURFACE_RAISED.darkened(0.25)
 	var edge: Color = Palette.OUTLINE
 	if owned:
-		fill = arm.darkened(0.62)
+		fill = arm.darkened(0.66)
 		edge = arm
 	elif state == State.AFFORDABLE:
+		fill = arm.darkened(0.8)
 		edge = arm.lerp(Color.WHITE, 0.25 + 0.25 * sin(_time * 4.0))
-	elif state == State.TOO_EXPENSIVE:
-		edge = arm.darkened(0.35)
-	var shape: PackedVector2Array = _shape(center, radius)
+	elif state == State.TOO_EXPENSIVE or state == State.RESTING:
+		edge = arm.darkened(0.45)
+	draw_colored_polygon(_shape(center + Vector2(3.0, 7.0), radius * 1.04), Color(0, 0, 0, 0.45))
 	if state == State.AFFORDABLE or state == State.MAXED:
-		draw_circle(center, radius * 1.25, Color(arm, 0.14), true, -1.0, true)
+		draw_circle(center, radius * 1.32, Color(arm, 0.1), true, -1.0, true)
+		draw_circle(center, radius * 1.18, Color(arm, 0.12), true, -1.0, true)
+	var shape: PackedVector2Array = _shape(center, radius)
 	draw_colored_polygon(shape, fill)
-	draw_polyline(shape + PackedVector2Array([shape[0]]), edge, 4.0 if owned else 3.0, true)
+	if owned:
+		draw_colored_polygon(
+			_shape(center - Vector2(0.0, radius * 0.1), radius * 0.8), arm.darkened(0.55)
+		)
+	draw_polyline(shape + PackedVector2Array([shape[0]]), edge, 5.0 if owned else 3.0, true)
+	draw_arc(center, radius * 0.86, PI * 1.12, PI * 1.6, 16, Color(1, 1, 1, 0.16), 3.0, true)
 	var ink: Color = Palette.TEXT if owned else arm.lerp(Palette.TEXT_DIM, 0.4)
-	_pictogram(center, radius * 0.5, ink)
+	if state == State.RESTING:
+		ink = arm.darkened(0.35)
+	MutationIcons.draw(self, def.id, center, radius * 0.52, ink)
 	_pips(center, radius, arm)
 	_price(center, radius)
 	if _joy > 0.0:
 		var reach: float = radius * lerpf(3.2, 1.2, _joy)
 		draw_arc(center, reach, 0.0, TAU, 48, Color(arm.lightened(0.4), _joy), 6.0, true)
+		for spark: int in 10:
+			var out: Vector2 = Vector2.RIGHT.rotated(TAU * float(spark) / 10.0 + 0.3)
+			var at: Vector2 = center + out * radius * lerpf(2.6, 1.0, _joy * _joy)
+			draw_circle(at, 6.0 * _joy, arm.lightened(0.6), true, -1.0, true)
 	if has_focus():
 		draw_arc(center, radius * 1.3, 0.0, TAU, 40, Color.WHITE, 4.0, true)
 
 
 func _price(center: Vector2, radius: float) -> void:
-	if cost <= 0:
+	if cost <= 0 or state == State.RESTING:
 		return
 	var font: Font = get_theme_font("font")
 	var text: String = str(cost)
 	var width: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, PRICE_SIZE).x
 	# Above the growth arm, because below its first node sits the spore.
 	var drop: float = radius * 1.3 + 24.0
-	if def.arm == MutationDef.Arm.GROWTH:
+	if def.arm == MutationDef.Arm.GROWTH and def.dish_required == 0:
 		drop = -radius * 1.3 - 6.0
 	var at: Vector2 = center + Vector2(-width * 0.5, drop)
 	var color: Color = Palette.nutrient() if state == State.AFFORDABLE else Palette.TEXT_DIM
@@ -128,33 +150,3 @@ func _pips(center: Vector2, radius: float, color: Color) -> void:
 		var at: Vector2 = center + Vector2.RIGHT.rotated(angle) * radius * 1.02
 		draw_circle(at, 7.0, Palette.BACKGROUND_DEEP, true, -1.0, true)
 		draw_circle(at, 5.0, color if pip < level else Palette.OUTLINE, true, -1.0, true)
-
-
-## A small drawing per arm, so the web reads without text.
-func _pictogram(center: Vector2, reach: float, ink: Color) -> void:
-	match def.arm:
-		MutationDef.Arm.GROWTH:
-			var foot: Vector2 = center + Vector2(0.0, reach)
-			draw_line(foot, center, ink, 4.0, true)
-			draw_line(center, center + Vector2(-reach * 0.8, -reach), ink, 4.0, true)
-			draw_line(center, center + Vector2(reach * 0.8, -reach), ink, 4.0, true)
-		MutationDef.Arm.FEEDING:
-			draw_circle(center, reach * 0.55, ink, true, -1.0, true)
-			draw_arc(center, reach, 0.0, TAU, 24, ink, 3.0, true)
-		MutationDef.Arm.SPORES:
-			for dot: int in 5:
-				var out: Vector2 = Vector2.UP.rotated(TAU * float(dot) / 5.0) * reach
-				draw_circle(center + out, reach * 0.24, ink, true, -1.0, true)
-			draw_circle(center, reach * 0.3, ink, true, -1.0, true)
-		MutationDef.Arm.WAR:
-			for spike: int in 4:
-				var out: Vector2 = Vector2.UP.rotated(TAU * float(spike) / 4.0 + PI / 4.0) * reach
-				draw_line(center - out, center + out, ink, 4.0, true)
-		MutationDef.Arm.CONTROL:
-			draw_arc(center, reach, 0.0, TAU, 24, ink, 3.0, true)
-			draw_line(
-				center - Vector2(reach * 1.3, 0.0), center + Vector2(reach * 1.3, 0.0), ink, 3.0
-			)
-			draw_line(
-				center - Vector2(0.0, reach * 1.3), center + Vector2(0.0, reach * 1.3), ink, 3.0
-			)

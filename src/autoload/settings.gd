@@ -62,6 +62,7 @@ func apply_all() -> void:
 	_apply_language()
 	_apply_bindings()
 	Juice.reduced_motion = data.reduced_motion
+	Juice.simple_effects = data.simple_effects
 	Palette.color_safe = data.color_safe_palette
 	Haptics.enabled = data.haptics
 	Events.setting_changed.emit(&"")
@@ -118,6 +119,12 @@ func set_reduced_motion(enabled: bool) -> void:
 func set_screen_shake(value: float) -> void:
 	data.screen_shake = clampf(value, 0.0, 1.0)
 	_changed(&"screen_shake")
+
+
+func set_simple_effects(enabled: bool) -> void:
+	data.simple_effects = enabled
+	Juice.simple_effects = enabled
+	_changed(&"simple_effects")
 
 
 func set_color_safe_palette(enabled: bool) -> void:

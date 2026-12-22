@@ -156,9 +156,22 @@ static func _panels(theme: Theme) -> void:
 	theme.set_type_variation("BadgePanel", "PanelContainer")
 	theme.set_stylebox("panel", "BadgePanel", badge)
 
-	var hud: StyleBoxFlat = _box(Color(Palette.SURFACE, 0.82), Color(Palette.OUTLINE, 0.9), 2)
-	hud.set_corner_radius_all(20)
-	hud.set_content_margin_all(28.0)
+	var hud: StyleBoxFlat = _box(Color("0b181a"), Color("29484a"), 2)
+	hud.border_width_top = 3
+	hud.border_width_bottom = 5
+	hud.set_corner_radius_all(22)
+	hud.set_content_margin_all(30.0)
+	hud.shadow_color = Color(0.0, 0.0, 0.0, 0.5)
+	hud.shadow_size = 22
+	hud.shadow_offset = Vector2(6.0, 12.0)
+	var readout: StyleBoxFlat = _box(Color("020708"), Color("16292b"), 2)
+	readout.set_corner_radius_all(10)
+	readout.content_margin_left = 18.0
+	readout.content_margin_right = 18.0
+	readout.content_margin_top = 0.0
+	readout.content_margin_bottom = 2.0
+	theme.set_type_variation("ReadoutPanel", "PanelContainer")
+	theme.set_stylebox("panel", "ReadoutPanel", readout)
 	theme.set_type_variation("HudPanel", "PanelContainer")
 	theme.set_stylebox("panel", "HudPanel", hud)
 

@@ -7,7 +7,13 @@ extends Control
 enum Mode { READY, RUNNING, TAKEOVER, SUMMARY }
 
 const PAD_SPEED: float = 80.0
-const TAKEOVER_SECONDS: float = 4.0
+const TAKEOVER_SECONDS: float = 5.6
+## From here on a press skips ahead to the stamp. Late enough that the clicks of the last
+## seconds of a run do not throw the celebration away.
+const TAKEOVER_SKIP_AFTER: float = 3.0
+const CRACK_FROM: float = 0.5
+## A stall of the computer must not swallow the celebration.
+const TAKEOVER_MAX_STEP: float = 0.1
 const SUMMARY_DELAY: float = 0.7
 
 var _sim: DishSim
@@ -23,6 +29,9 @@ var _pad_cursor: Vector2 = Vector2(DishGrid.CENTER, DishGrid.CENTER)
 var _pointer: Vector2 = Vector2(DishGrid.CENTER, DishGrid.CENTER)
 var _takeover_time: float = 0.0
 var _overgrowth: Overgrowth
+var _stage: TakeoverStage
+var _overrun: Overrun
+var _fruit_note: int = 0
 var _coach: RunCoach
 ## The next mark on the rim, moves on while the run plays.
 var _goal: float = 0.0
@@ -74,20 +83,11 @@ func _process(delta: float) -> void:
 		Mode.RUNNING:
 			_play(delta)
 		Mode.TAKEOVER:
-			_takeover_time += delta
-			var share: float = clampf(_takeover_time / TAKEOVER_SECONDS, 0.0, 1.0)
-			_view.takeover = share
-			for tick: int in _ticker.advance(delta):
-				_overgrowth.step(int((0.62 - share) * TAKEOVER_SECONDS * DishSim.TICKS_PER_SECOND))
-			if share > 0.4:
-				_hud.fade_banner()
-			_view.ticks_after = _overgrowth.tick - _sim.ticks
-			if not Juice.reduced_motion:
-				_shake.add_trauma(delta * 1.2 * (1.0 - share))
-			if share >= 1.0:
-				_show_summary()
+			_play_takeover(delta)
 	_shake.strength = Settings.data.screen_shake
 	_view.shake_offset = _shake.update(delta)
+	_backdrop.glow = maxf(_sim.grid.coverage() * 0.7, _view.takeover)
+	_place_backdrop()
 	Audio.set_growth(_sim.grid.coverage() if _mode == Mode.RUNNING else 0.0)
 	_hud.refresh(_sim, SaveProfile.biomass(Save.data))
 	_update_pointer()
@@ -98,9 +98,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		open_pause()
 		return
+	if _mode == Mode.TAKEOVER and event.is_action_pressed(&"action_primary"):
+		_skip_takeover()
 	if _mode != Mode.READY and _mode != Mode.RUNNING:
 		return
-	if event.is_action_pressed(&"action_primary"):
+	if event.is_action_pressed(&"page_prev") or event.is_action_pressed(&"page_next"):
+		_on_dish_step(-1 if event.is_action_pressed(&"page_prev") else 1)
+	elif event.is_action_pressed(&"action_primary"):
 		_use_pad()
 		_pointer_button(true, false)
 	elif event.is_action_released(&"action_primary"):
@@ -117,6 +121,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Mouse and touch land here: the scene root is the control under the dish.
 func _gui_input(event: InputEvent) -> void:
+	if _mode == Mode.TAKEOVER and event is InputEventMouseButton and event.is_pressed():
+		_skip_takeover()
 	if _mode != Mode.READY and _mode != Mode.RUNNING:
 		return
 	if event is InputEventMouseMotion:
@@ -218,6 +224,8 @@ func _new_run() -> void:
 	_was_consumed_before = SaveProfile.dish_consumed(Save.data, _dish)
 	_view.sim = _sim
 	_view.dimmed = 0.0
+	_view.scale = Vector2.ONE
+	_clear_stage()
 	_hud.visible = true
 	_mode = Mode.READY
 	_ticker.reset()
@@ -227,10 +235,14 @@ func _new_run() -> void:
 	_view.overlay.best = best
 	_goal = DishGoals.next_after(best)
 	_hud.set_run_info(_dish, SaveProfile.runs(Save.data) + 1, _goal, _max_dish() > 0)
+	_hud.set_dish_steps(_dish > 0, _dish < _max_dish())
 	_show_lessons()
 	_hud.set_ready_mode(true)
 	_hud.set_hint("HINT_DROP")
-	if tier > 0 and SaveProfile.mark_hint(Save.data, "news_%d_%d" % [_dish, tier]):
+	if (
+		(tier > 0 or _dish > DishDefs.DISH_AGAR)
+		and SaveProfile.mark_hint(Save.data, "news_%d_%d" % [_dish, tier])
+	):
 		Events.toast_requested.emit(DishDefs.tier_news_key(_dish, tier))
 
 
@@ -358,7 +370,13 @@ func _on_run_ended() -> void:
 		_shake.add_trauma(1.0)
 		HitStop.trigger(get_tree(), 0.12)
 		Audio.play_sfx(&"takeover")
-		_hud.show_banner("BANNER_CONSUMED", Palette.MYCELIUM_HOT)
+		_hud.step_back(true)
+		_stage = TakeoverStage.new()
+		_stage.view = _view
+		_stage.final = _dish == DishDefs.DISH_COUNT - 1
+		_stage.stamped.connect(_on_stamped)
+		_stage.fruited.connect(_on_fruited)
+		_view.add_child(_stage)
 		var middle: Vector2 = Vector2(DishGrid.CENTER, DishGrid.CENTER)
 		_view.overlay.add_sparks(middle, 160, Palette.mycelium_hot(_dish), 90.0)
 		return
@@ -368,6 +386,73 @@ func _on_run_ended() -> void:
 	await get_tree().create_timer(SUMMARY_DELAY, true, false, true).timeout
 	if not _leaving:
 		_show_summary()
+
+
+## The wave runs through the veins, the rest of the dish is grown over, the fruits come up
+## and the stamp comes down. The last dish cracks on top of it.
+func _play_takeover(delta: float) -> void:
+	var before: float = _view.takeover
+	_takeover_time += minf(delta, TAKEOVER_MAX_STEP)
+	var share: float = clampf(_takeover_time / TAKEOVER_SECONDS, 0.0, 1.0)
+	_view.takeover = share
+	for tick: int in _ticker.advance(delta):
+		_overgrowth.step(int((0.45 - share) * TAKEOVER_SECONDS * DishSim.TICKS_PER_SECOND))
+	_view.ticks_after = _overgrowth.tick - _sim.ticks
+	var plan_at: float = TakeoverStage.FIRST_FRUIT - 0.02
+	if before < plan_at and share >= plan_at:
+		_stage.plan(_sim)
+	if _stage.final:
+		_view.crack = smoothstep(CRACK_FROM, 0.95, share)
+		if before < CRACK_FROM and share >= CRACK_FROM:
+			Audio.play_sfx(&"glass")
+			_shake.add_trauma(0.9)
+	if not Juice.reduced_motion:
+		_shake.add_trauma(delta * 1.1 * maxf(0.7 - share, 0.0))
+		_view.pivot_offset = _view.size * 0.5
+		_view.scale = Vector2.ONE * (1.0 + 0.035 * smoothstep(0.0, 0.8, share))
+	if share >= 1.0:
+		_show_summary()
+
+
+func _skip_takeover() -> void:
+	if _takeover_time > TAKEOVER_SKIP_AFTER:
+		_takeover_time = maxf(_takeover_time, TAKEOVER_SECONDS * TakeoverStage.STAMP_AT)
+
+
+func _on_stamped() -> void:
+	_shake.add_trauma(0.7)
+	HitStop.trigger(get_tree(), 0.06)
+	Audio.play_sfx(&"stamp")
+
+
+## Every fruit is one more note of the scale the food plays.
+func _on_fruited(_at: Vector2) -> void:
+	_fruit_note += 1
+	Audio.play_sfx_pitched(&"fruit", RunFx.chain_pitch(1 + _fruit_note % 11) * 0.75)
+
+
+func _clear_stage() -> void:
+	_fruit_note = 0
+	if _stage != null:
+		_stage.queue_free()
+		_stage = null
+	if _overrun != null:
+		_overrun.queue_free()
+		_overrun = null
+
+
+func _dish_middle() -> Vector2:
+	var in_view: Vector2 = _view.dish_rect().get_center()
+	return get_global_transform().affine_inverse() * (_view.get_global_transform() * in_view)
+
+
+func _dish_radius() -> float:
+	return _view.dish_rect().size.x * 0.5
+
+
+func _place_backdrop() -> void:
+	if _mode != Mode.TAKEOVER:
+		_backdrop.place_dish(_dish_middle(), _dish_radius())
 
 
 func _report_to_platform() -> void:
@@ -383,6 +468,7 @@ func _report_to_platform() -> void:
 func _show_summary() -> void:
 	_mode = Mode.SUMMARY
 	_hud.hide_banner()
+	_hud.step_back(false)
 	_view.dimmed = 0.5
 	var summary: RunSummary = RunSummary.create(_result, _beaten)
 	summary.mutations_requested.connect(_after_summary.bind(true))
@@ -396,6 +482,11 @@ func _after_summary(to_mutations: bool) -> void:
 		ending.finished.connect(_after_ending)
 		_hud.visible = false
 		_view.dimmed = 0.0
+		_stage.show_stamp = false
+		if _dish == DishDefs.DISH_COUNT - 1 and _overrun == null:
+			_overrun = Overrun.create(_dish_middle(), _dish_radius(), size)
+			add_child(_overrun)
+			Audio.play_sfx(&"glass")
 		UiOverlay.open(_content, ending, self)
 		return
 	if to_mutations:

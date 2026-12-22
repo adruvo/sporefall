@@ -70,7 +70,7 @@ HUD_CHAIN,Chain x{chain},Reťaz x{chain}
 HUD_GOAL,Goal {goal}%,Cieľ {goal} %
 HUD_BIOMASS,Biomass,Biomasa
 HUD_TIME,Time,Čas
-HUD_COVERED,Dish covered,Pokrytie misky
+HUD_COVERED,Covered,Pokrytie
 HUD_ENERGY,Energy,Energia
 HUD_BURST,Spore burst,Výtrusy
 HUD_DISH_PREV,< Dish,< Miska
@@ -103,13 +103,11 @@ SUMMARY_KILLS,Rival colonies dissolved,Rozpustené cudzie kolónie
 SUMMARY_RECORD,Record,Rekord
 SUMMARY_MUTATIONS,Mutations,Mutácie
 SUMMARY_AGAIN,Next run,Ďalší beh
-END_KICKER,Dish consumed,Miska pohltená
+END_KICKER,Dish {dish} of {count} consumed,Miska {dish} z {count} pohltená
 END_KICKER_DEMO,End of the demo,Koniec dema
-END_TITLE,Nothing left but you,"Nezostalo nič, len ty"
-END_TEXT_DEMO,"The first dish is yours. Four more wait in the full game: a UV chamber, stranger rivals, forty more mutations and a way out of the lab. Your progress carries over.","Prvá miska je tvoja. V plnej hre čakajú ďalšie štyri: UV komora, čudnejší súperi, štyridsať ďalších mutácií a cesta von z laboratória. Tvoj postup sa prenesie."
-END_TEXT_NEXT,The lab moved you to the UV chamber. A lamp sweeps the dish and burns what it touches. New mutations have awakened.,"Laboratórium ťa presunulo do UV komory. Lampa krúži nad miskou a spáli, čoho sa dotkne. Prebudili sa nové mutácie."
+END_TEXT_DEMO,"The first dish is yours. Five more wait in the full game: a UV chamber, ice, a current, a virus and a way out of the lab. Your progress carries over.","Prvá miska je tvoja. V plnej hre čaká ďalších päť: UV komora, ľad, prúd, vírus a cesta von z laboratória. Tvoj postup sa prenesie."
 END_WISHLIST,Wishlist the full game,Pridať plnú hru na zoznam želaní
-END_NEXT_DISH,Enter the UV chamber,Vstúpiť do UV komory
+END_NEXT_DISH,To the next dish,Na ďalšiu misku
 END_KEEP_GROWING,Keep growing,Rásť ďalej
 TOAST_STORE_SOON,The store page opens here once it is live.,"Stránka v obchode sa tu otvorí, keď bude spustená."
 WEB_TITLE,Mutations,Mutácie
@@ -135,7 +133,7 @@ NEWS_0_2,"New: a grey disc that kills your growth, and a sugar crystal.","Nové:
 NEWS_0_3,"The lab doubles down: two rivals, two antibiotic discs.","Laboratórium pritvrdilo: dvaja súperi, dva antibiotické disky."
 NEWS_0_4,Full containment: three aggressive rival cultures.,Úplná izolácia: tri agresívne cudzie kultúry.
 NEWS_1_0,The UV chamber. The plates throw a shadow the lamp cannot reach.,UV komora. Za platňami je tieň a tam lampa nedosiahne.
-NEWS_1_1,Sun blooms. They open only in the light: grow over them and wait for the lamp.,"Slnečné kvety. Otvoria sa iba vo svetle: obrasť ich a počkaj na lampu."
+NEWS_1_1,Sun blooms. They open only in the light: grow over them and wait for the lamp.,Slnečné kvety. Otvoria sa iba vo svetle: obrasť ich a počkaj na lampu.
 NEWS_1_2,Flash marks. Burst the marked patch before it is scorched and it throws extra spores.,Značky záblesku. Rozprskni označené miesto skôr než zhorí a vyletí viac výtrusov.
 NEWS_1_3,Light fed rivals. They rush while the lamp is on them and rest in the dark.,Svetlom živení súperi. Pod lampou sa ženú a v tme odpočívajú.
 NEWS_1_4,A second lamp. The dark now comes in two halves.,Druhá lampa. Tma má odteraz dve polovice.
@@ -213,5 +211,136 @@ MUT_CAPACITOR_NAME,Capacitor,Kondenzátor
 MUT_CAPACITOR_DESC,A flash that hits the colony charges it: full energy and a surge.,"Záblesk, ktorý zasiahne kolóniu, ju nabije: plná energia a príval."
 MUT_LENS_NAME,Biofilm lens,Biofilmová šošovka
 MUT_LENS_DESC,Your film bends the light away. Every lamp beam gets narrower.,Tvoj film ohýba svetlo preč. Lúč každej lampy sa zúži.
-END_TITLE_UV,You drink the light,Piješ svetlo
-END_TEXT_UV,The chamber is dark and the lamps are overgrown. Somewhere a door to a cold room stands open. That dish is still growing and comes in a later build.,"V komore je tma a lampy zarástli. Niekde ostali otvorené dvere do chladnej miestnosti. Tá miska ešte rastie a príde v ďalšej verzii."
+DISH_NAME_2,Dish 3 - Cold room,Miska 3 - Chladná miestnosť
+DISH_NAME_3,Dish 4 - Bioreactor,Miska 4 - Bioreaktor
+DISH_NAME_4,Dish 5 - Blood agar,Miska 5 - Krvný agar
+DISH_NAME_5,Dish 6 - The lab,Miska 6 - Laboratórium
+NEWS_2_0,The cold room. Growth crawls in the cold and runs where the coil is warm. The warmth moves on.,"Chladná miestnosť. V zime sa rast vlečie, pri teplej špirále uteká. Teplo sa sťahuje ďalej."
+NEWS_2_1,Ice creeps in from the rim and buries what it reaches. A burst next to it shatters it.,"Od okraja sa plazí ľad a pochová, čo dosiahne. Rozprsknutie vedľa neho ho rozbije."
+NEWS_2_2,The ice grows faster. Old crystals melt when the coil comes round.,"Ľad rastie rýchlejšie. Staré kryštály sa roztopia, keď príde teplo."
+NEWS_2_3,"The lab saves power: smaller warm circles, two rivals.","Laboratórium šetrí prúd: menšie teplé kruhy, dvaja súperi."
+NEWS_2_4,Deep freeze. Frost comes from every side.,Hlboký mráz. Námraza ide zo všetkých strán.
+NEWS_3_0,"The bioreactor. The liquid turns and carries tips, spores and food. Swimmers graze: swipe across them.","Bioreaktor. Kvapalina sa točí a nesie hroty, výtrusy aj potravu. Plávajúce baktérie spásajú porast: prešvihni ich."
+NEWS_3_1,The pump runs faster. A line from the middle to the rim catches the food.,Čerpadlo zrýchlilo. Pás od stredu k okraju pochytá potravu.
+NEWS_3_2,More swimmers come in through the inlet.,Prítokom prichádza viac plávajúcich baktérií.
+NEWS_3_3,"A whole swarm, and two rivals that hold their ground.","Celý roj a dvaja súperi, ktorí držia svoje miesto."
+NEWS_3_4,The pump turns around every few seconds.,Čerpadlo každých pár sekúnd otočí smer.
+NEWS_4_0,"Blood agar. The needle marks a spot, then a virus runs through your growth. Cut around it or burst the mark.",Krvný agar. Ihla označí miesto a porastom sa rozbehne vírus. Odrež ho dookola alebo značku rozprskni.
+NEWS_4_1,"A cut closes with a scab. Nothing crosses it for a while, the virus neither.","Rez sa uzavrie chrastou. Chvíľu cez ňu neprejde nič, ani vírus."
+NEWS_4_2,A stronger strain. It runs farther before it dies.,"Silnejší kmeň. Kým zanikne, zabehne ďalej."
+NEWS_4_3,"The needle comes more often, and two rivals wait for the gaps.",Ihla prichádza častejšie a dvaja súperi čakajú na medzery.
+NEWS_4_4,The last strain. Keep the colony in pieces it can lose.,"Posledný kmeň. Drž kolóniu v častiach, ktoré môže stratiť."
+NEWS_5_0,"The lab. Lamp, cooling and injector work at once. Grow over a socket at the rim and its machine is dead.","Laboratórium. Lampa, chladenie aj injektor idú naraz. Prerasť zásuvku na okraji a jej stroj je mŕtvy."
+NEWS_5_1,They turned everything up. Which machine hurts you most?,Všetko pridali na výkone. Ktorý stroj ti škodí najviac?
+NEWS_5_2,Two rivals guard the way to the sockets.,Cestu k zásuvkám strážia dvaja súperi.
+NEWS_5_3,Flashes again. The lamp has the shortest patience.,Znova záblesky. Lampa má najmenej trpezlivosti.
+NEWS_5_4,Everything they have left. The door is right behind the glass.,"Všetko, čo im ostalo. Dvere sú hneď za sklom."
+END_TITLE_0,Nothing left but you,"Nezostalo nič, len ty"
+END_TEXT_0,The lab moved you to the UV chamber. A lamp sweeps the dish and burns what it touches. New mutations have awakened.,"Laboratórium ťa presunulo do UV komory. Lampa krúži nad miskou a spáli, čoho sa dotkne. Prebudili sa nové mutácie."
+END_TITLE_1,You drink the light,Piješ svetlo
+END_TEXT_1,"The lamps are overgrown. They carry you to the cold room, where nothing is supposed to grow. The new gel is strange ground: its own mutations get you used to it.","Lampy zarástli. Odnesú ťa do chladnej miestnosti, kde nemá rásť nič. Nový gél je cudzia pôda: zvykneš si na ňu jej vlastnými mutáciami."
+END_TITLE_2,The ice remembers you,Ľad si ťa pamätá
+END_TEXT_2,"You broke the frost from below. Next is the bioreactor, where the ground itself is in motion and small teeth swim in it.","Mráz praskol zospodu. Ďalej je bioreaktor, kde sa hýbe samotná pôda a plávajú v nej malé zuby."
+END_TITLE_3,The pump runs for you,Čerpadlo beží pre teba
+END_TEXT_3,The current feeds you now. Someone in a white coat is getting nervous and opens a drawer with needles. Blood agar.,Prúd teraz kŕmi teba. Niekto v bielom plášti znervóznel a otvára zásuvku s ihlami. Krvný agar.
+END_TITLE_4,Their cure is part of you,Ich liek je súčasť teba
+END_TEXT_4,"The virus ran out of colony before the colony ran out of ideas. Only one dish is left, on the bench beside the door. They switch everything on.","Vírusu došla kolónia skôr než kolónii nápady. Ostala jediná miska, na stole pri dverách. Zapínajú všetko naraz."
+END_KICKER_FINAL,The end,Koniec
+END_TITLE_5,The door was never locked,Dvere neboli nikdy zamknuté
+END_TEXT_5,"The glass gave way first, then the bench, then the lab. In the morning there is a green light under the door and nobody comes to turn it off. Outside it has started to rain.","Najprv povolilo sklo, potom stôl a potom laboratórium. Ráno sa pod dverami zelene svieti a nikto to nejde zhasnúť. Vonku začalo pršať."
+END_STATS,{runs} runs   {biomass} biomass   {mutations} mutations,Behy: {runs}   Biomasa: {biomass}   Mutácie: {mutations}
+END_CREDITS,Credits,Autori
+MENU_CREDITS,Credits,Autori
+MENU_WISHLIST,Wishlist,Do zoznamu želaní
+DEMO_STORE_LATER,The store page is not open yet.,Stránka v obchode ešte nie je otvorená.
+HINT_SCROLL,Scroll,Posúvať
+CREDITS_MADE,A game by,Hru vytvorilo
+CREDITS_MADE_TEXT,Adruvo,Adruvo
+CREDITS_CODE,"Design, code, graphics and sound","Dizajn, kód, grafika a zvuk"
+CREDITS_CODE_TEXT,Everything you see and hear is made in code for this game.,"Všetko, čo vidíš a počuješ, vzniklo v kóde pre túto hru."
+CREDITS_ENGINE,Engine,Engine
+CREDITS_ENGINE_TEXT,"Made with Godot Engine, MIT license. Copyright (c) 2014-present Godot Engine contributors. Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur.","Vytvorené v Godot Engine, licencia MIT. Copyright (c) 2014-present Godot Engine contributors. Copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur."
+CREDITS_FONTS,Fonts,Písma
+CREDITS_FONTS_TEXT,"Unbounded and Outfit, SIL Open Font License 1.1.","Unbounded a Outfit, SIL Open Font License 1.1."
+CREDITS_THANKS,Thank you,Ďakujeme
+CREDITS_THANKS_TEXT,To everyone who let something grow in the fridge for a little too long.,"Každému, komu v chladničke niečo rástlo o trochu dlhšie, než malo."
+SETTINGS_SIMPLE_EFFECTS,Simple graphics,Jednoduchá grafika
+WEB_PAGE_0,Colony,Kolónia
+WEB_PAGE_1,UV chamber,UV komora
+WEB_PAGE_2,Cold room,Chlad
+WEB_PAGE_3,Bioreactor,Bioreaktor
+WEB_PAGE_4,Blood agar,Krvný agar
+WEB_PAGE_5,The lab,Laboratórium
+WEB_ADAPTED,Used to this gel: {share}%,Zvyknutá na tento gél: {share}%
+WEB_FORK_BADGE,One or the other,Jedno alebo druhé
+WEB_FORK_ACTIVE,This side is growing,Táto strana rastie
+WEB_FORK_OTHER,Other side: {name},Druhá strana: {name}
+WEB_TURN,Switch to this side,Prepnúť na túto stranu
+WEB_TURN_FREE,"Free, any time between runs","Zadarmo, kedykoľvek medzi behmi"
+HINT_PAGE,Page,Strana
+HINT_DISH,Dish,Miska
+TAKEOVER_STAMP,Consumed,Pohltená
+TAKEOVER_FINAL,Free,Voľná
+FX_CURED,Stopped!,Zastavený!
+FX_LINE,Power cut!,Bez prúdu!
+FX_SHATTER,Shattered,Rozbitý
+MUT_RUNNER_NAME,Runner,Bežec
+MUT_RUNNER_DESC,Tips run a third faster and last longer. The mat behind them thickens a quarter slower.,Hroty bežia o tretinu rýchlejšie a vydržia dlhšie. Porast za nimi hustne o štvrtinu pomalšie.
+MUT_CUSHION_NAME,Cushion,Vankúš
+MUT_CUSHION_DESC,The mat thickens 40% faster. Tips are fewer and slower.,Porast hustne o 40 % rýchlejšie. Hrotov je menej a sú pomalšie.
+MUT_HOARDER_NAME,Hoarder,Škrečok
+MUT_HOARDER_DESC,"Food pays half again as much, but nothing sprouts from it.","Potrava dá o polovicu viac, ale nič z nej nevyrazí."
+MUT_GLUTTON_NAME,Glutton,Pažravec
+MUT_GLUTTON_DESC,"Food pays a third less, but every bite starts a short surge.","Potrava dá o tretinu menej, ale každé sústo spustí krátky príval."
+MUT_MORTAR_NAME,Mortar,Mažiar
+MUT_MORTAR_DESC,"A burst throws one heavy spore at the worst thing in reach. It breaks discs, ice and rivals and lands as a big patch.","Rozprsknutie vystrelí jeden ťažký výtrus na najhoršiu vec v dosahu. Rozbije disky, ľad aj súperov a dopadne ako veľký trs."
+MUT_CLOUD_NAME,Cloud,Oblak
+MUT_CLOUD_DESC,Twice as many spores that fly half as far and land as smaller patches.,"Dvojnásobok výtrusov, doletia do polovice a dopadnú ako menšie trsy."
+MUT_PARASITE_NAME,Parasite,Parazit
+MUT_PARASITE_DESC,"You eat rivals twice as fast and gain energy from them, but they bite twice as hard.","Súperov žerieš dvakrát rýchlejšie a dávajú ti energiu, ale hryzú dvakrát silnejšie."
+MUT_FORTRESS_NAME,Fortress,Pevnosť
+MUT_FORTRESS_DESC,"Bites, swimmers and the virus hardly get through. You eat rivals much slower.","Uhryznutia, plávajúce baktérie ani vírus skoro neprejdú. Súperov žerieš oveľa pomalšie."
+MUT_SHEPHERD_NAME,Shepherd,Pastier
+MUT_SHEPHERD_DESC,Pulling costs half and reaches the whole dish. Surges are half as long.,Ťahanie stojí polovicu a dosiahne po celej miske. Prívaly sú o polovicu kratšie.
+MUT_REAPER_NAME,Reaper,Žnec
+MUT_REAPER_DESC,The blade is twice as wide and surges last longer. Pulling costs half again as much.,Čepeľ je dvakrát širšia a prívaly trvajú dlhšie. Ťahanie stojí o polovicu viac.
+MUT_ANTIFREEZE_NAME,Antifreeze,Nemrznúca šťava
+MUT_ANTIFREEZE_DESC,The cold slows growth less.,Zima spomaľuje rast menej.
+MUT_EMBER_NAME,Ember,Uhlík
+MUT_EMBER_DESC,Your own warmth widens every warm circle.,Vlastné teplo rozšíri každý teplý kruh.
+MUT_ICEBREAKER_NAME,Icebreaker,Ľadoborec
+MUT_ICEBREAKER_DESC,A burst shatters ice farther away.,Rozprsknutie rozbije ľad vo väčšej diaľke.
+MUT_FURNACE_NAME,Furnace,Pec
+MUT_FURNACE_DESC,"During a surge the colony does not feel the cold, and the mat melts the ice it touches.","Počas prívalu kolónia necíti zimu a porast topí ľad, ktorého sa dotýka."
+MUT_OLDWOOD_NAME,Old wood,Staré drevo
+MUT_OLDWOOD_DESC,Growth older than five seconds can no longer be buried by ice.,Porast starší než päť sekúnd už ľad nepochová.
+MUT_ANCHOR_NAME,Anchor,Kotva
+MUT_ANCHOR_DESC,The current carries your tips less.,Prúd unáša tvoje hroty menej.
+MUT_MUCUS_NAME,Mucus,Sliz
+MUT_MUCUS_DESC,Swimmers bite smaller holes into the mat.,Plávajúce baktérie vyhryzú do porastu menej.
+MUT_STICKY_NAME,Sticky hyphae,Lepkavé hýfy
+MUT_STICKY_DESC,Food that drifts close by sticks to you.,"Potrava, ktorá pláva blízko, sa na teba prilepí."
+MUT_SLIPSTREAM_NAME,Slipstream,Po prúde
+MUT_SLIPSTREAM_DESC,Tips that grow with the current run much faster.,"Hroty, ktoré rastú po prúde, bežia oveľa rýchlejšie."
+MUT_BARBS_NAME,Barbs,Ostne
+MUT_BARBS_DESC,Every swimmer you kill bursts into two spores.,Z každej zabitej plávajúcej baktérie vyletia dva výtrusy.
+MUT_SEPTA_NAME,Septa,Priehradky
+MUT_SEPTA_DESC,Walls between the cells hold the virus up at every step.,Steny medzi bunkami zdržia vírus na každom kroku.
+MUT_SCAB_NAME,Thick scab,Hrubá chrasta
+MUT_SCAB_DESC,A cut stays closed for longer.,Rez ostane uzavretý dlhšie.
+MUT_MEMORY_NAME,Immune memory,Imunitná pamäť
+MUT_MEMORY_DESC,"Where the virus once killed, it never can again.","Kde vírus raz zabíjal, tam už nikdy nemôže."
+MUT_APOPTOSIS_NAME,Apoptosis,Apoptóza
+MUT_APOPTOSIS_DESC,Sick cells give back energy and biomass when they die.,Choré bunky pri zániku vrátia energiu a biomasu.
+MUT_FEVER_NAME,Fever,Horúčka
+MUT_FEVER_DESC,"While a virus runs, the whole colony grows 40% faster.","Kým vírus beží, celá kolónia rastie o 40 % rýchlejšie."
+MUT_CORROSION_NAME,Corrosion,Korózia
+MUT_CORROSION_DESC,You eat through a power line faster.,Káblom sa prežerieš rýchlejšie.
+MUT_ADRENALINE_NAME,Adrenaline,Adrenalín
+MUT_ADRENALINE_DESC,Every machine you kill gives you more time.,Každý zničený stroj ti pridá čas.
+MUT_LEGION_NAME,Legion,Légia
+MUT_LEGION_DESC,A machine that dies throws ten spores across the dish.,Zničený stroj rozhodí po miske desať výtrusov.
+HINT_SWIMMER,Swipe across a swimmer before it eats your mat,"Prešvihni plávajúcu baktériu skôr, než ti spasie porast"
+HINT_NEEDLE,Tap the mark before the needle lands,"Ťukni na značku skôr, než dopadne ihla"
+HINT_ICE,Tap your growth beside the ice: it shatters,Ťukni na porast vedľa ľadu a rozbije sa
+HINT_SOCKET,Grow over a socket at the rim: its machine dies,Prerasť zásuvku na okraji a jej stroj zhasne

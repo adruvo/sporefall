@@ -22,6 +22,7 @@ func test_defaults() -> void:
 	assert_float(data.ui_scale).is_equal(1.0)
 	assert_str(data.language).is_equal("")
 	assert_bool(data.reduced_motion).is_false()
+	assert_bool(data.simple_effects).is_false()
 	assert_float(data.screen_shake).is_equal(1.0)
 	assert_bool(data.color_safe_palette).is_false()
 	assert_int(data.window_mode).is_equal(SettingsData.WindowMode.WINDOWED)
@@ -43,6 +44,7 @@ func test_round_trip_of_every_value() -> void:
 	data.ui_scale = 1.25
 	data.language = "sk"
 	data.reduced_motion = true
+	data.simple_effects = true
 	data.screen_shake = 0.25
 	data.color_safe_palette = true
 	assert_int(data.save_to(_path)).is_equal(OK)
@@ -56,6 +58,7 @@ func test_round_trip_of_every_value() -> void:
 	assert_float(loaded.ui_scale).is_equal_approx(1.25, 0.0001)
 	assert_str(loaded.language).is_equal("sk")
 	assert_bool(loaded.reduced_motion).is_true()
+	assert_bool(loaded.simple_effects).is_true()
 	assert_float(loaded.screen_shake).is_equal_approx(0.25, 0.0001)
 	assert_bool(loaded.color_safe_palette).is_true()
 

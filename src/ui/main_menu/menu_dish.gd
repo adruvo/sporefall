@@ -34,6 +34,18 @@ func _ready() -> void:
 	_restart()
 
 
+func dish_middle() -> Vector2:
+	return position + _view.dish_rect().get_center()
+
+
+func dish_radius() -> float:
+	return _view.dish_rect().size.x * 0.5
+
+
+func coverage() -> float:
+	return _sim.grid.coverage()
+
+
 func _process(delta: float) -> void:
 	if _sim.phase == DishSim.Phase.ENDED:
 		_rest += delta

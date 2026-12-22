@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Sporefall"
-config/version="0.1.0"
+config/version="0.5.0"
 run/main_scene="res://src/ui/main_menu/main_menu.tscn"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Sporefall"
@@ -99,6 +99,14 @@ action_primary={
 action_secondary={
 "deadzone": 0.3,
 "events": [Object(InputEventKey,"physical_keycode":4194325), Object(InputEventJoypadButton,"button_index":2)]
+}
+page_prev={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":81), Object(InputEventJoypadButton,"button_index":9)]
+}
+page_next={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":69), Object(InputEventJoypadButton,"button_index":10)]
 }
 pause={
 "deadzone": 0.3,

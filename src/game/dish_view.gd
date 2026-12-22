@@ -9,6 +9,9 @@ const SHADER: Shader = preload("res://src/game/dish.gdshader")
 const QUAD_SCALE: float = 1.06
 const PULSE_SPEED: float = 3.2
 const MAX_SHADOWS: int = 4
+const MAX_COILS: int = 3
+## How fast the drawn current turns for one cell per tick of the real one.
+const SWIRL_SPEED: float = 1.3
 
 var sim: DishSim:
 	set = set_sim
@@ -16,6 +19,8 @@ var shake_offset: Vector2 = Vector2.ZERO
 ## 0 to 1, the wave of light when the dish is consumed.
 var takeover: float = 0.0
 var dimmed: float = 0.0
+## 0 to 1, the glass of the last dish breaks.
+var crack: float = 0.0
 ## Ticks of growth after the run ended, so the overgrowth ages like the rest.
 var ticks_after: int = 0
 var overlay: DishOverlay
@@ -29,14 +34,15 @@ var _texture_b: ImageTexture
 var _time: float = 0.0
 var _pulse: float = 0.0
 var _surge: float = 0.0
+var _swirl: float = 0.0
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_material = ShaderMaterial.new()
 	_material.shader = SHADER
-	_material.set_shader_parameter("noise_tex", _make_noise(0.02, 3))
-	_material.set_shader_parameter("fiber_tex", _make_noise(0.09, 2))
+	_material.set_shader_parameter("noise_tex", make_noise(0.02, 3))
+	_material.set_shader_parameter("fiber_tex", make_noise(0.09, 2))
 	_surface = ColorRect.new()
 	_surface.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_surface.material = _material
@@ -45,6 +51,10 @@ func _ready() -> void:
 	chamber.view = self
 	chamber.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(chamber)
+	var hazards: HazardLayer = HazardLayer.new()
+	hazards.view = self
+	hazards.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(hazards)
 	overlay = DishOverlay.new()
 	overlay.view = self
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -61,6 +71,7 @@ func _ready() -> void:
 func set_sim(value: DishSim) -> void:
 	sim = value
 	takeover = 0.0
+	crack = 0.0
 	ticks_after = 0
 	_surge = 0.0
 	if overlay != null:
@@ -90,6 +101,33 @@ func _process(delta: float) -> void:
 	_material.set_shader_parameter("takeover", takeover)
 	_material.set_shader_parameter("motion", 0.0 if Juice.reduced_motion else 1.0)
 	_material.set_shader_parameter("dim", dimmed)
+	_material.set_shader_parameter("crack", crack)
+	_material.set_shader_parameter("quality", 0.0 if Juice.simple_effects else 1.0)
+	_update_hazards(delta)
+
+
+## Lamp, coils and current change during a run, a cut power line stops them for good.
+func _update_hazards(delta: float) -> void:
+	var hazards: DishHazards = sim.hazards
+	_material.set_shader_parameter("lamp_width", hazards.chamber.width)
+	if hazards.frost.is_active():
+		var coils: PackedVector4Array = PackedVector4Array()
+		coils.resize(MAX_COILS)
+		for coil: int in mini(hazards.frost.heat.size(), MAX_COILS):
+			coils[coil] = Vector4(
+				hazards.frost.coil_x[coil] / DishGrid.CENTER - 1.0,
+				hazards.frost.coil_y[coil] / DishGrid.CENTER - 1.0,
+				hazards.frost.radius / DishGrid.CENTER,
+				hazards.frost.heat[coil]
+			)
+		_material.set_shader_parameter("coils", coils)
+		_material.set_shader_parameter("cold", 1.0 if hazards.frost.powered else 0.25)
+	if hazards.stream.is_active():
+		if not Juice.reduced_motion:
+			var speed: float = absf(hazards.stream.flow) * sim.spec.stream * SWIRL_SPEED
+			_swirl = fmod(_swirl + delta * speed, 1.0)
+		_material.set_shader_parameter("stream", sim.spec.stream * hazards.stream.spin)
+		_material.set_shader_parameter("stream_phase", _swirl)
 
 
 ## The square of the grid inside this control, in local pixels.
@@ -151,7 +189,9 @@ func _upload(force: bool) -> void:
 func _apply_dish() -> void:
 	_apply_colors()
 	var chamber: UvChamber = sim.chamber
-	_material.set_shader_parameter("lamp_width", chamber.width)
+	_material.set_shader_parameter("cold", 1.0 if sim.hazards.frost.is_active() else 0.0)
+	_material.set_shader_parameter("stream", sim.spec.stream)
+	_material.set_shader_parameter("virus", 1.0 if sim.hazards.virus.is_active() else 0.0)
 	_material.set_shader_parameter("lamp_count", sim.spec.uv_lamps)
 	var shadows: PackedVector3Array = PackedVector3Array()
 	shadows.resize(MAX_SHADOWS)
@@ -175,6 +215,8 @@ func _apply_colors() -> void:
 	_material.set_shader_parameter("col_anti", Palette.ANTIBIOTIC)
 	_material.set_shader_parameter("col_symbiont", Palette.SYMBIONT)
 	_material.set_shader_parameter("col_lamp", Palette.LAMP)
+	_material.set_shader_parameter("col_heat", Palette.HEAT)
+	_material.set_shader_parameter("col_sick", Palette.SICK)
 
 
 func _on_setting_changed(key: StringName) -> void:
@@ -182,7 +224,7 @@ func _on_setting_changed(key: StringName) -> void:
 		_apply_colors()
 
 
-static func _make_noise(frequency: float, octaves: int) -> NoiseTexture2D:
+static func make_noise(frequency: float, octaves: int) -> NoiseTexture2D:
 	var noise: FastNoiseLite = FastNoiseLite.new()
 	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	noise.frequency = frequency

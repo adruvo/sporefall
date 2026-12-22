@@ -8,6 +8,7 @@ signal mutations_pressed
 signal dish_step_pressed(direction: int)
 
 const PANEL_WIDTH: float = 400.0
+const PHONE_SCALE: float = 1.3
 const EDGE: float = 40.0
 
 var _dish_label: Label
@@ -15,21 +16,23 @@ var _run_label: Label
 var _biomass: Label
 var _bank: Label
 var _chain: Label
-var _time: Label
-var _time_bar: ProgressBar
-var _coverage: Label
+var _time: Dial
+var _coverage: Dial
 var _coverage_note: Label
 var _energy: Control
 var _burst: Control
 var _legend: ControlsLegend
 var _panels: Array[PanelContainer] = []
-var _energy_bar: ProgressBar
-var _burst_bar: ProgressBar
+var _energy_bar: Vial
+var _burst_bar: Vial
 var _hint_chip: PanelContainer
 var _hint: Label
 var _banner: Label
 var _mutations: Button
+var _pause: Button
 var _dish_row: HBoxContainer
+## Text key and action of the buttons that a gamepad reaches by a button of its own.
+var _glyph_buttons: Dictionary[Button, Array] = {}
 var _shown_biomass: int = -1
 var _shown_seconds: int = -1
 var _shown_percent: int = -1
@@ -58,6 +61,8 @@ func _ready() -> void:
 ## Static facts of the run that is about to start.
 func set_run_info(dish: int, run_number: int, goal: float, can_switch: bool) -> void:
 	_dish_label.text = DishDefs.name_key(dish)
+	_dish_label.add_theme_color_override("font_color", Palette.mycelium(dish))
+	_coverage.color = Palette.mycelium(dish)
 	_run_label.text = tr("HUD_RUN").format({"run": run_number})
 	_dish_row.visible = can_switch
 	_banner.visible = false
@@ -66,6 +71,8 @@ func set_run_info(dish: int, run_number: int, goal: float, can_switch: bool) -> 
 
 
 func set_goal(goal: float) -> void:
+	_coverage.next_mark = goal
+	_coverage.queue_redraw()
 	var punch: bool = not _coverage_note.text.is_empty()
 	_coverage_note.text = tr("HUD_GOAL").format({"goal": roundi(goal * 100.0)})
 	if punch:
@@ -85,8 +92,25 @@ func set_lessons(taught: int, with_keys: bool) -> void:
 ## Buttons that only make sense before the spore is dropped.
 func set_ready_mode(ready: bool) -> void:
 	_mutations.visible = ready and not _first_run
-	if not ready:
+	if not ready and _dish_row.visible:
 		_dish_row.visible = false
+		_fit_panels()
+
+
+## Greys out the way to a dish that does not exist or is not open yet.
+func set_dish_steps(back: bool, forward: bool) -> void:
+	for index: int in _dish_row.get_child_count():
+		var button: Button = _dish_row.get_child(index)
+		button.disabled = not (back if index == 0 else forward)
+
+
+## The readouts step back while the dish has its great moment.
+func step_back(back: bool) -> void:
+	var alpha: float = 0.18 if back else 1.0
+	for panel: PanelContainer in _panels:
+		create_tween().tween_property(panel, "modulate:a", alpha, 0.35)
+	_legend.visible = not back
+	_pause.visible = not back
 
 
 func refresh(sim: DishSim, bank: int) -> void:
@@ -107,17 +131,17 @@ func refresh(sim: DishSim, bank: int) -> void:
 		_shown_seconds = seconds
 		_time.text = str(seconds)
 		var urgent: bool = seconds <= 5 and sim.phase == DishSim.Phase.RUNNING
-		_time.add_theme_color_override("font_color", Palette.negative() if urgent else Palette.TEXT)
+		_time.color = Palette.negative() if urgent else Palette.TEXT_DIM
 		if urgent:
-			_time.pivot_offset = _time.size * Vector2(0.0, 0.5)
-			Juice.punch(_time, 0.18, 0.2)
+			Juice.punch(_time, 0.12, 0.2)
 			Audio.play_sfx(&"tick")
-	_time_bar.value = float(sim.ticks_left) / float(maxi(sim.params.run_ticks, 1))
+	_time.value = float(sim.ticks_left) / float(maxi(sim.params.run_ticks, 1))
 	var share: float = 1.0 if sim.consumed else sim.grid.coverage()
 	var percent: int = floori(share * 100.0)
 	if percent != _shown_percent:
 		_shown_percent = percent
 		_coverage.text = "%d%%" % percent
+	_coverage.value = share
 	_energy_bar.value = sim.energy / maxf(sim.params.energy_max, 1.0)
 	_burst_bar.value = 1.0 - sim.burst_cooldown_left()
 	if sim.chain != _shown_chain:
@@ -158,12 +182,6 @@ func show_banner(key: String, color: Color) -> void:
 	Juice.pop(_banner, 0.4, 0.6)
 
 
-## Lets the word go softly, so nothing covers the last look at the dish.
-func fade_banner() -> void:
-	if _banner.visible and _banner.modulate.a >= 1.0:
-		Juice.fade_out(_banner, 0.5)
-
-
 func hide_banner() -> void:
 	_banner.visible = false
 
@@ -178,9 +196,14 @@ func _build_left() -> void:
 	column.add_child(_dish_row)
 	_step_button(_dish_row, "HUD_DISH_PREV", -1)
 	_step_button(_dish_row, "HUD_DISH_NEXT", 1)
+	Events.input_device_changed.connect(func(_device: int) -> void: _show_glyphs())
 	_gap(column, 10.0)
 	_label(column, &"SectionLabel").text = "HUD_BIOMASS"
-	_biomass = _label(column, &"ScoreLabel", false)
+	var screen: PanelContainer = PanelContainer.new()
+	screen.theme_type_variation = &"ReadoutPanel"
+	screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(screen)
+	_biomass = _label(screen, &"ScoreLabel", false)
 	_biomass.add_theme_color_override("font_color", Palette.nutrient())
 	_biomass.text = "0"
 	_bank = _label(column, &"DimLabel", false)
@@ -193,19 +216,37 @@ func _build_left() -> void:
 func _build_right() -> void:
 	var panel: PanelContainer = _panel()
 	var column: VBoxContainer = _column(panel)
-	_label(column, &"SectionLabel").text = "HUD_TIME"
-	_time = _label(column, &"ScoreLabel", false)
-	_time_bar = _bar(column, Palette.TEXT_DIM)
-	_gap(column, 10.0)
-	_label(column, &"SectionLabel").text = "HUD_COVERED"
-	_coverage = _label(column, &"ScoreLabel", false)
-	_coverage.add_theme_color_override("font_color", Palette.ACCENT)
+	var dials: HBoxContainer = HBoxContainer.new()
+	dials.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dials.add_theme_constant_override("separation", 16)
+	column.add_child(dials)
+	_time = _dial(dials, "HUD_TIME", Palette.TEXT_DIM)
+	_coverage = _dial(dials, "HUD_COVERED", Palette.ACCENT)
+	_coverage.marks = DishGoals.STEPS
 	_coverage_note = _label(column, &"Label", false)
+	_coverage_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_energy = _meter(column, "HUD_ENERGY")
-	_energy_bar = _bar(_energy, Palette.ACCENT)
+	_energy_bar = _vial(_energy, Palette.ACCENT)
 	_burst = _meter(column, "HUD_BURST")
-	_burst_bar = _bar(_burst, Palette.SPORE)
+	_burst_bar = _vial(_burst, Palette.SPORE)
 	_pin(panel, Control.PRESET_TOP_RIGHT)
+
+
+func _dial(parent: Control, caption: String, color: Color) -> Dial:
+	var column: VBoxContainer = VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.add_theme_constant_override("separation", 4)
+	parent.add_child(column)
+	var dial: Dial = Dial.new()
+	dial.color = color
+	dial.custom_minimum_size = Vector2(158.0, 158.0)
+	column.add_child(dial)
+	var label: Label = _label(column, &"SectionLabel")
+	label.text = caption
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return dial
 
 
 func _build_bottom() -> void:
@@ -223,10 +264,10 @@ func _build_bottom() -> void:
 	_hint = Label.new()
 	_hint.theme_type_variation = &"HintLabel"
 	_hint_chip.add_child(_hint)
-	var pause: Button = _corner_button("GAME_PAUSE", Control.PRESET_BOTTOM_RIGHT)
-	pause.name = "PauseButton"
-	pause.pressed.connect(pause_pressed.emit)
-	_mutations = _corner_button("GAME_MUTATIONS", Control.PRESET_BOTTOM_LEFT)
+	_pause = _corner_button("GAME_PAUSE", Control.PRESET_BOTTOM_RIGHT, &"pause")
+	_pause.name = "PauseButton"
+	_pause.pressed.connect(pause_pressed.emit)
+	_mutations = _corner_button("GAME_MUTATIONS", Control.PRESET_BOTTOM_LEFT, &"action_secondary")
 	_mutations.name = "MutationsButton"
 	_mutations.pressed.connect(mutations_pressed.emit)
 	_legend = ControlsLegend.new()
@@ -243,11 +284,19 @@ func _pin(control: Control, preset: Control.LayoutPreset) -> void:
 	var bottom: bool = preset == Control.PRESET_BOTTOM_LEFT or preset == Control.PRESET_BOTTOM_RIGHT
 	control.grow_horizontal = Control.GROW_DIRECTION_BEGIN if right else Control.GROW_DIRECTION_END
 	control.grow_vertical = Control.GROW_DIRECTION_BEGIN if bottom else Control.GROW_DIRECTION_END
+	if Mobile.is_phone():
+		_enlarge(control, Vector2(1.0 if right else 0.0, 1.0 if bottom else 0.0))
+
+
+## A phone is small but wide: the readouts grow out of their corners toward the dish.
+func _enlarge(control: Control, corner: Vector2) -> void:
+	control.scale = Vector2.ONE * PHONE_SCALE
+	control.pivot_offset = control.size * corner
+	control.resized.connect(func() -> void: control.pivot_offset = control.size * corner)
 
 
 func _panel() -> PanelContainer:
-	var panel: PanelContainer = PanelContainer.new()
-	panel.theme_type_variation = &"HudPanel"
+	var panel: PanelContainer = InstrumentPanel.new()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.custom_minimum_size = Vector2(PANEL_WIDTH, 0.0)
 	add_child(panel)
@@ -280,20 +329,11 @@ func _gap(parent: Control, height: float) -> void:
 	parent.add_child(gap)
 
 
-func _bar(parent: Control, color: Color) -> ProgressBar:
-	var bar: ProgressBar = ProgressBar.new()
-	bar.min_value = 0.0
-	bar.max_value = 1.0
-	bar.step = 0.0
-	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(0.0, 14.0)
-	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var fill: StyleBoxFlat = StyleBoxFlat.new()
-	fill.bg_color = color
-	fill.set_corner_radius_all(7)
-	bar.add_theme_stylebox_override("fill", fill)
-	parent.add_child(bar)
-	return bar
+func _vial(parent: Control, color: Color) -> Vial:
+	var vial: Vial = Vial.new()
+	vial.color = color
+	parent.add_child(vial)
+	return vial
 
 
 ## Panels grow by themselves but shrink only when asked to.
@@ -313,15 +353,34 @@ func _meter(parent: Control, caption: String) -> VBoxContainer:
 	return group
 
 
-func _corner_button(text: String, preset: Control.LayoutPreset) -> Button:
+func _corner_button(text: String, preset: Control.LayoutPreset, action: StringName) -> Button:
 	var button: Button = Button.new()
 	button.theme_type_variation = &"SmallButton"
 	button.text = text
 	button.focus_mode = Control.FOCUS_NONE
-	button.custom_minimum_size = Vector2(220.0, 64.0)
+	button.custom_minimum_size = Vector2(220.0, 92.0 if Mobile.is_phone() else 64.0)
 	add_child(button)
 	_pin(button, preset)
+	_glyph_buttons[button] = [text, action]
+	_show_glyph(button)
 	return button
+
+
+## With a gamepad a button that cannot take the focus says which button presses it.
+func _show_glyphs() -> void:
+	for button: Button in _glyph_buttons:
+		_show_glyph(button)
+
+
+func _show_glyph(button: Button) -> void:
+	var entry: Array = _glyph_buttons[button]
+	var key: String = entry[0]
+	var action: StringName = entry[1]
+	var glyph: String = InputHints.glyph(action)
+	if InputHints.device != InputGlyphs.Device.GAMEPAD or glyph.is_empty():
+		button.text = key
+		return
+	button.text = "%s   %s" % [tr(key), glyph]
 
 
 func _step_button(parent: Control, text: String, direction: int) -> void:
@@ -331,4 +390,8 @@ func _step_button(parent: Control, text: String, direction: int) -> void:
 	button.focus_mode = Control.FOCUS_NONE
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.pressed.connect(dish_step_pressed.emit.bind(direction))
+	if Mobile.is_phone():
+		button.custom_minimum_size.y = 84.0
 	parent.add_child(button)
+	_glyph_buttons[button] = [text, &"page_prev" if direction < 0 else &"page_next"]
+	_show_glyph(button)

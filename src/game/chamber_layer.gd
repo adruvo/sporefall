@@ -44,7 +44,8 @@ func _draw() -> void:
 func _draw_lamp(sim: DishSim, cell: float) -> void:
 	var at: Vector2 = view.grid_to_local(Vector2(DishGrid.CENTER, DishGrid.CENTER))
 	draw_circle(at, cell * 3.4, Color(0.0, 0.0, 0.0, 0.35), true, -1.0, true)
-	for lamp: int in sim.spec.uv_lamps:
+	var on: bool = sim.chamber.width > 0.0
+	for lamp: int in sim.spec.uv_lamps if on else 0:
 		var angle: float = sim.chamber.angle + TAU * float(lamp) / float(sim.spec.uv_lamps)
 		var out: Vector2 = Vector2.RIGHT.rotated(angle)
 		var side: Vector2 = out.orthogonal() * cell * 1.3
@@ -53,8 +54,12 @@ func _draw_lamp(sim: DishSim, cell: float) -> void:
 		)
 		draw_colored_polygon(beak, Palette.LAMP.darkened(0.35))
 	draw_circle(at, cell * 2.6, Palette.LAMP.darkened(0.55), true, -1.0, true)
-	draw_arc(at, cell * 2.6, 0.0, TAU, 28, Palette.glass(1), maxf(cell * 0.4, 1.5), true)
-	draw_circle(at, cell * 1.2, Color(0.9, 0.82, 1.0), true, -1.0, true)
+	draw_arc(
+		at, cell * 2.6, 0.0, TAU, 28, Palette.glass(DishDefs.DISH_UV), maxf(cell * 0.4, 1.5), true
+	)
+	draw_circle(
+		at, cell * 1.2, Color(0.9, 0.82, 1.0) if on else Color(0.2, 0.2, 0.22), true, -1.0, true
+	)
 
 
 ## A hexagonal foil plate. See-through, so the colony growing below stays visible.
@@ -67,7 +72,7 @@ func _draw_plate(sim: DishSim, shade: int, cell: float) -> void:
 	for corner: int in 6:
 		points.append(at + Vector2.RIGHT.rotated(turn + TAU * float(corner) / 6.0) * radius)
 	draw_colored_polygon(points, Color(0.05, 0.04, 0.1, 0.5))
-	var glass: Color = Palette.glass(1)
+	var glass: Color = Palette.glass(DishDefs.DISH_UV)
 	for corner: int in 6:
 		var from: Vector2 = points[corner]
 		var to: Vector2 = points[(corner + 1) % 6]
@@ -102,26 +107,24 @@ func _draw_bloom(sim: DishSim, node: int, cell: float) -> void:
 		draw_arc(at, radius * 1.9, -PI * 0.5, -PI * 0.5 + TAU * share, 40, color, 3.0, true)
 
 
-## A closing ring of warning marks around the circle that is about to be scorched.
 func _draw_flash_mark(sim: DishSim, cell: float) -> void:
 	var at: Vector2 = view.grid_to_local(sim.chamber.flash_at)
-	var radius: float = UvChamber.FLASH_RADIUS * cell
 	var share: float = sim.chamber.flash_progress(sim.ticks)
+	draw_warning(self, at, UvChamber.FLASH_RADIUS * cell, share, cell)
+
+
+## A closing ring of marks around a circle that something is about to happen to.
+static func draw_warning(
+	canvas: CanvasItem, at: Vector2, radius: float, share: float, cell: float
+) -> void:
 	var color: Color = Palette.negative()
-	draw_circle(at, radius, Color(color, 0.12 + 0.3 * share), true, -1.0, true)
-	draw_arc(at, radius, 0.0, TAU, 64, Color(0.0, 0.0, 0.0, 0.6), maxf(cell * 1.6, 6.0), true)
-	draw_arc(at, radius, 0.0, TAU, 64, color, maxf(cell * 0.8, 3.0), true)
+	var width: float = maxf(cell * 0.8, 3.0)
+	canvas.draw_circle(at, radius, Color(color, 0.12 + 0.3 * share), true, -1.0, true)
+	canvas.draw_arc(at, radius, 0.0, TAU, 64, Color(0.0, 0.0, 0.0, 0.6), width * 2.0, true)
+	canvas.draw_arc(at, radius, 0.0, TAU, 64, color, width, true)
 	var closing: float = radius * lerpf(1.9, 1.0, share)
 	for tick: int in 4:
 		var angle: float = TAU * float(tick) / 4.0 + PI * 0.25 + share * PI * 0.5
-		draw_arc(at, closing, angle - 0.3, angle + 0.3, 12, color, maxf(cell * 0.8, 3.0), true)
-	draw_arc(
-		at,
-		radius * 0.45,
-		-PI * 0.5,
-		-PI * 0.5 + TAU * share,
-		32,
-		color,
-		maxf(cell * 0.8, 3.0),
-		true
-	)
+		canvas.draw_arc(at, closing, angle - 0.3, angle + 0.3, 12, color, width, true)
+	var from: float = -PI * 0.5
+	canvas.draw_arc(at, radius * 0.45, from, from + TAU * share, 32, color, width, true)

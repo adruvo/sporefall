@@ -7,7 +7,7 @@ signal menu_requested
 
 const SETTINGS_SCENE: PackedScene = preload("res://src/ui/settings/settings_screen.tscn")
 
-var _content: CenterContainer
+var _content: Container
 var _panel: PanelContainer
 var _resume: Button
 var _accepts_input: bool = false
@@ -21,10 +21,8 @@ func _ready() -> void:
 	dim.color = Color(Palette.BACKGROUND_DEEP, 0.78)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
-	_content = CenterContainer.new()
-	SafeArea.keep(_content)
-	add_child(_content)
-	_panel = PanelContainer.new()
+	_content = PhonePage.frame(self)
+	_panel = InstrumentPanel.new()
 	_panel.custom_minimum_size = Vector2(620.0, 0.0)
 	_content.add_child(_panel)
 	var column: VBoxContainer = VBoxContainer.new()

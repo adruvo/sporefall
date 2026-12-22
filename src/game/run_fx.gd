@@ -44,7 +44,7 @@ func _show(events: SimEvents, index: int) -> void:
 			_overlay.add_ring(at, 16.0, Palette.ACCENT_BRIGHT, 0.7)
 			_overlay.add_sparks(at, 18, Palette.MYCELIUM_HOT, 26.0)
 			_shake.add_trauma(0.3)
-			Audio.play_sfx(&"drop")
+			Audio.play_sfx(&"drop", 0.05)
 		SimEvents.Kind.NUTRIENT:
 			var chain: int = int(second.x)
 			var color: Color = Palette.nutrient()
@@ -63,12 +63,12 @@ func _show(events: SimEvents, index: int) -> void:
 			_overlay.add_text(at, "+%d" % roundi(value), Palette.nutrient(), 44)
 			_shake.add_trauma(0.75)
 			HitStop.trigger(_tree, 0.08)
-			Audio.play_sfx(&"colony")
+			Audio.play_sfx(&"colony", 0.06)
 		SimEvents.Kind.BURST:
 			_overlay.add_ring(at, 11.0, Palette.SPORE, 0.5)
 			_overlay.add_sparks(at, 26, Palette.SPORE, 30.0)
 			_shake.add_trauma(0.35)
-			Audio.play_sfx(&"burst", 0.05)
+			Audio.play_sfx(&"burst", 0.09)
 		SimEvents.Kind.SPORE_LAND:
 			# No ring: in the light chamber rings mean danger.
 			_overlay.add_sparks(at, 8, Palette.MYCELIUM_HOT, 16.0)
@@ -93,7 +93,7 @@ func _show(events: SimEvents, index: int) -> void:
 		SimEvents.Kind.FLASH:
 			_overlay.add_ring(at, second.x * 1.5, Color.WHITE, 0.6)
 			_overlay.add_ring(at, second.x, Palette.LAMP.lightened(0.4), 0.9)
-			_overlay.add_sparks(at, 60, Palette.glass(1), 46.0)
+			_overlay.add_sparks(at, 60, Palette.glass(DishDefs.DISH_UV), 46.0)
 			_shake.add_trauma(0.4)
 			Audio.play_sfx(&"flash")
 		SimEvents.Kind.ESCAPE:
@@ -110,6 +110,71 @@ func _show(events: SimEvents, index: int) -> void:
 		SimEvents.Kind.BITE:
 			_overlay.add_sparks(at, 4, Palette.rival(), 10.0)
 			_play_limited(&"bite")
+		_:
+			_show_hazard(events, index)
+
+
+## What only the later dishes know: ice, swimmers, the virus and the machines of the lab.
+func _show_hazard(events: SimEvents, index: int) -> void:
+	var at: Vector2 = events.position_at(index)
+	var value: float = events.value_at(index)
+	var second: Vector2 = events.second_at(index)
+	match events.kind_at(index):
+		SimEvents.Kind.ICE_SEED:
+			_overlay.add_sparks(at, 8, Palette.ICE, 14.0)
+			_play_limited(&"frost")
+		SimEvents.Kind.ICE_BREAK:
+			_overlay.add_sparks(at, 14 + mini(int(value) / 4, 50), Palette.ICE, 44.0)
+			_overlay.add_ring(at, second.x * 1.2, Palette.ICE, 0.5)
+			_shake.add_trauma(0.2)
+			_play_limited(&"ice")
+		SimEvents.Kind.PUMP:
+			_overlay.add_ring(at, 60.0, Palette.glass(DishDefs.DISH_REACTOR), 1.0)
+			_shake.add_trauma(0.25)
+			Audio.play_sfx(&"pump")
+		SimEvents.Kind.FEED:
+			_overlay.add_ring(at, 7.0, Palette.nutrient(), 0.6)
+			_play_limited(&"land")
+		SimEvents.Kind.SWIMMER_IN:
+			_overlay.add_ring(at, 7.0, Palette.rival(), 0.5)
+		SimEvents.Kind.GRAZE:
+			_overlay.add_sparks(at, 5, Palette.rival(), 12.0)
+			_play_limited(&"bite")
+		SimEvents.Kind.SWIMMER_DEAD:
+			_overlay.add_sparks(at, 26, Palette.rival(), 34.0)
+			_overlay.add_ring(at, 9.0, Color.WHITE, 0.35)
+			_overlay.add_text(at, "+%d" % roundi(value), Palette.nutrient(), 28)
+			_shake.add_trauma(0.18)
+			_play_limited(&"squish")
+		SimEvents.Kind.NEEDLE:
+			_overlay.add_ring(at, 12.0, Palette.negative(), 0.5)
+			Audio.play_sfx(&"needle")
+		SimEvents.Kind.OUTBREAK:
+			_overlay.add_ring(at, 14.0, Palette.SICK, 0.6)
+			_overlay.add_sparks(at, 24, Palette.SICK, 26.0)
+			_shake.add_trauma(0.35)
+			Audio.play_sfx(&"outbreak")
+		SimEvents.Kind.ROT:
+			_overlay.add_sparks(at, 3, Palette.SICK, 9.0)
+			_play_limited(&"rot")
+		SimEvents.Kind.CURED:
+			_word(at, "FX_CURED", Palette.SPORE)
+			_overlay.add_ring(at, second.x * 1.4, Palette.SPORE, 0.6)
+			HitStop.trigger(_tree, 0.05)
+		SimEvents.Kind.LINE_CUT:
+			var color: Color = HazardLayer.machine_color(int(second.x))
+			_word(at, "FX_LINE", color)
+			_overlay.add_ring(at, 40.0, color, 0.9)
+			_overlay.add_ring(at, 20.0, Color.WHITE, 0.5)
+			_overlay.add_sparks(at, 90, color, 60.0)
+			_shake.add_trauma(0.8)
+			HitStop.trigger(_tree, 0.09)
+			Audio.play_sfx(&"power_cut")
+		SimEvents.Kind.MORTAR:
+			_overlay.add_ring(at, second.x * 2.0, Palette.SPORE, 0.5)
+			_overlay.add_sparks(at, 34, Palette.SPORE, 34.0)
+			_shake.add_trauma(0.4)
+			Audio.play_sfx(&"stamp", 0.1)
 
 
 ## A cut through old veins pays off: say it, flash it, let the sap run.
@@ -121,7 +186,7 @@ func _show_surge(at: Vector2) -> void:
 	if not _is_due(&"surge", SURGE_QUIET_MSEC):
 		return
 	HitStop.trigger(_tree, 0.035)
-	Audio.play_sfx(&"surge")
+	Audio.play_sfx(&"surge", 0.06)
 	if _is_due(&"surge_word", SURGE_WORD_MSEC):
 		_word(at, "FX_SURGE", sap)
 
