@@ -1,6 +1,6 @@
 # Sporefall - game design
 
-Short incremental game with an ending. Target: Steam, 4.99 USD, a 4 to 5 hour arc over five
+Short incremental game with an ending. Target: Steam, 4.99 USD, a 2 to 3 hour arc over six
 dishes; mobile later, so every interaction works with one finger. References: Nodebuster,
 Digseum, A Game About Feeding a Black Hole, Tower Wizard.
 
@@ -53,29 +53,45 @@ mutation still costs. Rows that say nothing are left out: no chain under 3, no d
 colonies when there were none. The green button is the useful one: the mutation web when
 something can be bought, otherwise the next run.
 
-The web has 36 nodes on five arms around the spore (designed to grow to about 70 at 1.0).
-Nine of them belong to dish 2 and only open there; they are in italics:
+The web has 64 nodes on six pages. The first page is the colony itself, five arms around the
+spore. Every later dish opens a page of its own with the adaptations to that dish, so no page
+is ever crowded and the nodes stay large enough for a finger.
 
-| Arm | Nodes | What it does |
+| Page | Nodes | What is on it |
 | --- | --- | --- |
-| Growth | vigor, pace, dense, tips, fork*, mat*, *photophobia*\*, *photosynthesis*\* | longer lived and faster tips, more tips, narrow forks, a mat that fills in behind the tips |
-| Feeding | appetite, sense*, sprout, combo, chain*, rich, *sun nectar*, *long noon* | richer nutrients, tips that smell food, longer chains, chain reactions that jump to the next node, more nodes in the dish |
-| Spores | burst, range, cooldown, jump*, twin*, *ash spores*\* | more and farther spores, tired tips that throw a spore ahead instead of dying, a mirrored second starting colony |
-| War | enzymes, bounty, toxin*, symbiosis*, resistance*, *melanin*, *wide umbra* | faster attacks, toxin aura, dissolved rivals join the colony, growth through antibiotics, UV protection |
-| Control | energy, pull, regen, cut, time, *capacitor*\*, *biofilm lens* | more energy, stronger pull, better pruning, a longer run |
-
-The dish 2 set plays together: melanin holds the burn back, photosynthesis turns the light
-it holds back into energy, ash spores turn burnt cells into new colonies, the capacitor
-turns a flash that hits into full energy and a surge, the umbra and the lens make room to
-grow, nectar and noon make the blooms pay.
+| Colony | 27 and five forks | growth, feeding, spores, warfare, control |
+| UV chamber | *photophobia*\*, *melanin*, *photosynthesis*\*, *sun nectar*, *long noon*, *ash spores*\*, *wide umbra*, *capacitor*\*, *biofilm lens* | live with the lamp |
+| Cold room | *antifreeze*, *furnace*\*, *icebreaker*, *old wood*\*, *ember* | live with the frost |
+| Bioreactor | *anchor*, *slipstream*, *sticky hyphae*\*, *barbs*\*, *mucus* | live in the current |
+| Blood agar | *septa*, *immune memory*\*, *apoptosis*\*, *thick scab*, *fever*\* | live with the virus |
+| The lab | *corrosion*, *adrenaline*, *legion*\* | break the machines |
 
 Nodes marked * change a rule instead of a number and carry the badge "Changes the rules".
+
+### Forks: one or the other
+
+At the end of every arm of the first page the web forks. The two nodes of a fork cannot live
+in the same colony. Paying for the fork grows one of them; from then on the player may turn
+the fork to the other side for free before any run. So a fork is a decision about how to play
+the next dish, not a trap that ruins a save. Each side takes something away.
+
+| Fork | One side | The other side |
+| --- | --- | --- |
+| Growth | **Runner**: tips run 35 percent faster and last longer, the mat behind them thickens a quarter slower | **Cushion**: the mat thickens 40 percent faster, tips are fewer and slower |
+| Feeding | **Hoarder**: food pays half again as much, but sprouts nothing | **Glutton**: food pays a third less, but every bite starts a short surge |
+| Spores | **Mortar**: a burst throws one heavy spore at the worst thing in reach. It lands as a big patch and breaks discs, ice and rivals | **Cloud**: twice the spores, half as far, smaller patches |
+| Warfare | **Parasite**: attacks twice as fast and draws energy from rivals, but is bitten twice as much | **Fortress**: cannot be bitten, torn or infected as easily, but attacks slowly |
+| Control | **Shepherd**: pulling costs half and reaches the whole dish, surges are half as long | **Reaper**: the blade is twice as wide and surges last half again as long, pulling costs more |
+
+Which side is right depends on the dish: the runner outruns the current and follows the heat,
+the cushion holds a shadow; the mortar opens ice, the cloud fills a clean dish; the reaper
+stops a virus, the shepherd steers through the cold.
+
 A node shows its price in the web, and what it does now and what the next level gives
 before it is bought. Only nodes that can be grown are shown, plus a small dot for what comes
-right behind them: the first visit offers five choices, not 36. The web zooms out as it
-opens up. Costs are `base * 3.2 * 1.7^(ring - 1) * growth^level` (dish 2 nodes have a
-flat factor of 0.75 instead of the ring): first picks are cheap, the
-outer rings are something to save for.
+right behind them: the first visit offers five choices, not 64. The web zooms out as it
+opens up. Costs are `base * 3.2 * 1.7^(ring - 1) * growth^level` on the first page; the
+later pages have a flat factor per dish instead of the ring.
 
 ## Progress and retention
 
@@ -98,18 +114,71 @@ outer rings are something to save for.
 
 ## Dishes
 
-| # | Name | Hazard | In the slice |
-| --- | --- | --- | --- |
-| 1 | Agar plate | rivals, antibiotics | complete, five tiers |
-| 2 | UV chamber | lamps, plate shadows, sun blooms, flash marks, light fed rivals | complete, five tiers, nine own mutations, own colors and ending text |
-| 3 | Cold room | growth slows away from heat lamps | planned |
-| 4 | Bioreactor | stirring current moves spores and nutrients | planned |
-| 5 | The lab | the dish breaks; the colony spreads over the bench and out of the lab | planned ending |
+Six dishes. Each one has its own light, its own ground, one rule that changes how to grow and
+one enemy that changes how to cut or burst. The verbs never change, what they are good for
+does.
 
-Consuming a dish plays the takeover: the colony itself grows over everything that is left,
-rivals and discs too, and its vein tree lights up from the first spore to the rim. Then the
-summary, then the ending screen. In the demo that screen is a friendly "wishlist the full
-game" card and dish 2 stays closed. In the full build it opens the UV chamber.
+| # | Name | Rule | Enemy | What the player learns to do |
+| --- | --- | --- | --- | --- |
+| 1 | Agar plate | clean gel, food decides the way | rival colonies, antibiotic discs | pull to food, cut old growth, reach the core |
+| 2 | UV chamber | only shadow is safe | the lamp, flash marks, light fed rivals | grow in the dark, burst what is about to burn |
+| 3 | Cold room | growth crawls away from the warm coil, and the warmth moves on | ice that grows in from the rim over the colony | follow the heat, burst next to ice to shatter it |
+| 4 | Bioreactor | the medium turns: tips, spores and food drift with it | swimmers that graze on the mat | grow a net across the stream and let the food come, slash the swimmers |
+| 5 | Blood agar | a cut leaves a scab that nothing crosses for a while | a virus that runs through connected growth, fastest along the veins | cut a firebreak ahead of it, or burst the sick patch in time |
+| 6 | The lab | lamp, cooling and injector at once, each on its own power line at the rim | the machines, and the last rivals | decide which line to overgrow first; a machine without power is gone for the run |
+
+### Strange ground
+
+A colony that has eaten two dishes would overrun a third one in a single run. So the gel of
+every dish from the third on is strange ground: at first the colony keeps only a small share
+of its growth there. Every level on the page of that dish gets it used to the ground, and the
+web shows how far ("Used to this gel: 40%"). The page is therefore the way through the dish,
+in any order the player likes.
+
+### Cold room
+
+Three heat coils under the dish take turns, eight seconds each. Inside the warm circle the
+colony grows at full speed, outside at about a third. Ice crystals creep in from the rim and
+bury what they reach. Ice melts where a coil is warm and shatters within reach of a burst.
+Tips can gnaw through it slowly. Tier by tier: no ice, first crystals, faster ice, smaller
+circles, a second front.
+
+### Bioreactor
+
+The liquid turns around the middle, fastest halfway to the rim. Tips are carried along, so
+does a spore in flight, and the food drifts in circles: a line of growth from the middle to
+the rim catches everything that passes. New food drips in at the inlet. Swimmers are single
+bacteria that ride the current, settle on the mat and graze a hole into it. One swipe across
+a swimmer kills it, so does a burst or a spore that lands on it. On the last tier the pump
+turns around every few seconds.
+
+### Blood agar
+
+The needle marks a spot on the colony, and after two seconds the virus is in. It jumps from
+cell to cell through connected growth and twice as fast along veins; a sick cell dies after
+two seconds. It weakens with distance. Here a cut closes with a scab: for four seconds
+neither growth nor virus crosses it. Cutting around the sick part saves the rest, cutting
+too much costs growth.
+
+### The lab
+
+The last dish stands on the bench among the machines that held the others. The UV lamp, the
+cooling and the injector all work at once, weaker than at home. Each hangs on a power line at
+the rim. Growth that covers the socket for three seconds eats through the line: the machine is
+dead for the rest of the run. Which one first depends on the mutations and the fork sides the
+player brings.
+
+### Ending
+
+Consuming a dish plays the takeover: the colony grows over everything that is left, its vein
+tree lights up from the first spore to the rim, fruiting bodies break out of the trunks one
+after another and release their spores, and the name of the dish is stamped "consumed". Then
+the summary, then a card that leads to the next dish. In the demo that card is a friendly
+"wishlist the full game" and dish 2 stays closed.
+
+Consuming the lab ends the game: the glass cracks, the colony runs over the rim, over the
+bench and over the instruments of the screen, and the epilogue tells what the player became,
+with the numbers of the whole campaign. After that every dish stays open to play again.
 
 ## Numbers of the slice
 
@@ -127,9 +196,24 @@ The first run pays for a first purchase. Dish 2 takes the active bot another 8 t
 With the shears alone a colony on an early tier covers almost three times as much as one
 that is left alone, so the first cut a player tries on old growth is visibly worth it.
 
+The whole game, runs per dish until it falls (means of five seeds, 2026-12-22):
+
+| Play style | 1 | 2 | 3 | 4 | 5 | 6 | All | Minutes inside runs |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| active | 8.0 | 8.6 | 9.2 | 6.4 | 10.2 | 13.6 | 56.0 | 39 |
+| novice | 13.8 | 6.2 | 10.6 | 9.0 | 9.4 | 9.2 | 58.2 | 40 |
+| never prunes | 13.0 | 6.8 | 10.2 | 10.6 | 7.4 | 13.6 | 61.6 | 43 |
+
+The bot shops in no time. With about half a minute per run for the summary and the web, the
+celebrations, and a person who needs a run or two more to understand each dish, that is an
+estimate of about two hours. It has not been measured with people.
+
 ## Look and sound
 
-Dark lab glass. Dish 1 is luminous teal, dish 2 acid lime on violet agar in a violet room.
+Dark lab glass. Dish 1 is luminous teal, dish 2 acid lime on violet agar, dish 3
+ice blue on deep blue, dish 4 cream in a turning teal broth, dish 5 cyan on blood red, dish 6
+green on graphite. The dish stands on a slate bench under a lab lamp with the instruments that
+belong to it, and the colony throws its light on them.
 Amber nutrients, magenta rivals. The dish is a 192 x 192 cell grid drawn by one shader: a
 cubic filter turns cells into smooth edges, fine fibers follow the direction of growth,
 young tips are bright and old mass is deep, light from one side gives the mat a soft height
