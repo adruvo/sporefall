@@ -27,8 +27,22 @@ About 35 seconds (up to 45 with mutations) on a round dish.
 4. Tap a patch that is at least half covered to burst it: the patch is sacrificed and three
    or more spores fly out. Each one roots as a small patch with tips of its own.
 
-The run ends when the clock runs out or when the dish is 90 percent covered and no resistant
-strain stands on it.
+The run ends when the clock runs out or when the dish has been taken: 90 percent covered, no
+resistant strain on it, and held through the last stand.
+
+### The last stand
+
+A dish that is as good as taken fights back (`LastStand`). The ring on the rim turns to gold and
+starts to close; until it has closed, the colony must keep its ground. It takes 40 percent of the
+time that is left, at most 11 seconds: whoever gets there on the last second has won at once, a
+strong colony that is early has to earn its dish. The ring waits, red, while more than 6 percent
+of the dish below the goal is missing or a strain stands, and the clock keeps running.
+
+Every dish fights with what it does best: agar drops one strain after the other, the lamps race,
+ice breaks in from all sides, the pump turns and a swarm of swimmers comes, the needle comes at
+once, the machines of the lab change twice as fast. On top of that poison breaks holes into the
+mat of every dish (`DieBack`). The veins burn in more and more gold and a heart beats faster
+until the dish falls. A stand that fails still counts as the coverage it reached.
 
 ### What keeps a strong colony busy
 
@@ -49,14 +63,14 @@ rules answer its strength:
 Every second to spare adds 1.8 percent to the payout of a dish that falls (at most 25
 seconds count), so waiting for the clock never pays more than taking the dish.
 
-An idle player with every mutation loses every dish; an active one takes each in 14 to 20
-seconds of a 45 second clock (`late_run_test.gd`).
+An idle player with every mutation loses every dish; an active one reaches the goal after 12 to
+17 seconds of a 45 second clock and has the dish after 24 to 28 (`late_run_test.gd`).
 
 ### Challenges
 
 Three per dish, each paid once: the trick of the dish (dissolve rivals, eat sun blooms, shatter
 ice, slash swimmers, stop the needle, kill machines), catching strains, and a dish that falls
-with 20 seconds to spare. They stand in the left panel from the third run on, with their count.
+with 12 seconds to spare (20 before 0.7.0, when there was no last stand). They stand in the left panel from the third run on, with their count.
 
 ## What is in a dish
 
@@ -106,17 +120,26 @@ the next dish, not a trap that ruins a save. Each side takes something away.
 
 | Fork | One side | The other side |
 | --- | --- | --- |
-| Growth | **Runner**: tips run 35 percent faster and last longer, the mat behind them thickens a tenth slower | **Cushion**: the mat thickens a fifth faster, tips are fewer and slower |
-| Feeding | **Hoarder**: food pays half again as much, but sprouts nothing | **Glutton**: food pays a third less, but every bite starts a short surge |
-| Spores | **Mortar**: a burst throws one heavy spore at the worst thing in reach. It lands as a big patch and breaks discs, ice and rivals | **Cloud**: twice the spores, ready a third sooner, less far, smaller patches |
-| Warfare | **Parasite**: attacks twice as fast and draws energy from rivals, but is bitten twice as much | **Fortress**: cannot be bitten, torn or infected as easily, but attacks a little slower |
-| Control | **Shepherd**: pulling costs half, reaches the whole dish and keeps the mat wide awake, surges are shorter | **Reaper**: the blade is twice as wide, pulling costs more and wakes the mat less |
+| Growth | **Runner**: tips run and last half again as long, two fifths more of them, a ragged thin mat | **Cushion**: the mat thickens a third faster in round tufts and dozes off later, less than half the tips, slower |
+| Feeding | **Hoarder**: food pays half again as much and stays in the mat as honey, a burst opens it for more biomass and spores; it sprouts nothing | **Glutton**: food pays two fifths less, but every bite starts a long surge |
+| Spores | **Mortar**: a burst throws one heavy spore at the worst thing in reach. It lands as a big patch and breaks discs, ice and rivals | **Cloud**: two and a half times the spores, ready two fifths sooner, less far, smaller patches |
+| Warfare | **Parasite**: thorns, attacks more than twice as fast, a dissolved rival fills the energy and starts a surge, but is bitten twice as much | **Fortress**: armor plates, a fraction of bites, ice, virus and burns gets through, but attacks a fifth slower |
+| Control | **Shepherd**: pulling costs two fifths, reaches the whole dish and keeps the mat wide awake, surges are less than half as long | **Reaper**: the blade is more than twice as wide, surges are twice as long, pulling costs more and wakes the mat less |
 
 Which side is right depends on the dish. Measured with the active bot on the hardest tier: the
-runner is faster in dishes 1, 3, 4 and 5, the cushion in 2 and 6; the cloud in 1, 3, 4 and 5, the
-mortar in 2 and 6; the parasite in 2, 3 and 5, the fortress in 1, 4 and 6; the shepherd in 2, the
-reaper everywhere else; the glutton is always faster, the hoarder brings home up to twice the
-biomass. The test holds one such dish for every side.
+glutton is a little faster everywhere and the hoarder brings home twice the biomass; the mortar
+is faster in dish 2, the cloud in 1, 3, 4 and 5; the fortress in 2, the parasite in the others;
+the shepherd in 2, the reaper in the others; the cushion in 2, the runner from 3 on. The seconds
+are close on purpose. What differs is the way there, and `late_run_test.gd` holds both. Means
+over all six dishes with everything else grown (12 seeds, 2026-12-22):
+
+| Fork | First side | Second side |
+| --- | --- | --- |
+| Runner, cushion | 108 tips in a run, 35% of the mat is open edge | 40 tips, 28% edge |
+| Hoarder, glutton | 8,400 biomass, 16 honey cells opened, 19 s in a surge | 4,300 biomass, no honey, 21 s in a surge |
+| Mortar, cloud | 270 spores | 840 spores |
+| Parasite, fortress | 1,670 cells lost | 720 cells lost |
+| Shepherd, reaper | 4.5 surges, 215 cells cut away | 1.6 surges but longer, 271 cells cut away |
 
 A page that is still sealed can be opened: it shows the color of its dish, how many nodes wait
 behind the frosted glass, one sentence of promise and the danger as a small moving picture.
@@ -133,7 +156,7 @@ later pages have a flat factor per dish instead of the ring.
 - A dish gets harder by tier, based on runs played on it (dish 1 after 0, 2, 3, 5 and 8
   runs, dish 2 after 0, 1, 2, 3 and 5):
   more and bigger nutrients, then the first rival, crystals, antibiotics, more rivals. Each
-  new tier is announced once with a toast, so something new appears every 2 to 3 runs.
+  new tier is announced once in the left panel, so something new appears every 2 to 3 runs.
 - Marks at 20, 40, 60 and 90 percent (`DishGoals`). The first run that reaches a mark pays
   40, 90 or 180 biomass once; the last mark consumes the dish. The rim of the dish is the
   progress ring with these marks, the HUD names only the next one. There is always a near
@@ -143,7 +166,12 @@ later pages have a flat factor per dish instead of the ring.
   the dish shows the exact spot where it works right now, and a hint waits until there is
   such a spot. Each one disappears for good once the player has done the thing.
 - The HUD grows with the player: energy and spore meters, the gesture legend and the
-  mutations button appear once they mean something.
+  mutations button appear once they mean something. The legend leaves after twelve runs (six on a
+  phone) and stays in the pause menu.
+- The eye has an order: the colony, then the danger of the moment, then food, the pointer,
+  numbers, readouts. A ring always means danger; what goes well glows and sparks. There are never
+  more than two numbers in the dish at once, and the word "Surge!" teaches three times and then
+  leaves it to the golden veins.
 - Colors have one meaning: amber is food and biomass, magenta is a rival, red is danger,
   bright teal is the colony and its surge. Decoration uses none of the first three.
 
@@ -160,7 +188,7 @@ does.
 | 3 | Cold room | growth crawls away from the warm coil, and the warmth moves on | ice that grows in from the rim over the colony | follow the heat, burst next to ice to shatter it |
 | 4 | Bioreactor | the medium turns: tips, spores and food drift with it | swimmers that graze on the mat | grow a net across the stream and let the food come, slash the swimmers |
 | 5 | Blood agar | a cut leaves a scab that nothing crosses for a while | a virus that runs through connected growth, fastest along the veins | cut a firebreak ahead of it, or burst the sick patch in time |
-| 6 | The lab | lamp, cooling and injector at once, each on its own power line at the rim | the machines, and the last rivals | decide which line to overgrow first; a machine without power is gone for the run |
+| 6 | The lab | lamp, cooling and injector take turns, each on its own power line at the rim | the machines, and the last rivals | decide which line to overgrow first; a machine without power is gone for the run |
 
 ### Strange ground
 
@@ -168,7 +196,8 @@ A colony that has eaten two dishes would overrun a third one in a single run. So
 every dish from the third on is strange ground: at first the colony keeps only a small share
 of its growth there. Every level on the page of that dish gets it used to the ground, and the
 web shows how far ("Used to this gel: 40%"). The page is therefore the way through the dish,
-in any order the player likes.
+in any order the player likes. In the lab, whose page is short, half of it comes with the first
+eleven runs: every run gets a little further, and luck decides less.
 
 ### Cold room
 
@@ -197,11 +226,17 @@ too much costs growth.
 
 ### The lab
 
-The last dish stands on the bench among the machines that held the others. The UV lamp, the
-cooling and the injector all work at once, weaker than at home. Each hangs on a power line at
-the rim. Growth that covers the socket for three seconds eats through the line: the machine is
-dead for the rest of the run. Which one first depends on the mutations and the fork sides the
-player brings.
+The last dish stands on the bench among the machines that held the others: the UV lamp, the
+cooling and the injector. They take turns (`LabShifts`): eight seconds of work, then a break of a
+little over three in which the next one announces itself with a blinking socket, a growing arc on
+the rim in its color and one line of text. So there is one thing to answer at a time. What the
+lab drops comes only in the breaks, and the next machine waits until it is dealt with. A dead
+machine drops out of the round, and with one left the breaks get longer. In its shift every
+machine is about as strong as at home.
+
+Each machine hangs on a power line at the rim. Growth that covers the socket for three seconds
+eats through the line: the machine is dead for the rest of the run. Which one first depends on
+the mutations and the fork sides the player brings.
 
 ### Ending
 
@@ -231,16 +266,19 @@ The first run pays for a first purchase. Dish 2 takes the active bot another 7 r
 With the shears alone a colony on an early tier covers almost three times as much as one
 that is left alone, so the first cut a player tries on old growth is visibly worth it.
 
-The whole game, runs per dish until it falls (means of six seeds, 0.6.0, 2026-12-22):
+The whole game, runs per dish until it falls (means of 12 seeds, 6 for the last row,
+0.7.0, 2026-12-22):
 
 | Play style | 1 | 2 | 3 | 4 | 5 | 6 | All | Minutes inside runs |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| active | 10.3 | 7.0 | 9.0 | 8.8 | 6.8 | 13.7 | 55.7 | 38 |
-| novice | 16.0 | 4.5 | 12.8 | 13.5 | 10.7 | 5.8 | 63.3 | 44 |
-| never prunes | 15.0 | 5.2 | 12.8 | 14.0 | 8.3 | 10.5 | 65.8 | 46 |
+| active | 10.2 | 6.8 | 9.1 | 7.9 | 6.2 | 8.7 | 48.8 | 34 |
+| active, 0.6.0 | 10.2 | 7.1 | 9.3 | 8.8 | 6.8 | 13.9 | 55.9 | 39 |
+| novice | 16.3 | 3.8 | 11.0 | 14.3 | 11.2 | 9.7 | 66.3 | 46 |
+| novice, 0.6.0 | 16.2 | 4.4 | 12.7 | 13.8 | 10.7 | 6.1 | 63.8 | 44 |
+| never prunes | 14.8 | 5.0 | 12.0 | 14.3 | 8.2 | 10.7 | 65.0 | 46 |
 
-Somebody who only drops the spore never takes a dish. The lab spreads most: 4 to 17 runs for
-the active bot, depending on what it could afford when it got there.
+Somebody who only drops the spore never takes a dish. The lab used to spread most, 2 to 19
+runs for the active bot, depending on what it could afford when it got there. Now it is 7 to 11.
 
 The bot shops in no time. With about half a minute per run for the summary and the web, the
 celebrations, and a person who needs a run or two more to understand each dish, that is an

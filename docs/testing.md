@@ -90,6 +90,8 @@ test/fixtures/       saves/v1.json ... one file per save version, broken files, 
   `DevTools.force_automated = true`.
 - Save format: every version has a fixture and a test that loads it
   (`test_every_version_has_a_fixture` fails when one is missing).
+- A test that fills the grid to win a run sets `ticks_left = 2` first, or the last stand begins
+  instead of the takeover.
 - Platform code is tested against `NullBackend` and, for the Steam adapter, against
   `test/fixtures/fake_steam.gd`, which mirrors the GodotSteam method and signal names.
 
@@ -105,7 +107,7 @@ measured over 5 seeds; passive play is stopped at 20 runs), careful cuts beat bl
 slashing, a novice reaches the first mark in run 2 to 5, income grows at least threefold
 over the campaign, dish 2 holds a fresh colony back and takes at least three runs (7
 measured), the same seed gives the same campaign, and one campaign goes through all six
-dishes to the ending with 4 to 20 runs in each and 42 to 75 in all (10, 7, 10, 8, 6, 4
+dishes to the ending with 4 to 20 runs in each and 42 to 75 in all (10, 7, 9, 8, 6, 9
 measured). `tools/balance_probe.gd` prints the
 first mark, the runs per dish and the mean coverage of the first runs for five play styles
 (passive, novice, careless, no prune, active). With `--nodes` it prints what the top level of
@@ -126,29 +128,32 @@ who plays well is faster than these numbers and a person who only watches is slo
 
 `test/unit/late_run_test.gd` plays colonies with every mutation on the hardest tier of every
 dish (`LateRun`). It asserts, dish by dish, that a player who only drops the first spore and
-watches never takes the dish, that an active one always does, with time to spare and not in
-under ten seconds, and that the active run also banks more biomass. The second test turns
-every fork both ways and asserts that each side is the better one in at least one dish. To see
-the numbers:
+watches never takes the dish, that an active one always does, after 20 to 38 seconds with a last
+stand of 6 to 20, and that the active run also banks more biomass. The second test turns every
+fork both ways and asserts that each side is the faster one in at least one dish. The third one
+asserts that the sides play differently: tips, open edge, spores, surges, honey, cells lost. To
+see the numbers:
 
 ```
 godot --headless --path . -s res://tools/late_probe.gd -- --seeds=12           every style
 godot --headless --path . -s res://tools/late_probe.gd -- --forks --seeds=16   both sides of every fork
 ```
 
-Measured on 2026-12-22, five seeds, hardest tier, everything grown. The dish fell for the
+Measured on 2026-12-22 (0.7.0), twelve seeds, hardest tier, everything grown. The dish fell for the
 idle player in 0 percent of the runs and for the active one in all of them:
 
-| Dish | Idle: clock runs out at | Idle: covered | Active: dish falls after | Biomass idle / active |
+| Dish | Idle: covered when the clock runs out | Active: stand begins | Active: dish falls | Biomass idle / active |
 | --- | --- | --- | --- | --- |
-| 1 | 45 s | 92% | 16.3 s | 4228 / 5176 |
-| 2 | 45 s | 65% | 13.9 s | 9880 / 13369 |
-| 3 | 45 s | 89% | 17.6 s | 5685 / 6900 |
-| 4 | 45 s | 86% | 15.6 s | 6189 / 7595 |
-| 5 | 45 s | 75% | 15.0 s | 6533 / 7543 |
-| 6 | 69 s | 93% | 20.8 s | 8453 / 9915 |
+| 1 | 96% | 14.5 s | 25.5 s | 4496 / 5307 |
+| 2 | 69% | 13.7 s | 24.8 s | 10146 / 13329 |
+| 3 | 93% | 16.6 s | 27.5 s | 6040 / 6832 |
+| 4 | 89% | 14.6 s | 25.6 s | 6545 / 7938 |
+| 5 | 86% | 14.5 s | 25.5 s | 6948 / 7632 |
+| 6 | 97% | 12.5 s | 23.5 s | 6802 / 9143 |
 
-In 0.5.0 every style took every one of these dishes in 11 to 23 seconds, watching included.
+In 0.6.0 the dish fell the moment it was covered, after 15.7, 14.3, 17.4, 15.6, 15.0 and 20.6
+seconds. A novice with everything grown takes 100, 92, 92, 67, 50 and 100 percent of the runs
+and needs 32 to 39 seconds.
 
 Test runs set `NO_STEAM=1` and never use a real Steam account. The real client is checked
 by hand with `tools\steam_check.cmd` (see `docs/steam-integration.md`).
@@ -193,8 +198,9 @@ Frames over 50 ms during a late run are printed with their tick. It needs a real
 code 0 and the line `AUTOPLAY OK` mean every step saw the screen it expected.
 
 `campaign` plays from an empty save to the epilogue with real input at six times the speed
-(about ten minutes) and prints a line per run. Last result, 0.6.0, 2026-12-22: 70 runs (15, 5, 14,
-17, 11, 8 per dish), 49.1 minutes inside runs, every ending seen.
+(about ten minutes) and prints a line per run. Last result, 0.7.0, 2026-12-22: 61 runs (16, 4, 11,
+13, 11, 6 per dish), 42.9 minutes inside runs, every ending seen (0.6.0: 70 runs,
+49.1 minutes).
 
 The screenshots are for looking at. After any visible change open them and check: nothing
 clipped or overlapping at 1280x800, focus ring visible, text readable, hints match the
@@ -203,12 +209,13 @@ device. `out/` is ignored by git and by Godot (`out/.gdignore`).
 ### The same picture before and after
 
 ```
-tools\gallery.cmd NAME [WxH] [--only=screens|strip] [--phone] [--demo]
+tools\gallery.cmd NAME [WxH] [--only=screens|dishes|strip] [--dish=6] [--young] [--other] [--phone] [--demo]
 ```
 
 `tools/gallery.gd` takes every screen and every dish at fixed moments of a seeded run and
 writes them to `out\gallery\NAME` (or `GALLERY_DIR`). A name that ends with `_sk` is in Slovak.
-Run it before and after a visual change and put the pairs side by side.
+`--young` plays a dish whose own page is not grown yet, `--other` takes the second side of every
+fork. Run it before and after a visual change and put the pairs side by side.
 
 ### Start and hitches
 
@@ -221,9 +228,14 @@ and prints when the first picture and the menu came and the longest frame of eve
 0.5.0 the window stood still for 2.0 to 2.4 seconds and opening a dish had frames of 573 and
 192 ms. The causes were the scripts and shaders of the menu and the game, compiled on the main
 thread, and 240 ticks of the menu dish played in one frame. Now they load behind the boot
-screen: first picture after about 1.4 s (most of it is the engine), menu after 2.4 s, nothing
-over 30 ms while playing. Two longer frames remain, 54 to 87 ms at the cut to the menu and
-57 to 74 ms behind the black fade into a dish.
+screen: first picture after about 1.5 s (most of it is the engine), menu after 2.4 s.
+
+Two longer frames were left in 0.6.0, 72 to 88 ms at the cut to the menu and 73 to 75 ms behind
+the black fade into a dish (two starts, 2026-12-22, busy PC). The engine paints a new
+`NoiseTexture2D` while the frame waits, and all letters of a screen were painted at once. Now
+the boot screen makes the patterns (`Grain`) and paints the texts of the menu one per frame, and
+a new scene shows its layers one after another (`Juice.reveal`). Three starts of 0.7.0: 20 to
+26 ms at the menu, 25 to 29 ms into the dish, 13 to 15 ms at most while playing.
 
 To cover a new screen add steps to `_smoke()` or a new scenario function.
 
@@ -242,27 +254,30 @@ average, median, p95, p99 and worst frame time, the time on the graphics card, t
 sim step and `Performance` monitors. Vsync is off for the run. `--without=hud,layers` (also
 `bench`, `surface`, `overlay`, `bot`) leaves parts out, to see what they cost.
 
-Measured on the development PC (RTX 3070 Ti, Ryzen 7 3700X) at 1920x1080, 900 frames,
-2026-12-22, one after another while several other games ran on the same PC. Mean (p95) in ms:
+With `stand` at the end (`900d6stand`) the dish can fall, so the last stand is in the picture.
+Without it the goal is out of reach and the dish stays full until the clock ends.
 
-| Dish | 0.5.0 | 0.6.0 | Simple graphics | GPU 0.6.0 / simple |
-| --- | --- | --- | --- | --- |
-| 1 | 3.9 (6.6) | 3.1 (5.5) | 2.9 (4.9) | 0.35 / 0.26 |
-| 2 | 6.9 (10.4) | 4.7 (8.3) | 4.4 (8.1) | 0.40 / 0.30 |
-| 3 | 4.5 (8.0) | 3.6 (6.5) | 3.2 (5.9) | 0.39 / 0.28 |
-| 4 | 4.3 (6.6) | 3.4 (6.2) | 3.1 (5.4) | 0.37 / 0.28 |
-| 5 | 4.8 (7.8) | 3.6 (6.8) | 4.3 (7.8) | 0.36 / 0.29 |
-| 6 | 8.0 (13.2) | 5.2 (8.8) | 4.7 (8.9) | 0.40 / 0.31 |
+Measured on the development PC (RTX 3070 Ti, Ryzen 7 3700X) at 1920x1080, 900 frames, vsync off,
+2026-12-22. 0.6.0 and 0.7.0 took turns, twice each. Other programs used 9 to 33 percent of the
+processor. Mean (p95, worst frame) in ms:
 
-Dish 6 is over the limit in this table. On a calmer PC the same day it took 3.6 ms (p95 6.5)
-and 0.5.0 took 4.9 (8.0). In dish 5 simple graphics measured slower here, on the calmer PC the
-two were equal: other programs move these numbers by more than the setting does.
+| Dish | 0.6.0 | 0.7.0 | 0.7.0 with the last stand |
+| --- | --- | --- | --- |
+| 1 | 2.1 (4.3, 14.6) | 1.1 (2.0, 7.0) | 1.4 (2.6, 13.8) |
+| 2 | 2.9 (5.7, 10.8) | 1.3 (2.5, 6.6) | 1.6 (3.2, 16.6) |
+| 3 | 2.1 (4.1, 11.4) | 1.2 (2.0, 4.7) | 1.5 (2.8, 9.8) |
+| 4 | 2.3 (4.3, 15.0) | 1.2 (2.1, 5.7) | 1.4 (2.7, 7.6) |
+| 5 | 2.1 (4.1, 10.0) | 1.1 (1.9, 3.8) | 1.4 (2.7, 5.6) |
+| 6 | 3.1 (6.2, 14.6) | 1.5 (2.9, 8.5) | 1.4 (2.6, 7.4) |
 
-The limit is 5 ms on average. The time goes into draw calls from script and into the sim, not
-into the graphics card, so simple graphics saves mostly processor time: fewer redraws of the
-layers, instruments and liquids, and a shorter build of the dish shader. It was not measured on
-a weak graphics chip. Run the bench again after any change to `DishSim`, `DishView` or the
-shader and update the numbers here.
+On the same day with several other games running dish 6 took 8.9 ms in 0.6.0 and 3.9 in 0.7.0, so
+compare only numbers that were taken in turns. The graphics card needs 0.35 to 0.40 ms in both.
+One sim step got a little dearer: 0.9 to 1.6 ms on average, p95 up to 3.7 (0.6.0: up to 3.3).
+
+The limit is 5 ms on average. The time went into draw calls from script: every antialiased circle
+and line is a drawing of its own. `SoftBrush` paints them from one texture, which halved the calls.
+Simple graphics was not measured again, and nothing was measured on a weak graphics chip. Run the
+bench again after any change to `DishSim`, `DishView` or the shader and update the numbers here.
 
 ## CI
 

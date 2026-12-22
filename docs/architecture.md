@@ -43,6 +43,8 @@ DishSim            one run: phases, tips, mat spread, nutrients, payout
   DishThreats      rival colonies (growth, bite, tough core), antibiotics
   MatSpread        the mat behind the tips: a frontier queue with a budget per tick
   Drive            how awake the mat is: a large one creeps until the player pulls, cuts or bursts
+  LastStand        the climax: a dish at its goal fights back until it was held long enough
+  FoodStores       the honey of a hoarder, opened by a burst
   SporeLanding     what a spore does where it comes down
   DishHazards      everything a dish does to the colony in one place, stepped once per tick
     UvChamber      dish 2: lamps, plate shadows, sun blooms, flash marks
@@ -50,6 +52,8 @@ DishSim            one run: phases, tips, mat spread, nutrients, payout
     StreamField    dish 4: the current, drifting food, swimmers that graze
     VirusFront     dish 5: needle, spread through connected growth, scabs, immunity
     PowerLines     dish 6: sockets at the rim that switch the machines off for good
+    LabShifts      dish 6: which machine has the power, the breaks and the announcements
+    DieBack        poison that breaks holes into the mat during the last stand
     StrainDrops    late tiers: marks a spot and drops a resistant strain, DishThreats grows it
   SporeCloud       spores in flight after a burst
   SimEvents        what happened this tick, for sound and effects; the view clears it
@@ -86,7 +90,8 @@ antibiotic never appear in one dish; the shader knows which one from the dish.
 The view (`src/game/`) is `Game` (input, loop, flow), `DishView` (uploads the two buffers
 and runs `dish.gdshader`), `ChamberLayer` (lamps, plates, blooms, flash
 marks of dish 2), `HazardLayer` (coil clock, inlet, swimmers, needle, sockets), `StrainLayer`
-(pipette and crown of a strain), `DishOverlay` (nodes, tips, spores, rings, numbers, pointer),
+(pipette and crown of a strain), `RimLayer` (coverage, last stand
+and shifts on the rim), `DishOverlay` (nodes, tips, spores, sparks, numbers, pointer),
 `RunFx` (turns `SimEvents` into sound, shake and particles), `RunCoach` (hints and their
 markers in the dish), `GameHud` with `GoalPlate`, `FeatList` and `ControlsLegend`, `RunSummary` with `GoalBar`,
 `TakeoverStage` (fruiting bodies, spores and the stamp over an eaten dish), `Overrun` (the
@@ -95,6 +100,16 @@ hyphae, fork marks) with `MutationNode` buttons, one `PageTab` per dish and the 
 `MutationIcons`. `MutationMovie` shows a node at work; its scenes are `MovieGrowth` and
 `MovieHazards`, drawn with `MovieBrush`. A new mutation needs a scene there too. `GestureReader` in `src/core/` turns one pointer into the
 three verbs: hold = pull, fast swipe = cut, short tap = burst.
+
+Small round and straight shapes go through `SoftBrush`: discs and lines cut from one texture, which
+the engine puts into one drawing. `draw_circle` and `draw_line` with smooth edges are a drawing
+each, and with hundreds of them the readouts and layers cost more than the dish. `Grain` holds
+the noise patterns of all shaders, painted once behind the boot screen.
+
+Rules of the view: a ring in the dish means danger, good news is a glow
+(`DishOverlay.add_glow`), and what is new in a dish stands in the left panel
+(`GameHud.set_news`), never in a toast over the dish. In the lab a machine gets its power only
+through `set_power`, called by `DishHazards` when `LabShifts` changes.
 
 ## Autoloads
 
@@ -109,7 +124,7 @@ Order in `project.godot` matters (later ones use earlier ones).
 | `Audio` | `src/autoload/audio.gd` | Pooled SFX and UI players, two ambient beds, limiter, automatic button sounds. `GameSounds` and `SfxSynth` build the sounds on a worker thread at boot. |
 | `InputHints` | `src/autoload/input_hints.gd` | Tracks the last used device for glyph hints. |
 | `Mobile` | `src/autoload/mobile.gd` | Android back button, safe area changes, phone UI switch. See `docs/mobile.md`. |
-| `SceneRouter` | `src/autoload/scene_router.gd` | Scene changes with a fade, global toast, dev tools hook. |
+| `SceneRouter` | `src/autoload/scene_router.gd` | Scene changes with a fade that lasts until the new scene has built itself (`Juice.reveal`), global toast, dev tools hook. |
 
 None of them contain game rules. Each keeps its logic in a plain class that is unit tested
 (`SettingsData`, `SaveStore`, `SaveMigrations`, `InputGlyphs`, `PlatformFactory`, ...).
