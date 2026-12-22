@@ -284,25 +284,25 @@ FX_CURED,Stopped!,Zastavený!
 FX_LINE,Power cut!,Bez prúdu!
 FX_SHATTER,Shattered,Rozbitý
 MUT_RUNNER_NAME,Runner,Bežec
-MUT_RUNNER_DESC,Tips run a third faster and last longer. The mat behind them thickens a tenth slower.,Hroty bežia o tretinu rýchlejšie a vydržia dlhšie. Porast za nimi hustne o desatinu pomalšie.
+MUT_RUNNER_DESC,"Tips run half again as fast and far, and there are more of them. The mat behind them stays thin and ragged.",Hroty bežia o polovicu rýchlejšie aj ďalej a je ich viac. Porast za nimi ostáva riedky a strapatý.
 MUT_CUSHION_NAME,Cushion,Vankúš
-MUT_CUSHION_DESC,The mat thickens a fifth faster. Tips are fewer and slower.,Porast hustne o pätinu rýchlejšie. Hrotov je menej a sú pomalšie.
+MUT_CUSHION_DESC,"The mat thickens a third faster in round tufts and hardly falls asleep. Less than half the tips are left, and they are slow.",Porast hustne o tretinu rýchlejšie v okrúhlych trsoch a skoro nezaspí. Hrotov ostane menej než polovica a sú pomalé.
 MUT_HOARDER_NAME,Hoarder,Škrečok
-MUT_HOARDER_DESC,"Food pays half again as much, but nothing sprouts from it.","Potrava dá o polovicu viac, ale nič z nej nevyrazí."
+MUT_HOARDER_DESC,"Food pays half again as much and stays in the mat as honey. A burst beside it opens it: more biomass, more spores. Nothing sprouts from food.",Potrava dá o polovicu viac a ostane v poraste ako med. Výtrusy vedľa neho ho otvoria: viac biomasy aj výtrusov. Z potravy nič nevyrazí.
 MUT_GLUTTON_NAME,Glutton,Pažravec
-MUT_GLUTTON_DESC,"Food pays a third less, but every bite starts a short surge.","Potrava dá o tretinu menej, ale každé sústo spustí krátky príval."
+MUT_GLUTTON_DESC,"Every bite starts a long surge, but food pays not much more than half.","Každé sústo spustí dlhý príval, ale potrava dá len o niečo viac než polovicu."
 MUT_MORTAR_NAME,Mortar,Mažiar
 MUT_MORTAR_DESC,"A burst throws one heavy spore at the worst thing in reach. It breaks discs, ice and rivals and lands as a big patch.","Rozprsknutie vystrelí jeden ťažký výtrus na najhoršiu vec v dosahu. Rozbije disky, ľad aj súperov a dopadne ako veľký trs."
 MUT_CLOUD_NAME,Cloud,Oblak
-MUT_CLOUD_DESC,"Twice as many spores, ready a third sooner. They fly less far and land as smaller patches.","Dvojnásobok výtrusov, nabité o tretinu skôr. Doletia menej ďaleko a dopadnú ako menšie trsy."
+MUT_CLOUD_DESC,"Two and a half times as many spores, ready almost twice as often. They fly less far and land as small patches.","Dvaapolkrát toľko výtrusov, nabité skoro dvakrát častejšie. Doletia menej ďaleko a dopadnú ako malé trsy."
 MUT_PARASITE_NAME,Parasite,Parazit
-MUT_PARASITE_DESC,"You eat rivals twice as fast and gain energy from them, but they bite twice as hard.","Súperov žerieš dvakrát rýchlejšie a dávajú ti energiu, ale hryzú dvakrát silnejšie."
+MUT_PARASITE_DESC,"Thorns: you eat rivals more than twice as fast, and each one you dissolve fills your energy and starts a surge. They bite twice as hard.",Tŕne: súperov žerieš viac než dvakrát rýchlejšie a každý rozpustený ti doplní energiu a spustí príval. Hryzú dvakrát silnejšie.
 MUT_FORTRESS_NAME,Fortress,Pevnosť
-MUT_FORTRESS_DESC,"Bites, swimmers and the virus hardly get through. You eat rivals slower.","Uhryznutia, plávajúce baktérie ani vírus skoro neprejdú. Súperov žerieš pomalšie."
+MUT_FORTRESS_DESC,"Armor plates: bites, swimmers, ice, virus, poison and lamp hardly get through. You eat rivals slower.","Pancier: uhryznutia, baktérie, ľad, vírus, jed ani lampa skoro neprejdú. Súperov žerieš pomalšie."
 MUT_SHEPHERD_NAME,Shepherd,Pastier
-MUT_SHEPHERD_DESC,"Pulling costs half, reaches the whole dish and keeps the mat wide awake. Surges are shorter.","Ťahanie stojí polovicu, dosiahne po celej miske a drží porast úplne bdelý. Prívaly sú kratšie."
+MUT_SHEPHERD_DESC,"Pulling costs less than half, reaches the whole dish and turns tips harder. Surges are much shorter.","Ťahanie stojí menej než polovicu, dosiahne po celej miske a hroty stáča prudšie. Prívaly sú oveľa kratšie."
 MUT_REAPER_NAME,Reaper,Žnec
-MUT_REAPER_DESC,The blade is twice as wide. Pulling costs half again as much and wakes the mat less.,Čepeľ je dvakrát širšia. Ťahanie stojí o polovicu viac a porast budí menej.
+MUT_REAPER_DESC,"The blade is more than twice as wide, a cut gives back twice the energy and surges last longer. Pulling is costly and weak.","Čepeľ je viac než dvakrát širšia, rez vráti dvojnásobok energie a prívaly trvajú dlhšie. Ťahanie je drahé a slabé."
 MUT_ANTIFREEZE_NAME,Antifreeze,Nemrznúca šťava
 MUT_ANTIFREEZE_DESC,The cold slows growth less.,Zima spomaľuje rast menej.
 MUT_EMBER_NAME,Ember,Uhlík

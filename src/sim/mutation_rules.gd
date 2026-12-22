@@ -189,46 +189,64 @@ static func _late_params(p: RunParams, levels: Dictionary[String, int]) -> void:
 	p.rule_legion = level_of(levels, "legion") > 0
 
 
-## Every side of a fork gives something and takes something away.
+## Every side of a fork gives something and takes something away, so much of both that the
+## colony looks and plays differently (tools/late_probe.gd -- --forks).
 static func _fork_params(p: RunParams, levels: Dictionary[String, int]) -> void:
 	if level_of(levels, "runner") > 0:
-		p.tip_speed *= 1.35
-		p.tip_life *= 1.25
-		p.spread_per_thousand *= 0.9
+		p.look_edge = 1.0
+		p.tip_speed *= 1.5
+		p.tip_life *= 1.5
+		p.max_tips = roundi(float(p.max_tips) * 1.4)
+		p.spread_per_thousand *= 0.85
 	elif level_of(levels, "cushion") > 0:
-		p.spread_base *= 1.2
-		p.spread_per_thousand *= 1.2
-		p.tip_speed *= 0.8
-		p.max_tips = roundi(float(p.max_tips) * 0.7)
+		p.look_edge = -1.0
+		p.spread_base *= 1.3
+		p.spread_per_thousand *= 1.3
+		p.spread_cap *= 1.15
+		p.calm_rate *= 1.3
+		p.tip_speed *= 0.7
+		p.max_tips = roundi(float(p.max_tips) * 0.45)
 	if level_of(levels, "hoarder") > 0:
 		p.nutrient_mult *= 1.5
 		p.nutrient_sprouts = 0
+		p.rule_store = true
 	elif level_of(levels, "glutton") > 0:
-		p.nutrient_mult *= 0.7
-		p.food_surge = 45.0
+		p.nutrient_mult *= 0.6
+		p.food_surge = 75.0
 	if level_of(levels, "mortar") > 0:
 		p.rule_mortar = true
 	elif level_of(levels, "cloud") > 0:
-		p.burst_spores *= 2
+		p.burst_spores = roundi(float(p.burst_spores) * 2.5)
 		p.burst_reach = 0.7
-		p.burst_cooldown = roundi(float(p.burst_cooldown) * 0.65)
-		p.spore_patch = 2.7
+		p.burst_cooldown = roundi(float(p.burst_cooldown) * 0.6)
+		p.spore_patch = 2.5
 	if level_of(levels, "parasite") > 0:
-		p.attack_power *= 2.0
+		p.look_skin = -1.0
+		p.attack_power *= 2.2
 		p.rival_energy = 0.6
 		p.bite_share = 2.0
+		p.kill_surge = 120.0
+		p.kill_energy = 100.0
 	elif level_of(levels, "fortress") > 0:
-		p.attack_power *= 0.9
+		p.look_skin = 1.0
+		p.attack_power *= 0.8
 		p.bite_share = 0.15
 		p.graze_share *= 0.1
 		p.virus_delay *= 3.0
+		p.virus_share = 0.5
+		p.ice_share = 0.3
+		p.poison_share = 0.5
+		p.uv_resist = 1.0 - (1.0 - p.uv_resist) * 0.5
 	if level_of(levels, "shepherd") > 0:
-		p.steer_cost *= 0.5
+		p.steer_cost *= 0.4
 		p.steer_radius = DishGrid.RADIUS * 2.0
-		p.surge_length = 0.8
-		p.steer_spread *= 1.15
+		p.steer_turn *= 1.4
+		p.surge_length = 0.4
+		p.steer_spread *= 1.2
 		p.pull_top = 1.0
 	elif level_of(levels, "reaper") > 0:
-		p.steer_cost *= 1.5
-		p.blade = 2.0
-		p.pull_top = 0.5
+		p.steer_cost *= 1.8
+		p.blade = 2.4
+		p.prune_energy *= 2.0
+		p.surge_length = 2.0
+		p.pull_top = 0.4
