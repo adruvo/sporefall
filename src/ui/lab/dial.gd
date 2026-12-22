@@ -5,32 +5,43 @@ extends Control
 
 const START: float = PI * 0.75
 const SWEEP: float = PI * 1.5
+const FINEST: float = 0.0015
 
 ## 0 to 1.
 var value: float = 0.0:
 	set(new_value):
-		if not is_equal_approx(value, new_value):
+		# Less than half a pixel on the scale is not worth a new picture.
+		if absf(value - new_value) > FINEST or (new_value != value and new_value in [0.0, 1.0]):
 			value = new_value
-			queue_redraw()
+			_hand.queue_redraw()
 var text: String = "":
 	set(new_text):
 		if text != new_text:
 			text = new_text
-			queue_redraw()
+			_hand.queue_redraw()
 var color: Color = Palette.ACCENT:
 	set(new_color):
 		if color != new_color:
 			color = new_color
-			queue_redraw()
+			_hand.queue_redraw()
 ## Marks on the scale, and the one that is next.
 var marks: PackedFloat32Array = PackedFloat32Array()
-var next_mark: float = -1.0
+var next_mark: float = -1.0:
+	set(new_mark):
+		next_mark = new_mark
+		_hand.queue_redraw()
 
 var _font: Font
+## Everything that moves. The face below it is drawn once.
+var _hand: Control = Control.new()
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hand.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hand.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_hand.draw.connect(_draw_hand)
+	add_child(_hand)
 
 
 func _ready() -> void:
@@ -59,18 +70,25 @@ func _draw() -> void:
 			1.5,
 			true
 		)
+
+
+func _draw_hand() -> void:
+	var middle: Vector2 = size * 0.5
+	var radius: float = minf(size.x, size.y) * 0.5 - 3.0
+	var track: float = radius * 0.8
+	var width: float = radius * 0.13
 	if value > 0.002:
 		var end: float = START + SWEEP * clampf(value, 0.0, 1.0)
-		draw_arc(middle, track, START, end, 64, Color(color, 0.22), width * 2.2, true)
-		draw_arc(middle, track, START, end, 64, color, width, true)
+		_hand.draw_arc(middle, track, START, end, 64, Color(color, 0.22), width * 2.2, true)
+		_hand.draw_arc(middle, track, START, end, 64, color, width, true)
 		var tip: Vector2 = middle + Vector2.RIGHT.rotated(end) * track
-		draw_circle(tip, width * 0.72, color.lightened(0.55), true, -1.0, true)
+		_hand.draw_circle(tip, width * 0.72, color.lightened(0.55), true, -1.0, true)
 	for mark: float in marks:
 		var out: Vector2 = Vector2.RIGHT.rotated(START + SWEEP * mark)
 		var is_next: bool = is_equal_approx(mark, next_mark)
 		var ink: Color = Color.WHITE if is_next else Color(Palette.TEXT_DIM, 0.8)
 		var from: float = 0.68 if is_next else 0.74
-		draw_line(
+		_hand.draw_line(
 			middle + out * radius * from,
 			middle + out * radius * 0.92,
 			ink,
@@ -79,7 +97,9 @@ func _draw() -> void:
 		)
 	_draw_number(middle, radius)
 	# The glass over the scale.
-	draw_arc(middle, radius * 0.52, PI * 1.12, PI * 1.55, 24, Color(1, 1, 1, 0.05), radius * 0.16)
+	_hand.draw_arc(
+		middle, radius * 0.52, PI * 1.12, PI * 1.55, 24, Color(1, 1, 1, 0.05), radius * 0.16
+	)
 
 
 func _draw_number(middle: Vector2, radius: float) -> void:
@@ -93,4 +113,6 @@ func _draw_number(middle: Vector2, radius: float) -> void:
 	var font_size: int = int(radius * share)
 	var extent: Vector2 = _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 	var at: Vector2 = middle + Vector2(-extent.x * 0.5, float(font_size) * 0.36)
-	draw_string(_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color.lightened(0.25))
+	_hand.draw_string(
+		_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color.lightened(0.25)
+	)

@@ -1,17 +1,22 @@
 class_name Backdrop
 extends Control
-## The laboratory around the dish: the bench with its light, the instruments on it and
-## spores that drift through the air. Purely decorative; the air stands still with reduced
-## motion and is left out with simple graphics.
+## The laboratory around the dish: the bench with its light, the things on it, the
+## instruments that answer the run and spores that drift through the air. Purely decorative;
+## the air stands still with reduced motion and is left out with simple graphics.
 ##
 ## The bench hardly ever changes but costs hundreds of draw calls, so it is painted into a
 ## picture of its own and again only when the dish, the size or the light has changed.
 
 const BENCH: Shader = preload("res://src/ui/lab/bench.gdshader")
 const MOTES: int = 46
+## The motes drift less than a pixel in this time.
+const AIR_SECONDS: float = 1.0 / 30.0
 ## Change of the glow that is worth a new picture.
 const GLOW_STEP: float = 0.012
 const GLOW_STEP_SIMPLE: float = 0.08
+
+## True where text and buttons stand on the left of the dish.
+@export var bare: bool = false
 
 ## Which dish stands on the bench, it tints the light in the room.
 var dish: int = 0:
@@ -19,18 +24,24 @@ var dish: int = 0:
 		dish = value
 		if is_node_ready():
 			_apply()
-## True where text and buttons stand on the left of the dish.
-var bare: bool = false
 ## 0 to 1, how much light the colony throws on the bench.
 var glow: float = 0.0
+## The run the instruments answer to. Without one they idle.
+var sim: DishSim:
+	set(value):
+		sim = value
+		if _machines != null:
+			_machines.sim = value
 
 var _time: float = 0.0
+var _air_wait: float = 0.0
 var _canvas: SubViewport
 var _picture: TextureRect
 var _painted_glow: float = -1.0
 var _bench: ColorRect
 var _material: ShaderMaterial
 var _props: LabProps
+var _machines: LabMachines
 var _air: Control
 var _dish_at: Vector2 = Vector2.ZERO
 var _dish_radius: float = 0.0
@@ -47,6 +58,9 @@ func _ready() -> void:
 	_bench.material = _material
 	_props = LabProps.new()
 	_props.bare = bare
+	_machines = LabMachines.new()
+	_machines.bare = bare
+	_machines.sim = sim
 	_air = Control.new()
 	_air.draw.connect(_draw_air)
 	_canvas = SubViewport.new()
@@ -61,7 +75,7 @@ func _ready() -> void:
 	for layer: Control in [_bench, _props]:
 		layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_canvas.add_child(layer)
-	for layer: Control in [_picture, _air]:
+	for layer: Control in [_picture, _machines, _air]:
 		layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		add_child(layer)
@@ -99,7 +113,10 @@ func _process(delta: float) -> void:
 	if Juice.reduced_motion or not _air.visible:
 		return
 	_time += delta
-	_air.queue_redraw()
+	_air_wait += delta
+	if _air_wait >= AIR_SECONDS:
+		_air_wait = 0.0
+		_air.queue_redraw()
 
 
 func _apply() -> void:
@@ -112,13 +129,16 @@ func _apply() -> void:
 	_props.size = size
 	var at: Vector2 = _dish_at if _dish_radius > 0.0 else size * 0.5
 	var radius: float = _dish_radius if _dish_radius > 0.0 else size.y * 0.45
+	_material.set_shader_parameter("style", dish)
+	_material.set_shader_parameter("quiet", 1.0 if bare else 0.0)
 	_material.set_shader_parameter("area", size)
 	_material.set_shader_parameter("dish_at", at)
 	_material.set_shader_parameter("dish_radius", radius)
 	_material.set_shader_parameter("col_room", Palette.room(dish))
-	_material.set_shader_parameter("col_glass", Palette.glass(dish))
+	_material.set_shader_parameter("col_light", Palette.light(dish))
 	_material.set_shader_parameter("col_glow", Palette.mycelium(dish))
 	_props.show_for(dish, at, radius)
+	_machines.show_for(dish, at, radius)
 	_paint()
 
 

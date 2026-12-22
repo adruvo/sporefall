@@ -63,12 +63,22 @@ const DISH_AGAR: PackedColorArray = [
 	Color("1d2026"),
 ]
 const DISH_ROOM: PackedColorArray = [
-	Color("12403e"),
-	Color("33206a"),
-	Color("1c4566"),
-	Color("1d4a45"),
-	Color("571f2c"),
-	Color("5a4530"),
+	Color("7a4c2a"),
+	Color("35276b"),
+	Color("4a7590"),
+	Color("7a5228"),
+	Color("8a1524"),
+	Color("6a6c50"),
+]
+## The light over the bench: a window, violet tubes, a cold hall, sodium, a theatre lamp,
+## what is left of the emergency light.
+const DISH_LIGHT: PackedColorArray = [
+	Color("ffe2b0"),
+	Color("a878ff"),
+	Color("dff3ff"),
+	Color("ffb45a"),
+	Color("ffd8cc"),
+	Color("d8ff9a"),
 ]
 const DISH_GLASS: PackedColorArray = [
 	Color("8cd9d9"),
@@ -120,6 +130,10 @@ static func agar(dish: int) -> Color:
 
 static func room(dish: int) -> Color:
 	return DISH_ROOM[clampi(dish, 0, DISH_ROOM.size() - 1)]
+
+
+static func light(dish: int) -> Color:
+	return DISH_LIGHT[clampi(dish, 0, DISH_LIGHT.size() - 1)]
 
 
 static func glass(dish: int) -> Color:
