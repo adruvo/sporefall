@@ -310,7 +310,15 @@ All sounds are generated in code and layered from plucks and filtered noise: a w
 with a note that climbs a scale along an eat chain, two blades for a cut, rising sap for a
 surge, a pop and a whoosh for a burst. Under it lies a breathing drone with distant drops,
 and a faster bed that fades in as the dish fills. Display font Unbounded, text font Outfit
-(both OFL). Screen shake, hit-stop and motion respect the settings.
+(both OFL). Motion respects the settings.
+
+The picture stands still while a dish is played: chains, food, bursts, cuts, strains and the last
+seconds never move it and never stop the time. A blow shows in the colony, as a ring of light that
+runs outward through the mat. Only three moments move the dish, by one soft swing of at most 5
+pixels at 1080p in 0.36 seconds: a dish is eaten, the last machine of the lab falls, the glass of
+the last dish breaks. After a swing it rests for at least 6 seconds, whatever happens. A lost run
+does not move it either, since that happens in every first run. Reduced motion or screen shake at 0
+means no swing and no stop of time.
 
 ## Money
 

@@ -351,11 +351,11 @@ func _update_pointer() -> void:
 		overlay.pointer = DishOverlay.Pointer.IDLE
 
 
-## A mark on the rim was reached for the first time: a small victory in the middle of a run.
 func marks_passed() -> int:
 	return _marks
 
 
+## A mark on the rim was reached for the first time: a small victory in the middle of a run.
 func _check_goal() -> void:
 	var share: float = _sim.grid.coverage()
 	if _sim.consumed or share < _goal or _passed >= _goal:
@@ -365,7 +365,6 @@ func _check_goal() -> void:
 	_goal = DishGoals.next_after(share)
 	_hud.set_goal(_goal)
 	_view.overlay.add_glow(_pointer, 30.0, Palette.mycelium(_dish), 0.8)
-	_shake.add_trauma(0.2)
 	Audio.play_sfx_pitched(&"buy", 1.26)
 
 
@@ -391,13 +390,14 @@ func _on_run_ended() -> void:
 		_mode = Mode.TAKEOVER
 		_takeover_time = 0.0
 		_overgrowth = Overgrowth.new(_sim.grid, _sim.origin, _sim.ticks)
-		_shake.add_trauma(1.0)
-		HitStop.trigger(get_tree(), 0.12)
 		Audio.play_sfx(&"takeover")
 		_hud.step_back(true)
 		_stage = TakeoverStage.new()
 		_stage.view = _view
 		_stage.final = _dish == DishDefs.DISH_COUNT - 1
+		# The dish moves once for its end. The last one keeps that for its breaking glass.
+		if not _stage.final:
+			_swing(0.12)
 		_stage.stamped.connect(_on_stamped)
 		_stage.fruited.connect(_on_fruited)
 		_view.add_child(_stage)
@@ -429,13 +429,18 @@ func _play_takeover(delta: float) -> void:
 		_view.crack = smoothstep(CRACK_FROM, 0.95, share)
 		if before < CRACK_FROM and share >= CRACK_FROM:
 			Audio.play_sfx(&"glass")
-			_shake.add_trauma(0.9)
+			_swing(0.09)
 	if not Juice.reduced_motion:
-		_shake.add_trauma(delta * 1.1 * maxf(0.7 - share, 0.0))
 		_view.pivot_offset = _view.size * 0.5
 		_view.scale = Vector2.ONE * (1.0 + 0.035 * smoothstep(0.0, 0.8, share))
 	if share >= 1.0:
 		_show_summary()
+
+
+## Only the end of a dish moves the picture (ScreenShake), with a short stop of time.
+func _swing(stop_seconds: float) -> void:
+	if _shake.swing():
+		HitStop.trigger(get_tree(), stop_seconds)
 
 
 func _skip_takeover() -> void:
@@ -444,8 +449,6 @@ func _skip_takeover() -> void:
 
 
 func _on_stamped() -> void:
-	_shake.add_trauma(0.7)
-	HitStop.trigger(get_tree(), 0.06)
 	Audio.play_sfx(&"stamp")
 
 

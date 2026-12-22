@@ -92,7 +92,8 @@ and runs `dish.gdshader`), `ChamberLayer` (lamps, plates, blooms, flash
 marks of dish 2), `HazardLayer` (coil clock, inlet, swimmers, needle, sockets), `StrainLayer`
 (pipette and crown of a strain), `RimLayer` (coverage, last stand
 and shifts on the rim), `DishOverlay` (nodes, tips, spores, sparks, numbers, pointer),
-`RunFx` (turns `SimEvents` into sound, shake and particles), `RunCoach` (hints and their
+`RunFx` (turns `SimEvents` into sound, light and particles; the picture itself stands still,
+see `ScreenShake`), `RunCoach` (hints and their
 markers in the dish), `GameHud` with `GoalPlate`, `FeatList` and `ControlsLegend`, `RunSummary` with `GoalBar`,
 `TakeoverStage` (fruiting bodies, spores and the stamp over an eaten dish), `Overrun` (the
 colony leaves the last dish), `MutationWeb` and `EndScreen`. The web is a `WebStage` (lens,

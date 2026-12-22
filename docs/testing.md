@@ -74,7 +74,8 @@ Facts found while setting this up:
 
 ```
 test/unit/           one suite per class or small group of classes
-test/integration/    scene runner suites: menu navigation, game flow
+test/integration/    scene runner suites: menu navigation, game flow, and
+                     still_picture_test: whole bot runs in which the dish may not move
 test/fixtures/       saves/v1.json ... one file per save version, broken files, FakeSteam
 ```
 

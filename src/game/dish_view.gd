@@ -10,6 +10,10 @@ const QUAD_SCALE: float = 1.06
 const PULSE_SPEED: float = 3.2
 const MAX_SHADOWS: int = 4
 const MAX_COILS: int = 3
+const MAX_RIPPLES: int = 4
+const RIPPLE_SECONDS: float = 0.7
+## How far the ring of the strongest blow gets, in dish radii.
+const RIPPLE_REACH: float = 1.1
 ## How fast the drawn current turns for one cell per tick of the real one.
 const SWIRL_SPEED: float = 1.3
 
@@ -38,6 +42,10 @@ var _time: float = 0.0
 var _pulse: float = 0.0
 var _surge: float = 0.0
 var _awake: float = 1.0
+## Centre and power (z) of the last blows, and their age in seconds.
+var _ripples: PackedVector3Array = PackedVector3Array()
+var _ripple_age: PackedFloat32Array = PackedFloat32Array()
+var _next_ripple: int = 0
 var _swirl: float = 0.0
 ## A machine of the lab fades in and out with its shift.
 var _lamp: float = 0.0
@@ -93,6 +101,7 @@ func set_sim(value: DishSim) -> void:
 	crack = 0.0
 	ticks_after = 0
 	_surge = 0.0
+	_ripple_age.fill(RIPPLE_SECONDS)
 	if overlay != null:
 		overlay.reset()
 	if is_node_ready() and sim != null:
@@ -132,6 +141,37 @@ func _process(delta: float) -> void:
 	_material.set_shader_parameter("dim", dimmed)
 	_material.set_shader_parameter("crack", crack)
 	_update_hazards(delta)
+	_update_ripples(delta)
+
+
+## Something hit the colony here. power is 0 to 1. A weak blow does not push out a strong one.
+func ripple(grid_point: Vector2, power: float) -> void:
+	if Juice.reduced_motion:
+		return
+	if _ripples.is_empty():
+		_ripples.resize(MAX_RIPPLES)
+		_ripple_age.resize(MAX_RIPPLES)
+		_ripple_age.fill(RIPPLE_SECONDS)
+	var slot: int = _next_ripple
+	if _ripple_age[slot] < RIPPLE_SECONDS * 0.5 and _ripples[slot].z > power:
+		return
+	_next_ripple = (slot + 1) % MAX_RIPPLES
+	var at: Vector2 = grid_point / DishGrid.CENTER - Vector2.ONE
+	_ripples[slot] = Vector3(at.x, at.y, power)
+	_ripple_age[slot] = 0.0
+
+
+func _update_ripples(delta: float) -> void:
+	if _ripples.is_empty():
+		return
+	var rings: PackedVector4Array = PackedVector4Array()
+	for slot: int in MAX_RIPPLES:
+		_ripple_age[slot] = minf(_ripple_age[slot] + delta, RIPPLE_SECONDS)
+		var share: float = _ripple_age[slot] / RIPPLE_SECONDS
+		var blow: Vector3 = _ripples[slot]
+		var reach: float = RIPPLE_REACH * (0.25 + 0.75 * blow.z) * (1.0 - (1.0 - share) ** 2.0)
+		rings.append(Vector4(blow.x, blow.y, reach, blow.z * (1.0 - share)))
+	_material.set_shader_parameter("ripples", rings)
 
 
 ## Lamp, coils and current change during a run, a cut power line stops them for good.

@@ -12,43 +12,58 @@ func _control() -> Control:
 	return control
 
 
-func test_screen_shake_decays_to_zero() -> void:
-	var shake: ScreenShake = ScreenShake.new(1)
+func _swing(shake: ScreenShake, seconds: float) -> PackedVector2Array:
+	var path: PackedVector2Array = PackedVector2Array()
+	for frame: int in roundi(seconds * 60.0):
+		path.append(shake.update(1.0 / 60.0))
+	return path
+
+
+func test_the_picture_swings_once_softly_and_comes_to_rest() -> void:
+	var shake: ScreenShake = ScreenShake.new()
 	assert_vector(shake.update(0.016)).is_equal(Vector2.ZERO)
-	shake.add_trauma(0.8)
+	assert_bool(shake.swing()).is_true()
 	assert_bool(shake.is_active()).is_true()
-	assert_vector(shake.update(0.016)).is_not_equal(Vector2.ZERO)
-	for frame: int in 120:
-		shake.update(0.016)
-	assert_float(shake.trauma()).is_equal(0.0)
-	assert_vector(shake.update(0.016)).is_equal(Vector2.ZERO)
+	var path: PackedVector2Array = _swing(shake, 1.0)
+	var turns: int = 0
+	var before: float = 0.0
+	for index: int in path.size():
+		assert_float(path[index].length()).is_less_equal(ScreenShake.MOST)
+		# No jumps: half of the way in one frame at most.
+		assert_float(absf(path[index].y - before)).is_less(ScreenShake.MOST * 0.5)
+		turns += int(path[index].y * before < 0.0)
+		before = path[index].y
+		if index >= 30:
+			assert_vector(path[index]).is_equal(Vector2.ZERO)
+	assert_int(turns).is_equal(1)
+	assert_bool(shake.is_active()).is_false()
 
 
-func test_screen_shake_respects_strength_setting() -> void:
-	var off: ScreenShake = ScreenShake.new(1)
+func test_swings_never_add_up_and_rest_for_seconds() -> void:
+	var shake: ScreenShake = ScreenShake.new()
+	assert_bool(shake.swing()).is_true()
+	assert_bool(shake.swing()).is_false()
+	_swing(shake, 4.0)
+	assert_bool(shake.swing()).is_false()
+	assert_vector(shake.update(0.1)).is_equal(Vector2.ZERO)
+	_swing(shake, 3.0)
+	assert_bool(shake.swing()).is_true()
+
+
+func test_the_shake_setting_and_reduced_motion_stop_all_movement() -> void:
+	var off: ScreenShake = ScreenShake.new()
 	off.strength = 0.0
-	off.add_trauma(1.0)
-	assert_bool(off.is_active()).is_false()
-	assert_vector(off.update(0.016)).is_equal(Vector2.ZERO)
-	var full: ScreenShake = ScreenShake.new(1)
-	var half: ScreenShake = ScreenShake.new(1)
+	assert_bool(off.swing()).is_false()
+	assert_vector(off.update(0.05)).is_equal(Vector2.ZERO)
+	var full: ScreenShake = ScreenShake.new()
+	var half: ScreenShake = ScreenShake.new()
 	half.strength = 0.5
-	full.add_trauma(1.0)
-	half.add_trauma(1.0)
-	assert_float(half.update(0.016).length()).is_equal_approx(
-		full.update(0.016).length() * 0.5, 0.001
-	)
-
-
-func test_screen_shake_offset_is_bounded_and_trauma_clamped() -> void:
-	var shake: ScreenShake = ScreenShake.new(3)
-	shake.add_trauma(5.0)
-	assert_float(shake.trauma()).is_equal(1.0)
-	var offset: Vector2 = shake.update(0.016)
-	assert_float(absf(offset.x)).is_less_equal(shake.max_offset)
-	assert_float(absf(offset.y)).is_less_equal(shake.max_offset)
-	shake.stop()
-	assert_float(shake.trauma()).is_equal(0.0)
+	full.swing()
+	half.swing()
+	assert_float(half.update(0.05).y).is_equal_approx(full.update(0.05).y * 0.5, 0.001)
+	Juice.reduced_motion = true
+	assert_vector(full.update(0.02)).is_equal(Vector2.ZERO)
+	assert_bool(ScreenShake.new().swing()).is_false()
 
 
 func test_pop_ends_at_full_scale() -> void:
@@ -97,13 +112,20 @@ func test_slide_in_ends_at_rest_position() -> void:
 	assert_float(control.modulate.a).is_equal(1.0)
 
 
+## A SceneTreeTimer divides the running frame by the slowed scale and may end far too early.
+func _real_seconds(seconds: float) -> void:
+	var until: int = Time.get_ticks_msec() + int(seconds * 1000.0)
+	while Time.get_ticks_msec() < until:
+		await get_tree().process_frame
+
+
 func test_hit_stop_slows_then_restores_time() -> void:
 	HitStop.trigger(get_tree(), 0.05, 0.1)
 	assert_bool(HitStop.is_active()).is_true()
 	assert_float(Engine.time_scale).is_equal_approx(0.1, 0.001)
 	HitStop.trigger(get_tree(), 0.02, 0.5)
 	assert_float(Engine.time_scale).is_equal_approx(0.1, 0.001)
-	await get_tree().create_timer(0.3, true, false, true).timeout
+	await _real_seconds(0.3)
 	assert_bool(HitStop.is_active()).is_false()
 	assert_float(Engine.time_scale).is_equal(1.0)
 
@@ -119,6 +141,6 @@ func test_hit_between_the_end_of_a_stop_and_the_next_frame_does_not_stay_slow() 
 	while HitStop.is_active():
 		OS.delay_msec(1)
 	HitStop.trigger(get_tree(), 0.02, 0.1)
-	await get_tree().create_timer(0.2, true, false, true).timeout
+	await _real_seconds(0.2)
 	assert_bool(HitStop.is_active()).is_false()
 	assert_float(Engine.time_scale).is_equal(1.0)

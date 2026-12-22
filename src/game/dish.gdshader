@@ -35,6 +35,8 @@ uniform float surge = 0.0;
 // 1 while the colony is led, 0 when the mat has fallen asleep and only creeps.
 uniform float awake = 1.0;
 uniform float takeover = 0.0;
+// Blows that run through the mat as a ring of light: centre, radius, brightness.
+uniform vec4 ripples[4];
 // The last stand: gold burns in the veins, more and more.
 uniform float stand = 0.0;
 // The sides of the forks. Edge: 1 ragged net, -1 plump cushion. Skin: 1 plates, -1 thorns.
@@ -329,6 +331,14 @@ void fragment() {
 	// A surge is golden sap that races through the trunks.
 	myc += col_sap * surge * (trunk * (0.25 + 0.8 * pulse) + vein_glow * 0.18);
 	myc += col_sap * stand * (trunk * (0.12 + 0.6 * pulse) + twig * 0.12 * pulse + vein_glow * 0.14);
+	// A blow far away or close by: the picture stands still, the colony carries it.
+	for (int i = 0; i < 4; i++) {
+		if (ripples[i].w > 0.0) {
+			float off = (length(p - ripples[i].xy) - ripples[i].z) * 9.0;
+			float ring = exp(-off * off) * ripples[i].w;
+			myc += (col_hot * (0.1 + 0.5 * twig + 0.4 * trunk) + col_myc * 0.25) * ring;
+		}
+	}
 	// Under the lamp the colony fluoresces before it burns.
 	myc += (col_hot * 0.3 + col_lamp * 0.3) * beam * (0.5 + 0.5 * fiber);
 	// Sick growth: black pits in acid yellow that boils along the front.

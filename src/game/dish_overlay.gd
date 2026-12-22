@@ -133,6 +133,12 @@ func add_ring(grid_point: Vector2, size_cells: float, color: Color, seconds: flo
 	_ring_soft.append(0)
 
 
+## Light that runs outward through the mat: how the colony feels a blow.
+func ripple(grid_point: Vector2, power: float) -> void:
+	if view != null:
+		view.ripple(grid_point, power)
+
+
 ## A soft light that fades: something good happened here. The larger it is the fainter, or it
 ## would hide the colony it is meant to praise.
 func add_glow(grid_point: Vector2, size_cells: float, color: Color, seconds: float = 0.5) -> void:
