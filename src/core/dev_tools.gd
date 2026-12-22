@@ -9,6 +9,8 @@ extends RefCounted
 const TOOLS: Dictionary[String, String] = {
 	"--autoplay": "res://tools/autoplay.gd",
 	"--bench": "res://tools/bench.gd",
+	"--gallery": "res://tools/gallery.gd",
+	"--frames": "res://tools/frame_log.gd",
 }
 
 const PHONE_ARGUMENTS: String = "user://dev_args.txt"
@@ -52,6 +54,11 @@ static func is_automated() -> bool:
 		if not argument(arguments, flag).is_empty():
 			return true
 	return false
+
+
+## The frame log measures the start, so it needs the boot screen like a player.
+static func skips_boot() -> bool:
+	return is_automated() and argument(user_arguments(), "--frames").is_empty()
 
 
 static func attach_if_requested(host: Node) -> void:

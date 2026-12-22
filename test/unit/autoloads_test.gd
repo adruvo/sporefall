@@ -212,8 +212,10 @@ func test_scene_router_knows_existing_scenes() -> void:
 	assert_bool(ResourceLoader.exists(SceneRouter.GAME)).is_true()
 	assert_bool(SceneRouter.is_transitioning).is_false()
 	assert_str(str(ProjectSettings.get_setting("application/run/main_scene"))).is_equal(
-		SceneRouter.MAIN_MENU
+		"res://src/ui/boot/boot.tscn"
 	)
+	assert_str(BootScreen.SCENES[0]).is_equal(SceneRouter.MAIN_MENU)
+	assert_str(BootScreen.SCENES[1]).is_equal(SceneRouter.GAME)
 
 
 func test_toast_shows_message_from_event_bus() -> void:
