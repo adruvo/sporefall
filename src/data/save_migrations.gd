@@ -8,8 +8,9 @@ extends RefCounted
 ## v1: {version, biomass, total_biomass, runs, dish, mutations: {id: level},
 ##      dishes: {"0": {runs, best, consumed}}, records: {biomass, coverage, chain, kills},
 ##      hints: [], ending_seen}
+## v2: every entry of dishes also has feats, the challenges done there as bits
 
-const CURRENT_VERSION: int = 1
+const CURRENT_VERSION: int = 2
 
 
 static func defaults() -> Dictionary:
@@ -51,8 +52,21 @@ static func migrate(data: Dictionary) -> Dictionary:
 	if not can_migrate(data):
 		return {}
 	var result: Dictionary = data.duplicate(true)
+	if version_of(result) == 1:
+		_v1_to_v2(result)
 	result["version"] = CURRENT_VERSION
 	return _fill_missing(result, defaults())
+
+
+## Nobody has met a challenge before there were any.
+static func _v1_to_v2(data: Dictionary) -> void:
+	if not data.get("dishes") is Dictionary:
+		return
+	var dishes: Dictionary = data["dishes"]
+	for key: Variant in dishes:
+		if dishes[key] is Dictionary:
+			var dish: Dictionary = dishes[key]
+			dish["feats"] = 0
 
 
 ## Adds keys that exist in the template but not in the data. Keeps everything else.

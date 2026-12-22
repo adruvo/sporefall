@@ -16,6 +16,8 @@ const ASH_CHANCE: float = 0.02
 var angle: float = 0.0
 ## Width of one lamp wedge after mutations.
 var width: float = 0.0
+## Grows with the share of the dish that is taken, 1 at the start.
+var pressure: float = 1.0
 ## Tick until which a bloom stays open, by node. 0 means closed.
 var open_until: PackedInt32Array = PackedInt32Array()
 ## The marked circle that flashes next. flash_tick is -1 when there is none.
@@ -35,6 +37,7 @@ var _content: DishContent
 var _rng: SimRng
 var _events: SimEvents
 var _burn_budget: float = 0.0
+var _flash_wait: float = 0.0
 var _off: bool = false
 var _shade_angle: PackedFloat32Array = PackedFloat32Array()
 var _shade_from: PackedFloat32Array = PackedFloat32Array()
@@ -144,7 +147,7 @@ func step(tick: int, front: CellQueue, alive: PackedByteArray) -> void:
 
 ## The lamps scorch random mycelium cells inside their wedges.
 func _burn(front: CellQueue) -> void:
-	_burn_budget += _spec.uv_burn * _params.lamp_width
+	_burn_budget += _spec.uv_burn * _params.lamp_width * pressure
 	while _burn_budget >= 1.0:
 		_burn_budget -= 1.0
 		var distance: float = sqrt(_rng.next_float()) * DishGrid.RADIUS
@@ -190,7 +193,9 @@ func _step_flash(tick: int, front: CellQueue) -> void:
 	if _spec.flash_period <= 0:
 		return
 	if flash_tick < 0:
-		if tick % _spec.flash_period == 0:
+		_flash_wait += pressure
+		if _flash_wait >= float(_spec.flash_period):
+			_flash_wait = 0.0
 			_mark_flash(tick)
 		return
 	if tick < flash_tick:

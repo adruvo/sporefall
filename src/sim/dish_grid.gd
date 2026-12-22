@@ -44,8 +44,9 @@ const SCAB: int = 6
 ## The eight neighbors as index offsets. The wall ring keeps every lookup in range.
 const NEIGHBORS: PackedInt32Array = [-1, 1, -SIZE, SIZE, -SIZE - 1, -SIZE + 1, SIZE - 1, SIZE + 1]
 
-static var _vein_levels: PackedByteArray = PackedByteArray()
-static var _roughness: PackedByteArray = PackedByteArray()
+## Built when the class is loaded, not with the first grid: runs start on several threads.
+static var _vein_levels: PackedByteArray = _build_vein_levels()
+static var _roughness: PackedByteArray = _build_roughness()
 
 var kind: PackedByteArray = PackedByteArray()
 var colony: PackedByteArray = PackedByteArray()
@@ -95,9 +96,6 @@ func _init() -> void:
 			kind[index] = EMPTY if inside else WALL
 			if inside:
 				dish_cells += 1
-	if _vein_levels.is_empty():
-		_vein_levels = _build_vein_levels()
-		_roughness = _build_roughness()
 
 
 static func index_of(x: float, y: float) -> int:

@@ -44,6 +44,12 @@ enum Kind {
 	LINE_CUT,
 	## A heavy spore came down.
 	MORTAR,
+	## The lab drops a resistant strain: marked, landed, or caught in the air by a burst.
+	STRAIN_MARK,
+	STRAIN_LAND,
+	CAUGHT,
+	## A stroke cut a rival to pieces. value is the number of cells that died.
+	SEVER,
 }
 
 const STRIDE: int = 5

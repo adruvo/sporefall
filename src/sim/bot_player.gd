@@ -68,7 +68,8 @@ func act(sim: DishSim) -> void:
 	if sim.ticks % BURST_TICKS == 0 and sim.ticks >= sim.burst_ready_tick:
 		_try_burst(sim)
 	if _style == Style.ACTIVE and sim.ticks % BotReflexes.REACT_TICKS == 0:
-		BotReflexes.slash_swimmer(sim)
+		if not BotReflexes.slash_swimmer(sim) and sim.ticks % BotReflexes.SEVER_TICKS == 0:
+			BotReflexes.sever_strain(sim)
 	if _style == Style.ACTIVE and sim.ticks % PRUNE_TICKS == 0 and not sim.pruner.is_surging():
 		var cut: PackedVector2Array = find_cut(sim)
 		if cut.size() == 2:
@@ -142,6 +143,9 @@ func aim(sim: DishSim) -> void:
 			continue
 		var core: Vector2 = sim.threats.core_position(colony)
 		var distance: float = from.distance_to(core) * 1.4
+		if sim.threats.is_strain(colony):
+			# The dish does not fall before the strain does.
+			distance *= BotReflexes.STRAIN_FIRST
 		if distance < best:
 			best = distance
 			target = core

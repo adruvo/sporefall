@@ -24,6 +24,8 @@ var mark_at: Vector2 = Vector2.ZERO
 ## Tick of the injection that is announced, -1 without one.
 var mark_tick: int = -1
 var outbreaks: int = 0
+## Grows with the share of the dish that is taken, 1 at the start.
+var pressure: float = 1.0
 ## Bursts that burned something out, the needle mark included.
 var cures: int = 0
 
@@ -45,6 +47,7 @@ var _dying_from: int = 0
 var _scabs: PackedInt32Array = PackedInt32Array()
 var _scab_due: PackedInt32Array = PackedInt32Array()
 var _scab_from: int = 0
+var _wait: float = 0.0
 
 
 func _init(
@@ -142,11 +145,13 @@ func _step_needle(tick: int) -> void:
 			return
 		outbreaks += 1
 		for cell: int in _grid.cells_in_circle(mark_at.x, mark_at.y, MARK_RADIUS):
-			_infect(cell, _spec.virus_reach, tick, 1.0)
+			_infect(cell, int(float(_spec.virus_reach) * pressure), tick, 1.0)
 		_events.add(SimEvents.Kind.OUTBREAK, mark_at.x, mark_at.y)
 		return
-	if not powered or tick % _spec.virus_period != 0:
+	_wait += pressure
+	if not powered or _wait < float(_spec.virus_period):
 		return
+	_wait = 0.0
 	for attempt: int in 14:
 		var turn: float = _rng.range_float(0.0, TAU)
 		var reach: float = sqrt(_rng.next_float()) * (DishGrid.RADIUS - 10.0)

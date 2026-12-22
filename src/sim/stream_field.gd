@@ -20,6 +20,8 @@ var spin: float = 1.0
 ## Eases toward spin when the pump turns around.
 var flow: float = 1.0
 var inlet: float = 0.0
+## Grows with the share of the dish that is taken, 1 at the start.
+var pressure: float = 1.0
 
 var swimmer_x: PackedFloat32Array = PackedFloat32Array()
 var swimmer_y: PackedFloat32Array = PackedFloat32Array()
@@ -162,7 +164,7 @@ func strike(from: Vector2, to: Vector2, reach: float, tick: int) -> PackedVector
 		var nearest: Vector2 = Geometry2D.get_closest_point_to_segment(spot, from, to)
 		if spot.distance_to(nearest) > reach:
 			continue
-		swimmer_back[index] = tick + _spec.swimmer_rest
+		swimmer_back[index] = tick + int(float(_spec.swimmer_rest) / pressure)
 		kills += 1
 		hit.append(spot)
 		_events.add(SimEvents.Kind.SWIMMER_DEAD, spot.x, spot.y, SWIMMER_FOOD)
@@ -223,7 +225,7 @@ func _enter(index: int) -> void:
 func _graze(index: int, tick: int, front: CellQueue) -> void:
 	var x: float = swimmer_x[index]
 	var y: float = swimmer_y[index]
-	if not _rng.chance(_spec.swimmer_bite * _params.graze_share):
+	if not _rng.chance(minf(_spec.swimmer_bite * pressure, 1.0) * _params.graze_share):
 		return
 	var eaten: int = 0
 	for cell: int in _grid.cells_in_circle(x, y, GRAZE_RADIUS):

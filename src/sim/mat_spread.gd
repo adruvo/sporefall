@@ -8,6 +8,8 @@ const FEVER: float = 1.4
 const FURNACE_MELT: float = 0.35
 
 var front: CellQueue = CellQueue.new(DishGrid.CELLS)
+## Cells per tick the mat had to spend last.
+var last_rate: float = 0.0
 
 var _budget: float = 0.0
 
@@ -24,7 +26,8 @@ func step(sim: DishSim, rng: SimRng) -> void:
 		rate *= params.steer_spread
 	if params.rule_fever and sim.hazards.virus.is_running():
 		rate *= FEVER
-	rate = minf(rate, params.spread_cap) * sim.vitality
+	rate = sim.drive.temper(minf(rate, params.spread_cap) * sim.vitality)
+	last_rate = rate
 	_budget = minf(_budget + rate, params.spread_cap * 2.0)
 	var furnace: bool = params.rule_furnace and surging
 	var frost: FrostField = sim.hazards.frost
@@ -56,7 +59,8 @@ func step(sim: DishSim, rng: SimRng) -> void:
 				grown = true
 				break
 			if neighbor_kind == DishGrid.RIVAL and params.rule_toxin:
-				hostile = neighbor
+				if not sim.threats.is_strain(grid.colony[neighbor]):
+					hostile = neighbor
 			elif neighbor_kind == DishGrid.ANTIBIOTIC and params.rule_resist:
 				hostile = neighbor
 			elif neighbor_kind == DishGrid.ICE and furnace:

@@ -6,11 +6,15 @@ extends RefCounted
 const RANGE: float = 42.0
 const DELAY: int = 5
 const SMELL_RANGE: float = 16.0
+## A bite sets off this many shots in a row, then somebody has to lead the colony on.
+const LINKS: int = 3
 
 var _content: DishContent
 var _from: PackedInt32Array = PackedInt32Array()
 var _to: PackedInt32Array = PackedInt32Array()
 var _due: PackedInt32Array = PackedInt32Array()
+## How deep in a chain each node was hit.
+var _link: Dictionary[int, int] = {}
 
 
 func _init(content: DishContent) -> void:
@@ -49,9 +53,13 @@ func nearest_food(alive: PackedByteArray, x: float, y: float, limit: float) -> i
 
 ## Aims a shot from an eaten node at the nearest one that is not already a target.
 func queue_from(node: int, alive: PackedByteArray, tick: int) -> void:
+	var link: int = _link.get(node, 0)
+	if link >= LINKS:
+		return
 	var target: int = nearest_food(alive, _content.node_x[node], _content.node_y[node], RANGE)
 	if target < 0:
 		return
+	_link[target] = link + 1
 	_from.append(node)
 	_to.append(target)
 	_due.append(tick + DELAY)

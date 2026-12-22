@@ -188,11 +188,11 @@ static func _fork_params(p: RunParams, levels: Dictionary[String, int]) -> void:
 	if level_of(levels, "runner") > 0:
 		p.tip_speed *= 1.35
 		p.tip_life *= 1.25
-		p.spread_per_thousand *= 0.75
+		p.spread_per_thousand *= 0.9
 	elif level_of(levels, "cushion") > 0:
-		p.spread_base *= 1.4
-		p.spread_per_thousand *= 1.4
-		p.tip_speed *= 0.85
+		p.spread_base *= 1.2
+		p.spread_per_thousand *= 1.2
+		p.tip_speed *= 0.8
 		p.max_tips = roundi(float(p.max_tips) * 0.7)
 	if level_of(levels, "hoarder") > 0:
 		p.nutrient_mult *= 1.5
@@ -204,22 +204,25 @@ static func _fork_params(p: RunParams, levels: Dictionary[String, int]) -> void:
 		p.rule_mortar = true
 	elif level_of(levels, "cloud") > 0:
 		p.burst_spores *= 2
-		p.burst_reach = 0.5
-		p.spore_patch = 2.2
+		p.burst_reach = 0.7
+		p.burst_cooldown = roundi(float(p.burst_cooldown) * 0.65)
+		p.spore_patch = 2.7
 	if level_of(levels, "parasite") > 0:
 		p.attack_power *= 2.0
 		p.rival_energy = 0.6
 		p.bite_share = 2.0
 	elif level_of(levels, "fortress") > 0:
-		p.attack_power *= 0.6
+		p.attack_power *= 0.9
 		p.bite_share = 0.15
-		p.graze_share *= 0.5
-		p.virus_delay *= 1.5
+		p.graze_share *= 0.1
+		p.virus_delay *= 3.0
 	if level_of(levels, "shepherd") > 0:
 		p.steer_cost *= 0.5
 		p.steer_radius = DishGrid.RADIUS * 2.0
-		p.surge_length = 0.5
+		p.surge_length = 0.8
+		p.steer_spread *= 1.15
+		p.pull_top = 1.0
 	elif level_of(levels, "reaper") > 0:
 		p.steer_cost *= 1.5
 		p.blade = 2.0
-		p.surge_length = 1.5
+		p.pull_top = 0.5

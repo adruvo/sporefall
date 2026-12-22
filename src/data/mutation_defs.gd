@@ -20,16 +20,17 @@ static var _by_id: Dictionary[String, MutationDef] = {}
 static var _page: int = 0
 
 
+## The list stands before anybody asks for it: runs start on several threads.
+static func _static_init() -> void:
+	_build()
+
+
 static func all() -> Array[MutationDef]:
-	if _all.is_empty():
-		_build()
 	return _all
 
 
 ## The node with this id, null when there is none.
 static func by_id(id: String) -> MutationDef:
-	if _all.is_empty():
-		_build()
 	var found: MutationDef = _by_id.get(id)
 	return found
 
@@ -94,21 +95,21 @@ static func _build_late() -> void:
 	_add("furnace", K, 2.0, 1.05, ["antifreeze", "ember"], 1, 2450, 1.0, R, 0.0)
 	_add("oldwood", W, 2.0, 5.2, ["antifreeze", "icebreaker"], 1, 2300, 1.0, R, 0.0)
 	_page = DishDefs.DISH_REACTOR
-	_add("anchor", G, 1.0, 0.0, [], 2, 1550, 1.9, P, 35.0)
-	_add("mucus", W, 1.0, 2.1, [], 3, 1450, 1.8, P, 25.0)
-	_add("sticky", F, 1.0, 4.2, [], 1, 2700, 1.0, R, 0.0)
-	_add("slipstream", K, 2.0, 5.2, ["anchor", "sticky"], 2, 1800, 1.9, P, 50.0)
-	_add("barbs", O, 2.0, 1.05, ["anchor", "mucus"], 1, 3050, 1.0, R, 0.0)
+	_add("anchor", G, 1.0, 0.0, [], 2, 2100, 1.9, P, 35.0)
+	_add("mucus", W, 1.0, 2.1, [], 3, 1950, 1.8, P, 25.0)
+	_add("sticky", F, 1.0, 4.2, [], 1, 3650, 1.0, R, 0.0)
+	_add("slipstream", K, 2.0, 5.2, ["anchor", "sticky"], 2, 2450, 1.9, P, 50.0)
+	_add("barbs", O, 2.0, 1.05, ["anchor", "mucus"], 1, 4100, 1.0, R, 0.0)
 	_page = DishDefs.DISH_BLOOD
-	_add("septa", G, 1.0, 0.0, [], 2, 1750, 1.9, P, 40.0)
-	_add("scab", K, 1.0, 2.1, [], 2, 1500, 1.9, S, 2.0)
-	_add("memory", W, 1.0, 4.2, [], 1, 3500, 1.0, R, 0.0)
-	_add("apoptosis", F, 2.0, 5.2, ["septa", "memory"], 1, 3050, 1.0, R, 0.0)
-	_add("fever", G, 2.0, 1.05, ["septa", "scab"], 1, 3700, 1.0, R, 0.0)
+	_add("septa", G, 1.0, 0.0, [], 2, 1950, 1.9, P, 40.0)
+	_add("scab", K, 1.0, 2.1, [], 2, 1700, 1.9, S, 2.0)
+	_add("memory", W, 1.0, 4.2, [], 1, 3900, 1.0, R, 0.0)
+	_add("apoptosis", F, 2.0, 5.2, ["septa", "memory"], 1, 3400, 1.0, R, 0.0)
+	_add("fever", G, 2.0, 1.05, ["septa", "scab"], 1, 4100, 1.0, R, 0.0)
 	_page = DishDefs.DISH_LAB
-	_add("corrosion", W, 1.0, 0.0, [], 2, 2400, 1.9, P, 50.0)
-	_add("adrenaline", K, 1.0, 2.1, [], 2, 2700, 1.9, S, 4.0)
-	_add("legion", O, 1.0, 4.2, [], 1, 4800, 1.0, R, 0.0)
+	_add("corrosion", W, 1.0, 0.0, [], 2, 2650, 1.9, P, 50.0)
+	_add("adrenaline", K, 1.0, 2.1, [], 2, 2950, 1.9, S, 4.0)
+	_add("legion", O, 1.0, 4.2, [], 1, 5300, 1.0, R, 0.0)
 
 
 ## Two nodes at the end of an arm that exclude each other.

@@ -5,6 +5,8 @@ extends GdUnitTestSuite
 const SEEDS: int = 8
 const STYLE_SEEDS: int = 5
 
+var _needed: Dictionary[int, float] = {}
+
 
 func test_bot_drops_steers_and_bursts() -> void:
 	var sim: DishSim = DishSim.new(DishDefs.spec(0, 2), RunParams.new(), SimRng.new(3))
@@ -85,15 +87,19 @@ func test_dish_one_takes_a_slice_worth_of_runs() -> void:
 	print("balance: runs to consume dish 1 per seed = ", counts)
 
 
-## Average number of runs a play style needs for dish 1.
+## Average number of runs a play style needs for dish 1. A style that has not done it after
+## twenty runs counts as twenty: watching alone never gets there.
 func _runs_needed(style: BotPlayer.Style) -> float:
+	if _needed.has(style):
+		return _needed[style]
 	var total: int = 0
 	for seed_value: int in STYLE_SEEDS:
 		var bot: CampaignBot = CampaignBot.new(seed_value + 100, style)
 		var data: Dictionary = SaveMigrations.defaults()
-		bot.play_until_consumed(data, DishDefs.DISH_AGAR, 30)
+		bot.play_until_consumed(data, DishDefs.DISH_AGAR, 20)
 		total += bot.runs_played
-	return float(total) / float(STYLE_SEEDS)
+	_needed[style] = float(total) / float(STYLE_SEEDS)
+	return _needed[style]
 
 
 func test_active_play_beats_watching_and_pruning_pulls_its_weight() -> void:

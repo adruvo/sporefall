@@ -14,6 +14,12 @@ var rival_radius: float = 5.0
 var rival_growth: float = 0.0
 ## Chance per grown rival cell that it eats a mycelium cell instead of bare agar.
 var rival_bite: float = 0.0
+## Resistant strains the lab drops on a strong colony during a run.
+var strain_drops: int = 0
+## What the gel is worth to a mat that is led, 1 for a rich one. Hard tiers are thin.
+var gel: float = 1.0
+## How much the enemy of the dish speeds up by the time the dish is full, 0 for not at all.
+var answer: float = 0.0
 var antibiotics: int = 0
 var antibiotic_radius: float = 9.0
 ## Plates that throw a shadow the lamp cannot reach into.

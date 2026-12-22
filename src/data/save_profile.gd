@@ -86,6 +86,11 @@ static func dish_consumed(data: Dictionary, dish: int) -> bool:
 	return raw is bool and raw == true
 
 
+## Challenges of a dish that are done for good, one bit each.
+static func dish_feats(data: Dictionary, dish: int) -> int:
+	return _int(_dish(data, dish).get("feats", 0))
+
+
 ## Highest dish the player may play: the one after the last consumed dish.
 static func top_dish(data: Dictionary) -> int:
 	var top: int = 0
@@ -118,13 +123,21 @@ static func record_run(data: Dictionary, result: RunResult) -> PackedStringArray
 	result.best_before = dish_best(data, result.dish)
 	result.goal_reached = DishGoals.passed(result.best_before, result.coverage)
 	result.goal_reward = DishGoals.reward(result.best_before, result.coverage)
-	data["biomass"] = biomass(data) + earned + result.goal_reward
-	data["total_biomass"] = total_biomass(data) + earned + result.goal_reward
+	var paid: int = dish_feats(data, result.dish)
+	result.new_feats = result.feats & ~paid
+	result.feat_reward = 0
+	for index: int in Feats.PER_DISH:
+		if result.new_feats & (1 << index) != 0:
+			result.feat_reward += Feats.reward(result.dish)
+	var gained: int = earned + result.goal_reward + result.feat_reward
+	data["biomass"] = biomass(data) + gained
+	data["total_biomass"] = total_biomass(data) + gained
 	data["runs"] = runs(data) + 1
 	var dishes: Dictionary = _dict(data.get("dishes"))
 	var dish: Dictionary = _dish(data, result.dish)
 	dish["runs"] = _int(dish.get("runs", 0)) + 1
 	dish["best"] = maxf(_float(dish.get("best", 0.0)), clampf(result.coverage, 0.0, 1.0))
+	dish["feats"] = paid | result.feats
 	if result.consumed:
 		dish["consumed"] = true
 	dishes[str(result.dish)] = dish

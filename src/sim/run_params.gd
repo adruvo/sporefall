@@ -18,6 +18,9 @@ var spread_base: float = 0.5
 var spread_per_thousand: float = 0.36
 var spread_cap: float = 60.0
 
+## Cells per tick a mat grows while nobody leads it (Drive).
+var calm_rate: float = 3.5
+
 var energy_max: float = 100.0
 var energy_regen: float = 0.18
 ## Energy from one eaten nutrient.
@@ -28,6 +31,8 @@ var steer_radius: float = 70.0
 var steer_boost: float = 1.5
 ## How much faster the whole mat thickens while the player pulls.
 var steer_spread: float = 1.2
+## How awake pulling alone keeps the mat (Drive).
+var pull_top: float = Drive.PULL_TOP
 
 var prune_feed: float = 1.0
 var prune_energy: float = 0.35

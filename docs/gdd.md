@@ -27,7 +27,36 @@ About 35 seconds (up to 45 with mutations) on a round dish.
 4. Tap a patch that is at least half covered to burst it: the patch is sacrificed and three
    or more spores fly out. Each one roots as a small patch with tips of its own.
 
-The run ends when the clock runs out or when the dish is 90 percent covered.
+The run ends when the clock runs out or when the dish is 90 percent covered and no resistant
+strain stands on it.
+
+### What keeps a strong colony busy
+
+A colony with every mutation used to eat a dish in a quarter of a minute without a hand. Four
+rules answer its strength:
+
+- **A large mat dozes off.** It only creeps on its own (`Drive`). Pulling wakes it, a good cut
+  or a burst wakes it fully for a few seconds. The mat loses its light when it sleeps, so the
+  player sees it. Small colonies never notice this rule.
+- **Resistant strains.** At certain shares of the dish a pipette marks a spot for three and a
+  half seconds and drops a strain there. A burst on the mark catches it: spores and biomass.
+  Once it is down it eats the mat as fast as the mat grows, and the dish cannot fall while it
+  stands. Only pulled tips get into its core, a cut kills what it severs from the core, a burst
+  next to the core breaks it. One alarm at a time: no drop while another danger is running.
+- **Hazards keep pace.** Lamp, ice, swimmers and virus get stronger with the covered share.
+- **Thin gel.** On late tiers less of the growth beyond the creep gets through.
+
+Every second to spare adds 1.8 percent to the payout of a dish that falls (at most 25
+seconds count), so waiting for the clock never pays more than taking the dish.
+
+An idle player with every mutation loses every dish; an active one takes each in 14 to 20
+seconds of a 45 second clock (`late_run_test.gd`).
+
+### Challenges
+
+Three per dish, each paid once: the trick of the dish (dissolve rivals, eat sun blooms, shatter
+ice, slash swimmers, stop the needle, kill machines), catching strains, and a dish that falls
+with 20 seconds to spare. They stand in the left panel from the third run on, with their count.
 
 ## What is in a dish
 
@@ -77,15 +106,21 @@ the next dish, not a trap that ruins a save. Each side takes something away.
 
 | Fork | One side | The other side |
 | --- | --- | --- |
-| Growth | **Runner**: tips run 35 percent faster and last longer, the mat behind them thickens a quarter slower | **Cushion**: the mat thickens 40 percent faster, tips are fewer and slower |
+| Growth | **Runner**: tips run 35 percent faster and last longer, the mat behind them thickens a tenth slower | **Cushion**: the mat thickens a fifth faster, tips are fewer and slower |
 | Feeding | **Hoarder**: food pays half again as much, but sprouts nothing | **Glutton**: food pays a third less, but every bite starts a short surge |
-| Spores | **Mortar**: a burst throws one heavy spore at the worst thing in reach. It lands as a big patch and breaks discs, ice and rivals | **Cloud**: twice the spores, half as far, smaller patches |
-| Warfare | **Parasite**: attacks twice as fast and draws energy from rivals, but is bitten twice as much | **Fortress**: cannot be bitten, torn or infected as easily, but attacks slowly |
-| Control | **Shepherd**: pulling costs half and reaches the whole dish, surges are half as long | **Reaper**: the blade is twice as wide and surges last half again as long, pulling costs more |
+| Spores | **Mortar**: a burst throws one heavy spore at the worst thing in reach. It lands as a big patch and breaks discs, ice and rivals | **Cloud**: twice the spores, ready a third sooner, less far, smaller patches |
+| Warfare | **Parasite**: attacks twice as fast and draws energy from rivals, but is bitten twice as much | **Fortress**: cannot be bitten, torn or infected as easily, but attacks a little slower |
+| Control | **Shepherd**: pulling costs half, reaches the whole dish and keeps the mat wide awake, surges are shorter | **Reaper**: the blade is twice as wide, pulling costs more and wakes the mat less |
 
-Which side is right depends on the dish: the runner outruns the current and follows the heat,
-the cushion holds a shadow; the mortar opens ice, the cloud fills a clean dish; the reaper
-stops a virus, the shepherd steers through the cold.
+Which side is right depends on the dish. Measured with the active bot on the hardest tier: the
+runner is faster in dishes 1, 3, 4 and 5, the cushion in 2 and 6; the cloud in 1, 3, 4 and 5, the
+mortar in 2 and 6; the parasite in 2, 3 and 5, the fortress in 1, 4 and 6; the shepherd in 2, the
+reaper everywhere else; the glutton is always faster, the hoarder brings home up to twice the
+biomass. The test holds one such dish for every side.
+
+A page that is still sealed can be opened: it shows the color of its dish, how many nodes wait
+behind the frosted glass, one sentence of promise and the danger as a small moving picture.
+Every node shows itself at work in the same way: two lanes, without it and with it.
 
 A node shows its price in the web, and what it does now and what the next level gives
 before it is bought. Only nodes that can be grown are shown, plus a small dot for what comes
@@ -184,25 +219,28 @@ with the numbers of the whole campaign. After that every dish stays open to play
 
 Measured with the campaign bot (`tools/balance_probe.gd`, `bot_and_balance_test.gd`):
 
-| Play style (64 seeds) | First mark (20%) in run | Runs to consume dish 1 | Before the quality round |
+| Play style (24 seeds, 0.6.0) | First mark (20%) in run | Runs to consume dish 1 | In 0.5.0 |
 | --- | --- | --- | --- |
-| passive: drops the spore and watches | 9.0 | 17.4 | 14.9 |
-| novice: pulls half of the time, bursts now and then, never cuts | 3.6 | 13.5 | 13.2 |
-| pulls and bursts, never prunes | 1.8 | 13.2 | 13.5 |
-| careless: pulls, bursts and slashes blindly | 1.0 | 9.1 | 10.7 |
-| active: pulls, bursts and prunes ripe growth | 1.0 | 8.1 | 10.4 |
+| passive: drops the spore and watches | 9.1 | never (stopped after 40) | 17.4 |
+| novice: pulls half of the time, bursts now and then, never cuts | 3.6 | 16.4 | 13.5 |
+| pulls and bursts, never prunes | 1.7 | 15.3 | 13.2 |
+| careless: pulls, bursts and slashes blindly | 1.0 | 12.1 | 9.1 |
+| active: pulls, bursts and prunes ripe growth | 1.0 | 10.2 | 8.1 |
 
-The first run pays for a first purchase. Dish 2 takes the active bot another 8 to 9 runs.
+The first run pays for a first purchase. Dish 2 takes the active bot another 7 runs.
 With the shears alone a colony on an early tier covers almost three times as much as one
 that is left alone, so the first cut a player tries on old growth is visibly worth it.
 
-The whole game, runs per dish until it falls (means of five seeds, 2026-12-22):
+The whole game, runs per dish until it falls (means of six seeds, 0.6.0, 2026-12-22):
 
 | Play style | 1 | 2 | 3 | 4 | 5 | 6 | All | Minutes inside runs |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| active | 8.0 | 8.6 | 9.2 | 6.4 | 10.2 | 13.6 | 56.0 | 39 |
-| novice | 13.8 | 6.2 | 10.6 | 9.0 | 9.4 | 9.2 | 58.2 | 40 |
-| never prunes | 13.0 | 6.8 | 10.2 | 10.6 | 7.4 | 13.6 | 61.6 | 43 |
+| active | 10.3 | 7.0 | 9.0 | 8.8 | 6.8 | 13.7 | 55.7 | 38 |
+| novice | 16.0 | 4.5 | 12.8 | 13.5 | 10.7 | 5.8 | 63.3 | 44 |
+| never prunes | 15.0 | 5.2 | 12.8 | 14.0 | 8.3 | 10.5 | 65.8 | 46 |
+
+Somebody who only drops the spore never takes a dish. The lab spreads most: 4 to 17 runs for
+the active bot, depending on what it could afford when it got there.
 
 The bot shops in no time. With about half a minute per run for the summary and the web, the
 celebrations, and a person who needs a run or two more to understand each dish, that is an
@@ -212,8 +250,17 @@ estimate of about two hours. It has not been measured with people.
 
 Dark lab glass. Dish 1 is luminous teal, dish 2 acid lime on violet agar, dish 3
 ice blue on deep blue, dish 4 cream in a turning teal broth, dish 5 cyan on blood red, dish 6
-green on graphite. The dish stands on a slate bench under a lab lamp with the instruments that
-belong to it, and the colony throws its light on them.
+green on graphite. Every dish stands in a room of its own with two instruments that work:
+
+| Dish | Bench and light | Instruments |
+| --- | --- | --- |
+| 1 | oak by a window, late sun | chart recorder that draws the coverage, burner |
+| 2 | punched black steel, violet tubes | tubes that flare before a flash, dose meter |
+| 3 | frosted steel, cold blue | copper coils, thermometer and ice gauge |
+| 4 | rusty tread plate, warm lamp | feeding flask, pump that turns with the current |
+| 5 | folded red cloth | pulse monitor that races with the virus, syringes |
+| 6 | tiles with moss, green dusk | alarm beacon, fuse box with one switch per machine |
+
 Amber nutrients, magenta rivals. The dish is a 192 x 192 cell grid drawn by one shader: a
 cubic filter turns cells into smooth edges, fine fibers follow the direction of growth,
 young tips are bright and old mass is deep, light from one side gives the mat a soft height

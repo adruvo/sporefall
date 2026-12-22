@@ -8,6 +8,10 @@ const REACT_TICKS: int = 24
 const SWIPE: float = 5.0
 ## The bot sees a mark for this long before it reacts.
 const NOTICE: float = 0.4
+const SEVER_TICKS: int = 72
+const SEVER_LENGTH: float = 16.0
+## How much closer than it is a strain looks to the bot.
+const STRAIN_FIRST: float = 0.3
 
 
 ## Swipes across one swimmer that grazes on the colony.
@@ -30,7 +34,42 @@ static func urgent_burst(sim: DishSim) -> Vector2:
 	if virus.mark_progress(sim.ticks) > NOTICE:
 		if sim.can_burst(virus.mark_at.x, virus.mark_at.y):
 			return virus.mark_at
+	var drops: StrainDrops = sim.hazards.drops
+	if drops.progress(sim.ticks) > NOTICE:
+		if sim.can_burst(drops.mark_at.x, drops.mark_at.y):
+			return drops.mark_at
+	return _beside_strain(sim)
+
+
+## A patch right next to the core of a strain, ZERO without one.
+static func _beside_strain(sim: DishSim) -> Vector2:
+	if sim.threats.strains_alive <= 0:
+		return Vector2.ZERO
+	for colony: int in range(1, sim.threats.colony_count() + 1):
+		if not sim.threats.is_strain(colony) or not sim.threats.is_colony_alive(colony):
+			continue
+		var core: Vector2 = sim.threats.core_position(colony)
+		for side: int in 8:
+			var spot: Vector2 = core + Vector2.RIGHT.rotated(TAU * float(side) / 8.0) * 8.5
+			if DishGrid.inside_dish(spot.x, spot.y) and sim.can_burst(spot.x, spot.y):
+				return spot
 	return Vector2.ZERO
+
+
+## One stroke across a strain, a little beside its core.
+static func sever_strain(sim: DishSim) -> bool:
+	for colony: int in range(1, sim.threats.colony_count() + 1):
+		if not sim.threats.is_strain(colony) or not sim.threats.is_colony_alive(colony):
+			continue
+		if sim.threats.colony_cells(colony) < 160:
+			continue
+		var side: float = float(sim.ticks % 360) / 360.0 * TAU
+		var out: Vector2 = Vector2.RIGHT.rotated(side)
+		var middle: Vector2 = sim.threats.core_position(colony) + out * 4.0
+		var half: Vector2 = out.orthogonal() * SEVER_LENGTH * 0.5
+		sim.prune(middle - half, middle + half)
+		return true
+	return false
 
 
 ## Food out in the cold looks this many times farther away.

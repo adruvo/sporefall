@@ -19,6 +19,8 @@ var frost: FrostField
 var stream: StreamField
 var virus: VirusFront
 var lines: PowerLines
+## What the lab drops on a strong colony.
+var drops: StrainDrops
 
 var _rng: SimRng
 
@@ -37,10 +39,18 @@ func _init(
 	stream = StreamField.new(grid, spec, params, content, rng, events)
 	virus = VirusFront.new(grid, spec, params, rng, events)
 	lines = PowerLines.new(grid, spec, params, rng, events)
+	drops = StrainDrops.new(grid, spec, rng, events)
 
 
 func step(sim: DishSim) -> void:
 	var front: CellQueue = sim.mat.front
+	# The more of the dish is taken, the harder its enemy works.
+	var pressure: float = 1.0 + sim.spec.answer * sim.grid.coverage()
+	chamber.pressure = pressure
+	frost.pressure = pressure
+	stream.pressure = pressure
+	virus.pressure = pressure
+	drops.step(sim.ticks, chamber.flash_tick >= 0 or virus.mark_tick >= 0, sim.threats)
 	_step_chamber(sim, front)
 	frost.step(sim.ticks, front)
 	_step_stream(sim, front)
@@ -55,6 +65,16 @@ func step(sim: DishSim) -> void:
 ## Called for a cut, before the cells are gone. Swimmers under the blade die.
 func slash(sim: DishSim, from: Vector2, to: Vector2) -> void:
 	_reward_hits(sim, stream.strike(from, to, StreamField.HIT_RADIUS * sim.params.blade, sim.ticks))
+	if from == to:
+		return
+	var freed: PackedInt32Array = sim.threats.sever(from, to, Pruner.BLADE * sim.params.blade)
+	if freed.is_empty():
+		return
+	for cell: int in freed:
+		sim.wake_around(cell)
+	sim.biomass += float(freed.size()) * DishThreats.RIVAL_FOOD * 0.5
+	var middle: Vector2 = (from + to) * 0.5
+	sim.events.add(SimEvents.Kind.SEVER, middle.x, middle.y, float(freed.size()))
 
 
 ## Called for a burst, before the patch is gone. Returns how many extra spores it throws.
@@ -66,6 +86,16 @@ func blast(sim: DishSim, x: float, y: float) -> int:
 		extra += UvChamber.ESCAPE_SPORES
 		sim.biomass += UvChamber.ESCAPE_BIOMASS
 		sim.events.add(SimEvents.Kind.ESCAPE, x, y, UvChamber.ESCAPE_BIOMASS)
+	if drops.catch_at(x, y, sim.params.burst_radius):
+		extra += StrainDrops.CATCH_SPORES
+		var prize: float = StrainDrops.CATCH_FOOD * float(sim.spec.dish + 1)
+		sim.biomass += prize
+		sim.events.add(SimEvents.Kind.CAUGHT, x, y, prize, StrainDrops.MARK_RADIUS)
+	var strain: int = sim.threats.strain_near(
+		x, y, sim.params.burst_radius + StrainDrops.CORE_REACH
+	)
+	if strain > 0:
+		sim.kill_colony(strain)
 	var reach: float = sim.params.burst_radius + BURST_CLEAN
 	if virus.burn_out(x, y, reach) > 0:
 		extra += CURE_SPORES
@@ -80,6 +110,9 @@ func blast(sim: DishSim, x: float, y: float) -> int:
 ## socket in reach, otherwise the barest ground.
 func mortar_target(sim: DishSim, x: float, y: float, reach: float) -> Vector2:
 	var from: Vector2 = Vector2(x, y)
+	var strain: int = sim.threats.strain_near(x, y, reach)
+	if strain > 0:
+		return sim.threats.core_position(strain)
 	var best: Vector2 = from
 	var best_worth: float = -1.0
 	for attempt: int in AIM_TRIES:

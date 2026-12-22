@@ -29,10 +29,16 @@ func test_missing_file_gives_defaults() -> void:
 	assert_int(SaveMigrations.version_of(data)).is_equal(SaveMigrations.CURRENT_VERSION)
 
 
-func test_fixture_v1_loads_unchanged() -> void:
+func test_current_fixture_loads_unchanged() -> void:
+	var store: SaveStore = _store_with("v%d.json" % SaveMigrations.CURRENT_VERSION)
+	store.load_data()
+	assert_int(store.last_status).is_equal(SaveStore.Status.OK)
+
+
+func test_fixture_v1_moves_up_and_keeps_everything() -> void:
 	var store: SaveStore = _store_with("v1.json")
 	var data: Dictionary = store.load_data()
-	assert_int(store.last_status).is_equal(SaveStore.Status.OK)
+	assert_int(store.last_status).is_equal(SaveStore.Status.MIGRATED)
 	assert_int(SaveProfile.biomass(data)).is_equal(140)
 	assert_int(SaveProfile.runs(data)).is_equal(6)
 	assert_int(SaveProfile.mutation_level(data, "vigor")).is_equal(2)

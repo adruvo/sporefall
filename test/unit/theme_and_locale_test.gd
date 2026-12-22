@@ -172,7 +172,9 @@ func test_every_key_used_in_code_is_translated() -> void:
 		if key.ends_with("_"):
 			continue
 		found_keys += 1
-		assert_bool(keys.has(key)).override_failure_message("not in strings.csv: " + key).is_true()
+		# A counted text has one key per plural form (Counted).
+		var known: bool = keys.has(key) or keys.has(key + "_MANY")
+		assert_bool(known).override_failure_message("not in strings.csv: " + key).is_true()
 	assert_int(found_keys).is_greater(40)
 	for action: StringName in Settings.REMAPPABLE_ACTIONS:
 		assert_bool(keys.has("ACTION_" + String(action).to_upper())).is_true()

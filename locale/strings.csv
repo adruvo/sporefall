@@ -62,7 +62,7 @@ TOAST_SETTINGS_RESET,Settings reset.,Nastavenia obnovené.
 TOAST_CONTROLS_RESET,Controls reset.,Ovládanie obnovené.
 MENU_CONTINUE,Continue,Pokračovať
 MENU_PROGRESS,{dish}: best {best}%,{dish}: rekord {best} %
-MENU_BANK,Biomass {bank} - {mutations} mutations,Biomasa {bank} - mutácie: {mutations}
+MENU_BANK,Biomass {bank} - {mutations},Biomasa {bank} - {mutations}
 GAME_MUTATIONS,Mutations,Mutácie
 HUD_RUN,Run {run},Beh {run}
 HUD_BANK,Bank {bank},Zásoba {bank}
@@ -96,7 +96,6 @@ SUMMARY_TITLE_GOAL,{goal}% reached!,Máš {goal} %!
 SUMMARY_NEXT_GOAL,"{covered}% covered, {missing}% to the next goal","Pokrytie {covered} %, do cieľa chýba {missing} %"
 SUMMARY_COVERED,{covered}% covered,Pokrytie {covered} %
 SUMMARY_REWARD,Goal reward,Odmena za cieľ
-SUMMARY_MISSING,{missing} more biomass for the next mutation,Na ďalšiu mutáciu chýba {missing} biomasy
 SUMMARY_BIOMASS,Biomass,Biomasa
 SUMMARY_CHAIN,Longest chain,Najdlhšia reťaz
 SUMMARY_KILLS,Rival colonies dissolved,Rozpustené cudzie kolónie
@@ -218,21 +217,21 @@ DISH_NAME_5,Dish 6 - The lab,Miska 6 - Laboratórium
 NEWS_2_0,The cold room. Growth crawls in the cold and runs where the coil is warm. The warmth moves on.,"Chladná miestnosť. V zime sa rast vlečie, pri teplej špirále uteká. Teplo sa sťahuje ďalej."
 NEWS_2_1,Ice creeps in from the rim and buries what it reaches. A burst next to it shatters it.,"Od okraja sa plazí ľad a pochová, čo dosiahne. Rozprsknutie vedľa neho ho rozbije."
 NEWS_2_2,The ice grows faster. Old crystals melt when the coil comes round.,"Ľad rastie rýchlejšie. Staré kryštály sa roztopia, keď príde teplo."
-NEWS_2_3,"The lab saves power: smaller warm circles, two rivals.","Laboratórium šetrí prúd: menšie teplé kruhy, dvaja súperi."
+NEWS_2_3,"The lab saves power: the warm circles shrink again.","Laboratórium šetrí prúd: teplé kruhy sa znova zmenšili."
 NEWS_2_4,Deep freeze. Frost comes from every side.,Hlboký mráz. Námraza ide zo všetkých strán.
 NEWS_3_0,"The bioreactor. The liquid turns and carries tips, spores and food. Swimmers graze: swipe across them.","Bioreaktor. Kvapalina sa točí a nesie hroty, výtrusy aj potravu. Plávajúce baktérie spásajú porast: prešvihni ich."
 NEWS_3_1,The pump runs faster. A line from the middle to the rim catches the food.,Čerpadlo zrýchlilo. Pás od stredu k okraju pochytá potravu.
 NEWS_3_2,More swimmers come in through the inlet.,Prítokom prichádza viac plávajúcich baktérií.
-NEWS_3_3,"A whole swarm, and two rivals that hold their ground.","Celý roj a dvaja súperi, ktorí držia svoje miesto."
+NEWS_3_3,"A whole swarm, and a rival that holds its ground.","Celý roj a súper, ktorý drží svoje miesto."
 NEWS_3_4,The pump turns around every few seconds.,Čerpadlo každých pár sekúnd otočí smer.
 NEWS_4_0,"Blood agar. The needle marks a spot, then a virus runs through your growth. Cut around it or burst the mark.",Krvný agar. Ihla označí miesto a porastom sa rozbehne vírus. Odrež ho dookola alebo značku rozprskni.
 NEWS_4_1,"A cut closes with a scab. Nothing crosses it for a while, the virus neither.","Rez sa uzavrie chrastou. Chvíľu cez ňu neprejde nič, ani vírus."
 NEWS_4_2,A stronger strain. It runs farther before it dies.,"Silnejší kmeň. Kým zanikne, zabehne ďalej."
-NEWS_4_3,"The needle comes more often, and two rivals wait for the gaps.",Ihla prichádza častejšie a dvaja súperi čakajú na medzery.
+NEWS_4_3,"The needle comes more often, and a rival waits for the gaps.","Ihla prichádza častejšie a súper čaká na medzery."
 NEWS_4_4,The last strain. Keep the colony in pieces it can lose.,"Posledný kmeň. Drž kolóniu v častiach, ktoré môže stratiť."
 NEWS_5_0,"The lab. Lamp, cooling and injector work at once. Grow over a socket at the rim and its machine is dead.","Laboratórium. Lampa, chladenie aj injektor idú naraz. Prerasť zásuvku na okraji a jej stroj je mŕtvy."
 NEWS_5_1,They turned everything up. Which machine hurts you most?,Všetko pridali na výkone. Ktorý stroj ti škodí najviac?
-NEWS_5_2,Two rivals guard the way to the sockets.,Cestu k zásuvkám strážia dvaja súperi.
+NEWS_5_2,"Two strains fall now. No dish is yours while one of them stands.","Padajú už dva kmene. Kým jeden stojí, miska nie je tvoja."
 NEWS_5_3,Flashes again. The lamp has the shortest patience.,Znova záblesky. Lampa má najmenej trpezlivosti.
 NEWS_5_4,Everything they have left. The door is right behind the glass.,"Všetko, čo im ostalo. Dvere sú hneď za sklom."
 END_TITLE_0,Nothing left but you,"Nezostalo nič, len ty"
@@ -248,7 +247,7 @@ END_TEXT_4,"The virus ran out of colony before the colony ran out of ideas. Only
 END_KICKER_FINAL,The end,Koniec
 END_TITLE_5,The door was never locked,Dvere neboli nikdy zamknuté
 END_TEXT_5,"The glass gave way first, then the bench, then the lab. In the morning there is a green light under the door and nobody comes to turn it off. Outside it has started to rain.","Najprv povolilo sklo, potom stôl a potom laboratórium. Ráno sa pod dverami zelene svieti a nikto to nejde zhasnúť. Vonku začalo pršať."
-END_STATS,{runs} runs   {biomass} biomass   {mutations} mutations,Behy: {runs}   Biomasa: {biomass}   Mutácie: {mutations}
+END_STATS,{runs}   {biomass} biomass   {mutations},{runs}   Biomasa: {biomass}   {mutations}
 END_CREDITS,Credits,Autori
 MENU_CREDITS,Credits,Autori
 MENU_WISHLIST,Wishlist,Do zoznamu želaní
@@ -285,9 +284,9 @@ FX_CURED,Stopped!,Zastavený!
 FX_LINE,Power cut!,Bez prúdu!
 FX_SHATTER,Shattered,Rozbitý
 MUT_RUNNER_NAME,Runner,Bežec
-MUT_RUNNER_DESC,Tips run a third faster and last longer. The mat behind them thickens a quarter slower.,Hroty bežia o tretinu rýchlejšie a vydržia dlhšie. Porast za nimi hustne o štvrtinu pomalšie.
+MUT_RUNNER_DESC,Tips run a third faster and last longer. The mat behind them thickens a tenth slower.,Hroty bežia o tretinu rýchlejšie a vydržia dlhšie. Porast za nimi hustne o desatinu pomalšie.
 MUT_CUSHION_NAME,Cushion,Vankúš
-MUT_CUSHION_DESC,The mat thickens 40% faster. Tips are fewer and slower.,Porast hustne o 40 % rýchlejšie. Hrotov je menej a sú pomalšie.
+MUT_CUSHION_DESC,The mat thickens a fifth faster. Tips are fewer and slower.,Porast hustne o pätinu rýchlejšie. Hrotov je menej a sú pomalšie.
 MUT_HOARDER_NAME,Hoarder,Škrečok
 MUT_HOARDER_DESC,"Food pays half again as much, but nothing sprouts from it.","Potrava dá o polovicu viac, ale nič z nej nevyrazí."
 MUT_GLUTTON_NAME,Glutton,Pažravec
@@ -295,15 +294,15 @@ MUT_GLUTTON_DESC,"Food pays a third less, but every bite starts a short surge.",
 MUT_MORTAR_NAME,Mortar,Mažiar
 MUT_MORTAR_DESC,"A burst throws one heavy spore at the worst thing in reach. It breaks discs, ice and rivals and lands as a big patch.","Rozprsknutie vystrelí jeden ťažký výtrus na najhoršiu vec v dosahu. Rozbije disky, ľad aj súperov a dopadne ako veľký trs."
 MUT_CLOUD_NAME,Cloud,Oblak
-MUT_CLOUD_DESC,Twice as many spores that fly half as far and land as smaller patches.,"Dvojnásobok výtrusov, doletia do polovice a dopadnú ako menšie trsy."
+MUT_CLOUD_DESC,"Twice as many spores, ready a third sooner. They fly less far and land as smaller patches.","Dvojnásobok výtrusov, nabité o tretinu skôr. Doletia menej ďaleko a dopadnú ako menšie trsy."
 MUT_PARASITE_NAME,Parasite,Parazit
 MUT_PARASITE_DESC,"You eat rivals twice as fast and gain energy from them, but they bite twice as hard.","Súperov žerieš dvakrát rýchlejšie a dávajú ti energiu, ale hryzú dvakrát silnejšie."
 MUT_FORTRESS_NAME,Fortress,Pevnosť
-MUT_FORTRESS_DESC,"Bites, swimmers and the virus hardly get through. You eat rivals much slower.","Uhryznutia, plávajúce baktérie ani vírus skoro neprejdú. Súperov žerieš oveľa pomalšie."
+MUT_FORTRESS_DESC,"Bites, swimmers and the virus hardly get through. You eat rivals slower.","Uhryznutia, plávajúce baktérie ani vírus skoro neprejdú. Súperov žerieš pomalšie."
 MUT_SHEPHERD_NAME,Shepherd,Pastier
-MUT_SHEPHERD_DESC,Pulling costs half and reaches the whole dish. Surges are half as long.,Ťahanie stojí polovicu a dosiahne po celej miske. Prívaly sú o polovicu kratšie.
+MUT_SHEPHERD_DESC,"Pulling costs half, reaches the whole dish and keeps the mat wide awake. Surges are shorter.","Ťahanie stojí polovicu, dosiahne po celej miske a drží porast úplne bdelý. Prívaly sú kratšie."
 MUT_REAPER_NAME,Reaper,Žnec
-MUT_REAPER_DESC,The blade is twice as wide and surges last longer. Pulling costs half again as much.,Čepeľ je dvakrát širšia a prívaly trvajú dlhšie. Ťahanie stojí o polovicu viac.
+MUT_REAPER_DESC,The blade is twice as wide. Pulling costs half again as much and wakes the mat less.,Čepeľ je dvakrát širšia. Ťahanie stojí o polovicu viac a porast budí menej.
 MUT_ANTIFREEZE_NAME,Antifreeze,Nemrznúca šťava
 MUT_ANTIFREEZE_DESC,The cold slows growth less.,Zima spomaľuje rast menej.
 MUT_EMBER_NAME,Ember,Uhlík
@@ -344,3 +343,41 @@ HINT_SWIMMER,Swipe across a swimmer before it eats your mat,"Prešvihni plávaj�
 HINT_NEEDLE,Tap the mark before the needle lands,"Ťukni na značku skôr, než dopadne ihla"
 HINT_ICE,Tap your growth beside the ice: it shatters,Ťukni na porast vedľa ľadu a rozbije sa
 HINT_SOCKET,Grow over a socket at the rim: its machine dies,Prerasť zásuvku na okraji a jej stroj zhasne
+COUNT_RUNS_ONE,{n} run,{n} beh
+COUNT_RUNS_FEW,{n} runs,{n} behy
+COUNT_RUNS_MANY,{n} runs,{n} behov
+COUNT_MUTATIONS_ONE,{n} mutation,{n} mutácia
+COUNT_MUTATIONS_FEW,{n} mutations,{n} mutácie
+COUNT_MUTATIONS_MANY,{n} mutations,{n} mutácií
+SUMMARY_MISSING_ONE,{n} more biomass for the next mutation,Na ďalšiu mutáciu chýba {n} biomasa
+SUMMARY_MISSING_FEW,{n} more biomass for the next mutation,Na ďalšiu mutáciu chýbajú {n} biomasy
+SUMMARY_MISSING_MANY,{n} more biomass for the next mutation,Na ďalšiu mutáciu chýba {n} biomasy
+HUD_GOAL_DONE,Dish taken,Miska je tvoja
+HUD_STRAIN,Break the strain first,Najprv zlom kmeň
+HUD_FEATS,Challenges,Výzvy
+FEAT_KILLS,Dissolve rivals,Rozpusti súperov
+FEAT_BLOOMS,Eat sun blooms,Zjedz slnečné kvety
+FEAT_SHATTER,Shatter ice,Rozbi ľad
+FEAT_SWAT,Cut swimmers,Presekni baktérie
+FEAT_CURES,Stop the needle,Zastav ihlu
+FEAT_LINES,Kill machines,Znič stroje
+FEAT_CATCH,Catch strains,Chyť kmene
+FEAT_SPARE,Seconds to spare,Sekundy k dobru
+SUMMARY_SPARE,Time to spare,Čas k dobru
+SUMMARY_FEATS,Challenges,Výzvy
+HINT_STRAIN_MARK,A strain is coming: tap the mark and catch it,Letí sem kmeň: ťukni na značku a chyť ho
+HINT_STRAIN,Pull into the core or burst beside it: only that breaks a strain,Ťahaj do jadra alebo ťukni vedľa neho. Inak kmeň nezlomíš
+HINT_ASLEEP,"The mat has slowed down. Pull, cut or burst wakes it","Porast zaspal. Zobudí ho ťah, rez alebo výtrusy"
+FX_CAUGHT,Caught!,Chytený!
+FX_SEVER,Cut off!,Odrezané!
+WEB_LOCKED,Opens when dish {dish} falls,"Otvorí sa, keď padne miska {dish}"
+WEB_LOCKED_DEMO,Waits in the full game,Čaká v plnej hre
+WEB_LOCKED_BADGE,Still sealed,Ešte zapečatené
+WEB_LOCKED_COUNT_ONE,{n} new mutation,{n} nová mutácia
+WEB_LOCKED_COUNT_FEW,{n} new mutations,{n} nové mutácie
+WEB_LOCKED_COUNT_MANY,{n} new mutations,{n} nových mutácií
+PROMISE_1,"A violet lamp sweeps the dish. Grow a skin it cannot burn, then learn to drink its light.","Miskou krúži fialová lampa. Vypestuj si kožu, ktorú nespáli, a potom sa nauč piť jej svetlo."
+PROMISE_2,Ice buries what stands still. Carry your own fire and break it from below.,"Ľad pochová, čo stojí. Nes si vlastný oheň a prelom ho zospodu."
+PROMISE_3,"The ground flows and has teeth. Hold on, or learn to ride the current.","Pôda tečie a má zuby. Drž sa, alebo sa nauč plávať s prúdom."
+PROMISE_4,"A needle, a virus, a race through your own veins. Give up a part to save the rest.","Ihla, vírus a preteky vlastnými žilami. Obetuj časť a zachrániš zvyšok."
+PROMISE_5,"Every machine at once, and the sockets that feed them. The way out is behind the glass.","Všetky stroje naraz a zásuvky, z ktorých žijú. Cesta von je za sklom."

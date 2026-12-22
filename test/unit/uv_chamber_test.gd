@@ -150,7 +150,8 @@ func test_flash_marks_warn_first_and_then_scorch() -> void:
 	_spec.flash_period = 10
 	_fill()
 	var chamber: UvChamber = _chamber()
-	chamber.step(10, _front, _alive())
+	for tick: int in range(1, 11):
+		chamber.step(tick, _front, _alive())
 	assert_int(_events.count_of(SimEvents.Kind.FLASH_MARK)).is_equal(1)
 	assert_bool(chamber.in_flash(chamber.flash_at.x, chamber.flash_at.y)).is_true()
 	assert_float(chamber.flash_progress(10)).is_equal(0.0)

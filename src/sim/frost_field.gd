@@ -38,6 +38,8 @@ var coil_y: PackedFloat32Array = PackedFloat32Array()
 ## 0 cold to 1 warm, by coil.
 var heat: PackedFloat32Array = PackedFloat32Array()
 var radius: float = 0.0
+## Grows with the share of the dish that is taken, 1 at the start.
+var pressure: float = 1.0
 var ice_cells: int = 0
 ## Bursts that broke ice in this run.
 var shattered: int = 0
@@ -122,7 +124,7 @@ func step(tick: int, front: CellQueue) -> void:
 		return
 	if tick % _spec.ice_period == 0:
 		_seed_ice()
-	_budget += _spec.ice_growth
+	_budget += _spec.ice_growth * pressure
 	while _budget >= 1.0:
 		_budget -= 1.0
 		_grow_ice()

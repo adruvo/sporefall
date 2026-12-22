@@ -168,6 +168,26 @@ func test_buying_a_mutation_spends_biomass_and_survives_json() -> void:
 	assert_dict(SaveProfile.mutation_levels(back)).is_equal({"vigor": 1, "pace": 1})
 
 
+func test_a_save_from_before_the_challenges_starts_with_none() -> void:
+	var text: String = FileAccess.get_file_as_string("res://test/fixtures/saves/v1.json")
+	var old: Dictionary = JSON.parse_string(text)
+	var data: Dictionary = SaveMigrations.migrate(old)
+	assert_int(SaveMigrations.version_of(data)).is_equal(2)
+	assert_int(SaveProfile.biomass(data)).is_equal(140)
+	assert_int(SaveProfile.mutation_level(data, "vigor")).is_equal(2)
+	assert_int(SaveProfile.dish_runs(data, 0)).is_equal(6)
+	assert_int(SaveProfile.dish_feats(data, 0)).is_equal(0)
+
+
+func test_version_two_keeps_its_challenges() -> void:
+	var text: String = FileAccess.get_file_as_string("res://test/fixtures/saves/v2.json")
+	var saved: Dictionary = JSON.parse_string(text)
+	var data: Dictionary = SaveMigrations.migrate(saved)
+	assert_int(SaveProfile.dish_feats(data, 0)).is_equal(0b101)
+	assert_int(SaveProfile.dish_feats(data, 1)).is_equal(0)
+	assert_int(SaveProfile.top_dish(data)).is_equal(DishDefs.DISH_UV)
+
+
 func test_hints_and_ending_flags() -> void:
 	var data: Dictionary = SaveMigrations.defaults()
 	assert_bool(SaveProfile.mark_hint(data, "did_steer")).is_true()

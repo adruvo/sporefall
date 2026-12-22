@@ -73,6 +73,8 @@ static func _fill_agar(result: DishSpec) -> void:
 	result.antibiotics = [0, 0, 1, 2, 2][tier]
 	result.antibiotic_radius = 8.0 if tier < 4 else 9.0
 	result.goal = 0.9
+	result.strain_drops = [0, 0, 0, 1, 2][tier]
+	result.gel = [1.0, 1.0, 0.9, 0.7, 0.5][tier]
 
 
 static func _fill_uv(result: DishSpec) -> void:
@@ -81,9 +83,9 @@ static func _fill_uv(result: DishSpec) -> void:
 	result.nutrients_medium = 5
 	result.nutrients_large = 3
 	result.crystals = [1, 1, 2, 2, 3][tier]
-	result.rivals = [1, 1, 2, 3, 3][tier]
+	result.rivals = [1, 1, 1, 2, 2][tier]
 	result.rival_radius = 6.5
-	result.rival_growth = [0.8, 0.8, 1.0, 2.2, 2.6][tier]
+	result.rival_growth = [0.8, 0.8, 1.0, 1.8, 2.2][tier]
 	result.rival_bite = 0.14
 	result.light_rivals = tier >= 3
 	result.antibiotics = 1
@@ -96,6 +98,8 @@ static func _fill_uv(result: DishSpec) -> void:
 	result.uv_speed = 0.011
 	result.uv_burn = 330.0 + 30.0 * float(tier)
 	result.goal = 0.9
+	result.strain_drops = [0, 1, 1, 2, 2][tier]
+	result.answer = 0.3
 
 
 ## Food and rivals that all later dishes share.
@@ -105,11 +109,14 @@ static func _fill_late(result: DishSpec) -> void:
 	result.nutrients_medium = 6
 	result.nutrients_large = 3
 	result.crystals = [1, 2, 2, 3, 3][tier]
-	result.rivals = [0, 1, 1, 2, 2][tier]
+	result.rivals = [0, 1, 1, 1, 2][tier]
 	result.rival_radius = 6.5
 	result.rival_growth = [0.0, 0.8, 1.0, 1.8, 2.2][tier]
 	result.rival_bite = 0.14
 	result.goal = 0.9
+	result.strain_drops = [1, 1, 2, 2, 3][tier]
+	result.answer = 0.8
+	result.gel = [1.0, 0.8, 0.6, 0.48, 0.36][tier]
 
 
 static func _fill_cold(result: DishSpec) -> void:
@@ -147,7 +154,7 @@ static func _fill_lab(result: DishSpec) -> void:
 	var tier: int = result.tier
 	_fill_late(result)
 	result.strange_ground = 0.03
-	result.rivals = [1, 1, 2, 2, 3][tier]
+	result.rivals = [1, 1, 1, 1, 2][tier]
 	result.shades = 2
 	result.blooms = 2
 	result.uv_lamps = 1
