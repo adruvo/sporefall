@@ -1,10 +1,12 @@
 extends Node
 ## Performance bench of the real hot path: a fully mutated colony on the hardest tier of
-## dish 1, played by the bot, stepped at the sim rate and drawn through the dish shader
-## with vsync off. Prints frame times and the cost of one sim step.
+## a dish, played by the bot, stepped at the sim rate and drawn with the bench, the dish and
+## the readouts around it, vsync off. Prints frame times and the cost of one sim step.
 ##
 ## Run: tools\bench.cmd 900          (or: godot --path . -- --bench=900)
 ##      tools\bench.cmd 900uv        the same for dish 2 with two lamps
+##      tools\bench.cmd 900d5        any dish from d1 to d6
+##      tools\bench.cmd 900d5low     with simple graphics
 ## Works with --headless too (then only script time is measured, nothing is drawn).
 
 const WARMUP_FRAMES: int = 60
@@ -15,6 +17,9 @@ var argument: String = "900"
 var _sim: DishSim
 var _bot: BotPlayer
 var _view: DishView
+var _hud: GameHud
+var _backdrop: Backdrop
+var _dish: int = 0
 var _fx: RunFx
 var _ticker: FixedTick = FixedTick.new(DishSim.TICKS_PER_SECOND)
 var _measured: int = 900
@@ -24,10 +29,15 @@ var _frame_usec: PackedInt64Array = PackedInt64Array()
 var _step_usec: PackedInt64Array = PackedInt64Array()
 var _last_usec: int = 0
 var _peak_tips: int = 0
+var _gpu_ms: float = 0.0
 
 
 func _ready() -> void:
-	_measured = maxi(argument.to_int(), 60)
+	# to_int() reads every digit in a text: "900d5" would be 9005.
+	var digits: int = 0
+	while digits < argument.length() and argument[digits].is_valid_int():
+		digits += 1
+	_measured = maxi(argument.left(digits).to_int(), 60)
 	var scene: Node = get_tree().current_scene
 	if scene is CanvasItem:
 		var canvas: CanvasItem = scene
@@ -36,11 +46,24 @@ func _ready() -> void:
 		scene.process_mode = Node.PROCESS_MODE_DISABLED
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
+	var tail: String = argument.substr(digits)
+	Juice.simple_effects = tail.ends_with("low")
+	tail = tail.trim_suffix("low")
+	_dish = DishDefs.DISH_UV if tail == "uv" else maxi(tail.trim_prefix("d").to_int() - 1, 0)
+	_backdrop = Backdrop.new()
 	_view = DishView.new()
-	_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(_view)
+	_hud = GameHud.new()
+	for layer: Control in [_backdrop, _view, _hud]:
+		layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		add_child(layer)
+	_view.offset_top = 26.0
+	_view.offset_bottom = -26.0
+	_backdrop.dish = _dish
+	_hud.set_run_info(_dish, 1, 0.5, true)
+	_hud.set_ready_mode(false)
 	_fx = RunFx.new(_view.overlay, ScreenShake.new(), get_tree())
 	_start_run()
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	_last_usec = Time.get_ticks_usec()
 
 
@@ -52,6 +75,8 @@ func _process(delta: float) -> void:
 		if _frame > WARMUP_FRAMES:
 			_step_usec.append(Time.get_ticks_usec() - before)
 	_fx.consume(_sim)
+	_hud.refresh(_sim, 1000)
+	_backdrop.glow = _sim.grid.coverage()
 	_peak_tips = maxi(_peak_tips, _sim.tip_count)
 	if _sim.phase == DishSim.Phase.ENDED:
 		_start_run()
@@ -59,6 +84,8 @@ func _process(delta: float) -> void:
 	_frame += 1
 	if _frame > WARMUP_FRAMES:
 		_frame_usec.append(now - _last_usec)
+		var screen: RID = get_viewport().get_viewport_rid()
+		_gpu_ms += RenderingServer.viewport_get_measured_render_time_gpu(screen)
 	_last_usec = now
 	if _frame >= WARMUP_FRAMES + _measured:
 		_report()
@@ -68,9 +95,9 @@ func _process(delta: float) -> void:
 func _start_run() -> void:
 	var levels: Dictionary[String, int] = {}
 	for def: MutationDef in MutationDefs.all():
-		levels[def.id] = def.max_level
-	var dish: int = DishDefs.DISH_UV if argument.ends_with("uv") else DishDefs.DISH_AGAR
-	var spec: DishSpec = DishDefs.spec(dish, DishDefs.MAX_TIER)
+		if not (def.is_fork() and levels.has(def.other_side)):
+			levels[def.id] = def.max_level
+	var spec: DishSpec = DishDefs.spec(_dish, DishDefs.MAX_TIER)
 	# The goal is out of reach so the dish stays full and busy until the clock ends.
 	spec.goal = 2.0
 	_sim = DishSim.new(spec, MutationRules.params(levels), SimRng.new(42 + _runs))
@@ -100,10 +127,11 @@ func _line(name: String, values: PackedInt64Array) -> void:
 
 
 func _report() -> void:
+	print("BENCH gpu ms: avg=%.3f" % (_gpu_ms / float(maxi(_frame_usec.size(), 1))))
 	print(
 		(
-			"BENCH runs=%d peak_tips=%d cells=%d coverage=%.0f%%"
-			% [_runs, _peak_tips, _sim.grid.mycelium_cells, _sim.grid.coverage() * 100.0]
+			"BENCH dish=%d runs=%d peak_tips=%d cells=%d coverage=%.0f%%"
+			% [_dish + 1, _runs, _peak_tips, _sim.grid.mycelium_cells, _sim.grid.coverage() * 100.0]
 		)
 	)
 	_line("frame", _frame_usec)
