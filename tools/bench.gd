@@ -7,6 +7,8 @@ extends Node
 ##      tools\bench.cmd 900uv        the same for dish 2 with two lamps
 ##      tools\bench.cmd 900d5        any dish from d1 to d6
 ##      tools\bench.cmd 900d5low     with simple graphics
+##      ... -- --bench=900d5 --without=hud      the difference is what that part costs:
+##                                   hud, bench, surface, overlay, layers or bot
 ## Works with --headless too (then only script time is measured, nothing is drawn).
 
 const WARMUP_FRAMES: int = 60
@@ -25,6 +27,7 @@ var _ticker: FixedTick = FixedTick.new(DishSim.TICKS_PER_SECOND)
 var _measured: int = 900
 var _frame: int = 0
 var _runs: int = 0
+var _with_bot: bool = true
 var _frame_usec: PackedInt64Array = PackedInt64Array()
 var _step_usec: PackedInt64Array = PackedInt64Array()
 var _last_usec: int = 0
@@ -38,6 +41,9 @@ func _ready() -> void:
 	while digits < argument.length() and argument[digits].is_valid_int():
 		digits += 1
 	_measured = maxi(argument.left(digits).to_int(), 60)
+	# The boot screen hands over to the menu first, or the menu would run below the bench.
+	while get_tree().current_scene == null or get_tree().current_scene is BootScreen:
+		await get_tree().process_frame
 	var scene: Node = get_tree().current_scene
 	if scene is CanvasItem:
 		var canvas: CanvasItem = scene
@@ -63,13 +69,44 @@ func _ready() -> void:
 	_hud.set_ready_mode(false)
 	_fx = RunFx.new(_view.overlay, ScreenShake.new(), get_tree())
 	_start_run()
+	_leave_out(DevTools.argument(OS.get_cmdline_user_args(), "--without"))
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	_last_usec = Time.get_ticks_usec()
 
 
+## Switches parts of the picture off, to measure each of them alone.
+func _leave_out(parts: String) -> void:
+	_with_bot = not parts.contains("bot")
+	var out: Array[Control] = []
+	if parts.contains("hud"):
+		out.append(_hud)
+	if parts.contains("bench"):
+		out.append(_backdrop)
+	for child: Node in _view.get_children():
+		if not child is Control:
+			continue
+		var layer: Control = child
+		var name_of: String = "layers"
+		if layer is ColorRect:
+			name_of = "surface"
+		elif layer is DishOverlay:
+			name_of = "overlay"
+		if parts.contains(name_of):
+			out.append(layer)
+	for layer: Control in out:
+		layer.hide()
+		layer.process_mode = Node.PROCESS_MODE_DISABLED
+
+
 func _process(delta: float) -> void:
-	_bot.act(_sim)
+	if _sim == null:
+		return
+	if _sim.phase == DishSim.Phase.READY:
+		_bot.act(_sim)
 	for tick: int in _ticker.advance(minf(delta, 0.1)):
+		# Once per tick like everywhere else: the hand of a player costs no frame time.
+		if _with_bot:
+			_bot.act(_sim)
 		var before: int = Time.get_ticks_usec()
 		_sim.step()
 		if _frame > WARMUP_FRAMES:
@@ -103,6 +140,7 @@ func _start_run() -> void:
 	_sim = DishSim.new(spec, MutationRules.params(levels), SimRng.new(42 + _runs))
 	_bot = BotPlayer.new(SimRng.new(7 + _runs))
 	_view.sim = _sim
+	_backdrop.sim = _sim
 	_runs += 1
 
 
@@ -115,13 +153,23 @@ func _line(name: String, values: PackedInt64Array) -> void:
 	for value: int in values:
 		total += value
 	var average_ms: float = float(total) / float(values.size()) / 1000.0
+	@warning_ignore("integer_division")
+	var median: int = sorted[sorted.size() / 2]
 	var p95: int = sorted[int(float(sorted.size()) * 0.95)]
 	var p99: int = sorted[int(float(sorted.size()) * 0.99)]
 	var worst: int = sorted[sorted.size() - 1]
 	print(
 		(
-			"BENCH %s ms: avg=%.3f p95=%.3f p99=%.3f max=%.3f (%d samples)"
-			% [name, average_ms, p95 / 1000.0, p99 / 1000.0, worst / 1000.0, values.size()]
+			"BENCH %s ms: avg=%.3f median=%.3f p95=%.3f p99=%.3f max=%.3f (%d samples)"
+			% [
+				name,
+				average_ms,
+				median / 1000.0,
+				p95 / 1000.0,
+				p99 / 1000.0,
+				worst / 1000.0,
+				values.size()
+			]
 		)
 	)
 

@@ -42,12 +42,15 @@ DishSim            one run: phases, tips, mat spread, nutrients, payout
   ChainReaction    finds food for tips that smell, queues the jumps of the chain mutation
   DishThreats      rival colonies (growth, bite, tough core), antibiotics
   MatSpread        the mat behind the tips: a frontier queue with a budget per tick
+  Drive            how awake the mat is: a large one creeps until the player pulls, cuts or bursts
+  SporeLanding     what a spore does where it comes down
   DishHazards      everything a dish does to the colony in one place, stepped once per tick
     UvChamber      dish 2: lamps, plate shadows, sun blooms, flash marks
     FrostField     dish 3: heat coils in turns, ice that grows, melts and shatters
     StreamField    dish 4: the current, drifting food, swimmers that graze
     VirusFront     dish 5: needle, spread through connected growth, scabs, immunity
     PowerLines     dish 6: sockets at the rim that switch the machines off for good
+    StrainDrops    late tiers: marks a spot and drops a resistant strain, DishThreats grows it
   SporeCloud       spores in flight after a burst
   SimEvents        what happened this tick, for sound and effects; the view clears it
   CellQueue        ring queue of frontier cells without duplicates
@@ -56,8 +59,10 @@ DishSpec / DishLayout / DishContent   what a dish holds at a tier and where it i
 RunParams          every number and rule switch of a run; MutationRules.params builds it
 MutationRules      costs, reachability in the web, effect texts
 RunResult          what a finished run pays and which records it can beat
+Feats              three challenges per dish, counted from the sim, paid once by SaveProfile
 DishGoals          the marks on the rim, what is next and what reaching one pays
 BotReflexes        how the bot answers a swimmer, a needle and the cold
+LateRun            one bot run with everything grown, for the fork and idle tests
 BotPlayer / CampaignBot   a scripted player in five styles for balance, hints and the menu dish
 ```
 
@@ -80,13 +85,15 @@ antibiotic never appear in one dish; the shader knows which one from the dish.
 
 The view (`src/game/`) is `Game` (input, loop, flow), `DishView` (uploads the two buffers
 and runs `dish.gdshader`), `ChamberLayer` (lamps, plates, blooms, flash
-marks of dish 2), `HazardLayer` (coil clock, inlet, swimmers, needle, sockets), `DishOverlay` (nodes, tips, spores, rings, numbers, pointer),
+marks of dish 2), `HazardLayer` (coil clock, inlet, swimmers, needle, sockets), `StrainLayer`
+(pipette and crown of a strain), `DishOverlay` (nodes, tips, spores, rings, numbers, pointer),
 `RunFx` (turns `SimEvents` into sound, shake and particles), `RunCoach` (hints and their
-markers in the dish), `GameHud` with `ControlsLegend`, `RunSummary` with `GoalBar`,
+markers in the dish), `GameHud` with `GoalPlate`, `FeatList` and `ControlsLegend`, `RunSummary` with `GoalBar`,
 `TakeoverStage` (fruiting bodies, spores and the stamp over an eaten dish), `Overrun` (the
 colony leaves the last dish), `MutationWeb` and `EndScreen`. The web is a `WebStage` (lens,
 hyphae, fork marks) with `MutationNode` buttons, one `PageTab` per dish and the drawings of
-`MutationIcons`. `GestureReader` in `src/core/` turns one pointer into the
+`MutationIcons`. `MutationMovie` shows a node at work; its scenes are `MovieGrowth` and
+`MovieHazards`, drawn with `MovieBrush`. A new mutation needs a scene there too. `GestureReader` in `src/core/` turns one pointer into the
 three verbs: hold = pull, fast swipe = cut, short tap = burst.
 
 ## Autoloads
@@ -184,16 +191,36 @@ are stored as `InputEvent` objects in the config file, only for actions the play
 - `ui_accept` and `ui_cancel` are overridden in `project.godot` to add gamepad A and B.
   Godot's defaults have no gamepad button for them.
 - Texts are translation keys from `locale/strings.csv` (en, sk). No literal UI text in code.
+- A number with a word goes through `Counted.text(KEY, n)`: three keys, `_ONE`, `_FEW` (Slovak
+  2 to 4) and `_MANY`.
 - Motion goes through `Juice` presets and respects the reduced motion setting.
 
 ### The laboratory
 
 `src/ui/lab/` holds what makes the screen a workbench. `Backdrop` stacks `bench.gdshader`
-(slate, lamp, drafting ring, light of the colony), `LabProps` (instruments, drawn once per
-dish and size) and the spores in the air. Bench and instruments are painted into a
+(one `style` per dish: oak, punched steel, frosted steel, tread plate, cloth, tiles),
+`LabProps` (things that lie still, drawn once per dish and size), `LabMachines` (two
+instruments per dish that read the sim, 20 pictures a second) and the spores in the air. Bench and instruments are painted into a
 `SubViewport` and again only when the dish, the size or the glow of the colony has changed. Readouts are `InstrumentPanel` housings with `Dial`
-and `Vial` in them. All of it is drawn in code. With simple graphics the shader leaves out
-its second layer of detail and the air is empty.
+and `Vial` in them. All of it is drawn in code.
+
+What costs time is drawing calls from script, not the graphics card, so things are drawn only
+when they have moved: the face of a `Dial` once, its hand when the value changes, the layers on
+the dish when the sim has ticked (`DishView.fresh`), sparks and rings 60 times a second.
+Simple graphics keeps everything to the ticks of the run, stops the liquids and the air, slows
+the instruments to 8 Hz and draws the dish with its own build of the shader (`ShaderVariant`,
+`#ifdef SIMPLE`): a branch on a uniform cost its samples even when it was not taken.
+
+### The start
+
+`src/ui/boot/boot.tscn` is the main scene. It repeats the splash of the window at the same size
+and lets a ring grow around it while the menu loads on another thread; the game goes on loading
+behind the menu. `BootScreen` must stay small: whatever it names is loaded before the first
+picture. The menu dish (`MenuCulture`) plays its first seconds on a worker. Dev tools skip the
+boot screen, except `--frames`.
+
+The window, the splash and the exe show our own icon, never the engine's logo
+(`app_icon_test.gd`, `application/icon` in `export_presets.cfg`).
 
 On a phone (`Mobile.is_phone()`) every page stands in a `PhonePage`, which enlarges it until
 it fills the safe area.
@@ -201,5 +228,7 @@ it fills the safe area.
 ## Dev tools
 
 `DevTools` reads arguments after `--` and attaches a tool node from `tools/`:
-`--autoplay=smoke` (scripted playtest with screenshots; more scenarios in `docs/testing.md`) and `--bench=N` (performance bench).
+`--autoplay=smoke` (scripted playtest with screenshots; more scenarios in `docs/testing.md`) `--bench=N` (performance bench),
+`--gallery=NAME` (the same pictures at the same moments, for before and after) and `--frames=N`
+(names every slow frame from the first picture into a run).
 The `tools/`, `test/`, `docs/`, `ci/` folders and gdUnit4 are excluded from exports.
