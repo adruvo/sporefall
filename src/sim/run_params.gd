@@ -59,6 +59,38 @@ var bloom_mult: float = 1.0
 ## Ticks a sun bloom stays open longer.
 var bloom_ticks: int = 0
 
+## Cold room: share of the cold that is felt, size of the warm circles, reach of a burst
+## against ice.
+var cold_share: float = 1.0
+var coil_radius: float = 1.0
+var shatter: float = 1.0
+## Bioreactor: share of the current that moves a tip, speed along the current, how far food
+## is caught from, and how much of a swimmer's bite gets through.
+var drift: float = 1.0
+var slipstream: float = 0.0
+var catch_reach: float = 0.0
+var graze_share: float = 1.0
+## Blood agar: how much longer the virus takes for a step, how long a cut stays closed.
+var virus_delay: float = 1.0
+var scab_ticks: int = 120
+## The lab: how fast a line is eaten through, ticks won with each.
+var line_speed: float = 1.0
+var line_ticks: int = 0
+
+## 0 to 1 by dish: how used the colony is to the ground there. Every level on the page of a
+## dish counts.
+var adapted: PackedFloat32Array = PackedFloat32Array()
+
+## Forks of the web.
+var blade: float = 1.0
+var surge_length: float = 1.0
+var spore_patch: float = 3.0
+var burst_reach: float = 1.0
+var bite_share: float = 1.0
+var rival_energy: float = 0.0
+## Ticks of surge that every eaten nutrient starts.
+var food_surge: float = 0.0
+
 ## Rule switches. Each one changes how the colony behaves, not only a number.
 var rule_chemotaxis: bool = false
 var rule_chain: bool = false
@@ -71,3 +103,31 @@ var rule_dark: bool = false
 var rule_photo: bool = false
 var rule_ash: bool = false
 var rule_capacitor: bool = false
+var rule_furnace: bool = false
+var rule_old_wood: bool = false
+var rule_barbs: bool = false
+var rule_memory: bool = false
+var rule_apoptosis: bool = false
+var rule_fever: bool = false
+var rule_legion: bool = false
+var rule_mortar: bool = false
+
+
+## The same colony on ground it is not used to. The mat suffers in full (MatSpread); tips
+## keep most of their speed, so a new dish never feels stuck, but they are fewer and tire
+## sooner, and spores root as smaller patches.
+func weakened(vitality: float) -> RunParams:
+	var weak: RunParams = RunParams.new()
+	for property: Dictionary in get_property_list():
+		var usage: int = property["usage"]
+		if usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			var key: String = property["name"]
+			weak.set(key, get(key))
+	weak.tip_speed *= lerpf(0.7, 1.0, vitality)
+	weak.tip_life *= lerpf(0.4, 1.0, vitality)
+	weak.max_tips = roundi(float(max_tips) * lerpf(0.35, 1.0, vitality))
+	weak.nutrient_sprouts = roundi(float(nutrient_sprouts) * lerpf(0.35, 1.0, vitality))
+	weak.sprout_patch *= vitality
+	weak.spore_patch *= lerpf(0.6, 1.0, vitality)
+	weak.burst_cooldown = roundi(float(burst_cooldown) * lerpf(2.5, 1.0, vitality))
+	return weak

@@ -3,9 +3,10 @@ extends RefCounted
 ## Cell storage of one round dish. One byte of kind per cell plus two RGBA byte buffers
 ## that the view uploads to textures unchanged, so nothing is converted per frame.
 ##
-## tex_a: R mycelium, G rival, B antibiotic, A scar of an eaten nutrient.
+## tex_a: R mycelium, G rival, B antibiotic or ice, A scar of an
+## eaten nutrient or the scab of a cut.
 ## tex_b: R distance to the origin along the colony (about one step per cell),
-##        G birth time (6 tick units), B symbiont flag, A vein strength.
+##        G birth time (6 tick units), B symbiont or sick flag, A vein strength.
 ## Every channel of tex_b is zero on a cell without mycelium, so the shader can divide a
 ## blurred channel by the blurred mycelium and never sees a seam at the edge.
 ##
@@ -36,6 +37,9 @@ const MYCELIUM: int = 1
 const RIVAL: int = 2
 const ANTIBIOTIC: int = 3
 const WALL: int = 4
+## Hard ground of the later dishes: ice of the cold room and the scab of a cut.
+const ICE: int = 5
+const SCAB: int = 6
 
 ## The eight neighbors as index offsets. The wall ring keeps every lookup in range.
 const NEIGHBORS: PackedInt32Array = [-1, 1, -SIZE, SIZE, -SIZE - 1, -SIZE + 1, SIZE - 1, SIZE + 1]
@@ -59,8 +63,13 @@ var tex_b: PackedByteArray = PackedByteArray()
 var dish_cells: int = 0
 var mycelium_cells: int = 0
 var rival_cells: int = 0
+## Tick of the run, for growth whose age matters.
+var now: int = 0
 ## Set whenever a cell changes, the view clears it after uploading the textures.
 var dirty: bool = true
+
+## Off in a dish with a virus: the channel of the symbionts shows the sick cells there.
+var show_symbionts: bool = true
 
 var _next_serial: int = 1
 
@@ -148,7 +157,7 @@ func set_mycelium(
 	tex_b[at] = mini(depth[index] / DEPTH_PER_LEVEL, 255)
 	@warning_ignore("integer_division")
 	tex_b[at + 1] = mini(tick / BIRTH_TICKS, 255)
-	tex_b[at + 2] = 255 if symbiont else 0
+	tex_b[at + 2] = 255 if symbiont and show_symbionts else 0
 	tex_b[at + 3] = 0
 	parent[index] = up
 	grown_tick[index] = tick
@@ -198,6 +207,37 @@ func set_antibiotic(index: int) -> void:
 	dirty = true
 
 
+func set_ice(index: int) -> void:
+	if _set_hard(index, ICE):
+		tex_a[index * 4 + 2] = 255
+
+
+func set_scab(index: int) -> void:
+	if _set_hard(index, SCAB):
+		tex_a[index * 4 + 3] = 255
+
+
+## Marks a cell of the colony as sick. Shares the channel of the symbionts.
+func set_sick(index: int, on: bool) -> void:
+	if kind[index] == MYCELIUM:
+		tex_b[index * 4 + 2] = 255 if on else 0
+		dirty = true
+
+
+## Hard ground takes the place of bare agar or of the colony.
+func _set_hard(index: int, hard: int) -> bool:
+	var old: int = kind[index]
+	if old != EMPTY and old != MYCELIUM:
+		return false
+	if old == MYCELIUM:
+		mycelium_cells -= 1
+		_forget(index)
+	kind[index] = hard
+	tex_a[index * 4] = 0
+	dirty = true
+	return true
+
+
 ## Back to bare agar. Walls stay walls.
 func clear(index: int) -> void:
 	var old: int = kind[index]
@@ -213,6 +253,8 @@ func clear(index: int) -> void:
 	tex_a[at] = 0
 	tex_a[at + 1] = 0
 	tex_a[at + 2] = 0
+	if old == SCAB:
+		tex_a[at + 3] = 0
 	_forget(index)
 	dirty = true
 

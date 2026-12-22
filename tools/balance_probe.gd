@@ -17,7 +17,7 @@ const MAX_RUNS: int = 40
 const THREADS: int = 5
 
 var _seeds: int = 8
-var _second_dish: bool = true
+var _last_dish: int = DishDefs.DISH_COUNT - 1
 
 
 func _init() -> void:
@@ -25,7 +25,8 @@ func _init() -> void:
 	var wanted: String = DevTools.argument(arguments, "--seeds")
 	if not wanted.is_empty():
 		_seeds = wanted.to_int()
-	_second_dish = not arguments.has("--dish1")
+	if arguments.has("--dish1"):
+		_last_dish = DishDefs.DISH_AGAR
 	# Shared tables are built on first use; do that before the threads ask for them.
 	MutationDefs.all()
 	DishGrid.new()
@@ -44,7 +45,6 @@ func _init() -> void:
 
 func _probe_campaign(style: BotPlayer.Style, all_runs: bool) -> void:
 	var first: PackedInt32Array = PackedInt32Array()
-	var second: PackedInt32Array = PackedInt32Array()
 	var start: int = Time.get_ticks_msec()
 	var coverage: PackedFloat32Array = PackedFloat32Array()
 	coverage.resize(8)
@@ -59,8 +59,6 @@ func _probe_campaign(style: BotPlayer.Style, all_runs: bool) -> void:
 		marks.append(_first_mark(bot))
 		for run: int in mini(coverage.size(), done):
 			coverage[run] += bot.coverage_per_run[run] / float(_seeds)
-		if bot.consumed_on_run.has(DishDefs.DISH_AGAR):
-			second.append(bot.runs_played - done)
 		if all_runs:
 			print("\n".join(bot.log_lines))
 	var shares: PackedStringArray = PackedStringArray()
@@ -68,15 +66,37 @@ func _probe_campaign(style: BotPlayer.Style, all_runs: bool) -> void:
 		shares.append("%d" % roundi(share * 100.0))
 	print(
 		(
-			"%-9s first mark: %s  dish 1: %s  dish 2: %s  mean coverage of runs 1-8: %s  (%.0f s)"
+			"%-9s first mark: %s  dish 1: %s  mean coverage of runs 1-8: %s  (%.0f s)"
 			% [
 				BotPlayer.Style.keys()[style],
 				_spread(marks),
 				_spread(first),
-				_spread(second),
 				" ".join(shares),
 				float(Time.get_ticks_msec() - start) / 1000.0
 			]
+		)
+	)
+	_report_dishes(bots)
+
+
+## Runs per dish and seconds of play up to the ending.
+func _report_dishes(bots: Array[CampaignBot]) -> void:
+	for dish: int in range(1, _last_dish + 1):
+		var runs: PackedInt32Array = PackedInt32Array()
+		for bot: CampaignBot in bots:
+			if bot.runs_on(dish) >= 0:
+				runs.append(bot.runs_on(dish))
+		print("          dish %d: %s, %d of %d" % [dish + 1, _spread(runs), runs.size(), _seeds])
+	var seconds: float = 0.0
+	var total: int = 0
+	for bot: CampaignBot in bots:
+		total += bot.runs_played
+		for run_seconds: float in bot.seconds_per_run:
+			seconds += run_seconds
+	print(
+		(
+			"          whole campaign: %.1f runs, %.0f minutes inside runs"
+			% [float(total) / float(_seeds), seconds / float(_seeds) / 60.0]
 		)
 	)
 
@@ -91,8 +111,7 @@ func _first_mark(bot: CampaignBot) -> int:
 
 func _play_campaign(bot: CampaignBot) -> void:
 	var data: Dictionary = SaveMigrations.defaults()
-	if bot.play_until_consumed(data, DishDefs.DISH_AGAR, MAX_RUNS) and _second_dish:
-		bot.play_until_consumed(data, DishDefs.DISH_UV, 25)
+	bot.play_campaign(data, _last_dish, MAX_RUNS)
 
 
 func _in_parallel(work: Callable) -> void:

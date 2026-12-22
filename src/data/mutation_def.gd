@@ -19,8 +19,24 @@ var growth: float = 2.0
 var unit: Unit = Unit.PERCENT
 ## Effect of one level in the unit (25 means +25 percent, 5 means +5).
 var step: float = 0.0
-## Dish that must be unlocked before the node shows what it is.
+## Dish that must be unlocked before the node shows what it is. It is also the page of the
+## web the node lives on.
 var dish_required: int = 0
+## Id of the other side of a fork, empty for an ordinary node. A colony has one side.
+var other_side: String = ""
+
+
+## Place on its page, in rings around the middle. The first page has five arms, on the
+## later ones the offset is the whole angle.
+func place() -> Vector2:
+	var angle: float = offset - PI * 0.5
+	if dish_required == 0:
+		angle += TAU * float(arm) / 5.0
+	return Vector2.RIGHT.rotated(angle) * ring
+
+
+func is_fork() -> bool:
+	return not other_side.is_empty()
 
 
 func is_rule() -> bool:

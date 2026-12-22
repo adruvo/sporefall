@@ -30,5 +30,32 @@ var uv_lamps: int = 1
 var uv_width: float = 0.0
 var uv_speed: float = 0.0
 var uv_burn: float = 0.0
+## Share of its growth a colony keeps on this gel before it got used to it, 1 for all.
+var strange_ground: float = 1.0
+## Share of the growth that is lost away from a warm coil, 0 for a dish without cold.
+var cold: float = 0.0
+var coils: int = 3
+var coil_radius: float = 34.0
+## Ticks one coil stays warm.
+var coil_ticks: int = 240
+## Ice cells grown per tick, new crystals per wave and ticks between two waves.
+var ice_growth: float = 0.0
+var ice_seeds: int = 0
+var ice_period: int = 150
+## Cells per tick the medium moves at its fastest, 0 for a dish that stands still.
+var stream: float = 0.0
+## Ticks between two turns of the pump, 0 for never.
+var pump_period: int = 0
+## Ticks between two drops of new food, 0 for none.
+var feed_period: int = 0
+var swimmers: int = 0
+var swimmer_bite: float = 0.2
+## Ticks until a dead swimmer is replaced.
+var swimmer_rest: int = 260
+## Ticks between two injections, 0 for a dish without a virus, and how many cells it runs.
+var virus_period: int = 0
+var virus_reach: int = 24
+## Machines of the last dish that hang on a power line.
+var power_lines: int = 0
 ## Coverage share at which the dish counts as consumed.
 var goal: float = 0.9

@@ -5,13 +5,17 @@ extends RefCounted
 
 const DISH_AGAR: int = 0
 const DISH_UV: int = 1
-## Dishes that exist in this build. 1.0 has five.
-const DISH_COUNT: int = 2
+const DISH_COLD: int = 2
+const DISH_REACTOR: int = 3
+const DISH_BLOOD: int = 4
+const DISH_LAB: int = 5
+const DISH_COUNT: int = 6
 const MAX_TIER: int = 4
 ## Runs on a dish after which each tier starts.
 const TIER_RUNS: PackedInt32Array = [0, 2, 3, 5, 8]
-## The colony is strong by then, so the second dish shows its hazards faster.
+## The colony is strong by then, so the later dishes show their hazards faster.
 const TIER_RUNS_UV: PackedInt32Array = [0, 1, 2, 3, 5]
+const TIER_RUNS_LATE: PackedInt32Array = [0, 1, 2, 4, 6]
 
 
 static func name_key(dish: int) -> String:
@@ -20,7 +24,11 @@ static func name_key(dish: int) -> String:
 
 static func tier_for_runs(runs: int, dish: int = DISH_AGAR) -> int:
 	var tier: int = 0
-	var steps: PackedInt32Array = TIER_RUNS_UV if dish == DISH_UV else TIER_RUNS
+	var steps: PackedInt32Array = TIER_RUNS_LATE
+	if dish <= DISH_AGAR:
+		steps = TIER_RUNS
+	elif dish == DISH_UV:
+		steps = TIER_RUNS_UV
 	for index: int in steps.size():
 		if runs >= steps[index]:
 			tier = index
@@ -36,10 +44,19 @@ static func spec(dish: int, tier: int) -> DishSpec:
 	var result: DishSpec = DishSpec.new()
 	result.dish = clampi(dish, 0, DISH_COUNT - 1)
 	result.tier = clampi(tier, 0, MAX_TIER)
-	if result.dish == DISH_UV:
-		_fill_uv(result)
-	else:
-		_fill_agar(result)
+	match result.dish:
+		DISH_UV:
+			_fill_uv(result)
+		DISH_COLD:
+			_fill_cold(result)
+		DISH_REACTOR:
+			_fill_reactor(result)
+		DISH_BLOOD:
+			_fill_blood(result)
+		DISH_LAB:
+			_fill_lab(result)
+		_:
+			_fill_agar(result)
 	return result
 
 
@@ -79,3 +96,69 @@ static func _fill_uv(result: DishSpec) -> void:
 	result.uv_speed = 0.011
 	result.uv_burn = 330.0 + 30.0 * float(tier)
 	result.goal = 0.9
+
+
+## Food and rivals that all later dishes share.
+static func _fill_late(result: DishSpec) -> void:
+	var tier: int = result.tier
+	result.nutrients_small = 10 + tier
+	result.nutrients_medium = 6
+	result.nutrients_large = 3
+	result.crystals = [1, 2, 2, 3, 3][tier]
+	result.rivals = [0, 1, 1, 2, 2][tier]
+	result.rival_radius = 6.5
+	result.rival_growth = [0.0, 0.8, 1.0, 1.8, 2.2][tier]
+	result.rival_bite = 0.14
+	result.goal = 0.9
+
+
+static func _fill_cold(result: DishSpec) -> void:
+	var tier: int = result.tier
+	_fill_late(result)
+	result.strange_ground = 0.1
+	result.cold = 0.68
+	result.coil_radius = [36.0, 35.0, 34.0, 32.0, 30.0][tier]
+	result.ice_growth = [0.0, 1.6, 2.4, 3.2, 4.0][tier]
+	result.ice_seeds = [0, 2, 3, 3, 5][tier]
+
+
+static func _fill_reactor(result: DishSpec) -> void:
+	var tier: int = result.tier
+	_fill_late(result)
+	result.strange_ground = 0.0
+	result.antibiotics = 1
+	result.antibiotic_radius = 7.0
+	result.stream = [0.16, 0.18, 0.2, 0.22, 0.24][tier]
+	result.feed_period = 150
+	result.swimmers = [2, 3, 4, 6, 8][tier]
+	result.swimmer_bite = 0.5
+	result.pump_period = 0 if tier < 4 else 360
+
+
+static func _fill_blood(result: DishSpec) -> void:
+	var tier: int = result.tier
+	_fill_late(result)
+	result.strange_ground = 0.03
+	result.virus_period = [330, 300, 270, 240, 210][tier]
+	result.virus_reach = [16, 20, 24, 28, 32][tier]
+
+
+static func _fill_lab(result: DishSpec) -> void:
+	var tier: int = result.tier
+	_fill_late(result)
+	result.strange_ground = 0.03
+	result.rivals = [1, 1, 2, 2, 3][tier]
+	result.shades = 2
+	result.blooms = 2
+	result.uv_lamps = 1
+	result.uv_width = [0.5, 0.55, 0.6, 0.65, 0.7][tier]
+	result.uv_speed = 0.011
+	result.uv_burn = 330.0
+	result.flash_period = 0 if tier < 3 else 240
+	result.cold = 0.45
+	result.coil_radius = 38.0
+	result.ice_growth = [1.0, 1.5, 2.0, 2.5, 3.0][tier]
+	result.ice_seeds = 2
+	result.virus_period = [420, 390, 360, 330, 300][tier]
+	result.virus_reach = [14, 16, 18, 20, 24][tier]
+	result.power_lines = 3

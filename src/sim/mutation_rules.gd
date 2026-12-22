@@ -34,6 +34,11 @@ static func is_reachable(def: MutationDef, levels: Dictionary[String, int]) -> b
 	return false
 
 
+## True when the colony grew the other side of this fork.
+static func is_blocked(def: MutationDef, levels: Dictionary[String, int]) -> bool:
+	return def.is_fork() and level_of(levels, def.other_side) > 0
+
+
 ## True when the node may be shown and bought at all in the current progress.
 static func is_unlocked(def: MutationDef, levels: Dictionary[String, int], top_dish: int) -> bool:
 	return top_dish >= def.dish_required and is_reachable(def, levels)
@@ -45,6 +50,8 @@ static func can_buy(
 	var owned: int = level_of(levels, def.id)
 	if owned >= def.max_level or not is_unlocked(def, levels, top_dish):
 		return false
+	if is_blocked(def, levels):
+		return false
 	return biomass >= cost_of(def, owned)
 
 
@@ -54,7 +61,7 @@ static func cheapest(levels: Dictionary[String, int], top_dish: int) -> Mutation
 	var best_cost: int = 0
 	for def: MutationDef in MutationDefs.all():
 		var cost: int = cost_of(def, level_of(levels, def.id))
-		if cost <= 0 or not is_unlocked(def, levels, top_dish):
+		if cost <= 0 or is_blocked(def, levels) or not is_unlocked(def, levels, top_dish):
 			continue
 		if best == null or cost < best_cost:
 			best = def
@@ -136,4 +143,83 @@ static func params(levels: Dictionary[String, int]) -> RunParams:
 	p.bloom_ticks = 2 * DishSim.TICKS_PER_SECOND * level_of(levels, "noon")
 	p.shade_width = 1.0 + 0.4 * float(level_of(levels, "umbra"))
 	p.lamp_width = 1.0 - 0.15 * float(level_of(levels, "lens"))
+	for dish: int in DishDefs.DISH_COUNT:
+		p.adapted.append(adaptation(levels, dish))
+	_late_params(p, levels)
+	_fork_params(p, levels)
 	return p
+
+
+## How used a colony is to the ground of a dish, 0 to 1: the share of grown levels on the
+## page of that dish.
+static func adaptation(levels: Dictionary[String, int], dish: int) -> float:
+	var grown: int = 0
+	var total: int = 0
+	for def: MutationDef in MutationDefs.all():
+		if def.dish_required == dish:
+			grown += mini(level_of(levels, def.id), def.max_level)
+			total += def.max_level
+	return float(grown) / float(maxi(total, 1))
+
+
+static func _late_params(p: RunParams, levels: Dictionary[String, int]) -> void:
+	p.cold_share = 1.0 - 0.22 * float(level_of(levels, "antifreeze"))
+	p.coil_radius = 1.0 + 0.18 * float(level_of(levels, "ember"))
+	p.shatter = 1.0 + 0.5 * float(level_of(levels, "icebreaker"))
+	p.rule_furnace = level_of(levels, "furnace") > 0
+	p.rule_old_wood = level_of(levels, "oldwood") > 0
+	p.drift = 1.0 - 0.35 * float(level_of(levels, "anchor"))
+	p.slipstream = 0.5 * float(level_of(levels, "slipstream"))
+	p.catch_reach = 4.0 if level_of(levels, "sticky") > 0 else 0.0
+	p.rule_barbs = level_of(levels, "barbs") > 0
+	p.graze_share = 1.0 - 0.25 * float(level_of(levels, "mucus"))
+	p.virus_delay = 1.0 + 0.4 * float(level_of(levels, "septa"))
+	p.scab_ticks += 2 * DishSim.TICKS_PER_SECOND * level_of(levels, "scab")
+	p.rule_memory = level_of(levels, "memory") > 0
+	p.rule_apoptosis = level_of(levels, "apoptosis") > 0
+	p.rule_fever = level_of(levels, "fever") > 0
+	p.line_speed = 1.0 + 0.5 * float(level_of(levels, "corrosion"))
+	p.line_ticks = 4 * DishSim.TICKS_PER_SECOND * level_of(levels, "adrenaline")
+	p.rule_legion = level_of(levels, "legion") > 0
+
+
+## Every side of a fork gives something and takes something away.
+static func _fork_params(p: RunParams, levels: Dictionary[String, int]) -> void:
+	if level_of(levels, "runner") > 0:
+		p.tip_speed *= 1.35
+		p.tip_life *= 1.25
+		p.spread_per_thousand *= 0.75
+	elif level_of(levels, "cushion") > 0:
+		p.spread_base *= 1.4
+		p.spread_per_thousand *= 1.4
+		p.tip_speed *= 0.85
+		p.max_tips = roundi(float(p.max_tips) * 0.7)
+	if level_of(levels, "hoarder") > 0:
+		p.nutrient_mult *= 1.5
+		p.nutrient_sprouts = 0
+	elif level_of(levels, "glutton") > 0:
+		p.nutrient_mult *= 0.7
+		p.food_surge = 45.0
+	if level_of(levels, "mortar") > 0:
+		p.rule_mortar = true
+	elif level_of(levels, "cloud") > 0:
+		p.burst_spores *= 2
+		p.burst_reach = 0.5
+		p.spore_patch = 2.2
+	if level_of(levels, "parasite") > 0:
+		p.attack_power *= 2.0
+		p.rival_energy = 0.6
+		p.bite_share = 2.0
+	elif level_of(levels, "fortress") > 0:
+		p.attack_power *= 0.6
+		p.bite_share = 0.15
+		p.graze_share *= 0.5
+		p.virus_delay *= 1.5
+	if level_of(levels, "shepherd") > 0:
+		p.steer_cost *= 0.5
+		p.steer_radius = DishGrid.RADIUS * 2.0
+		p.surge_length = 0.5
+	elif level_of(levels, "reaper") > 0:
+		p.steer_cost *= 1.5
+		p.blade = 2.0
+		p.surge_length = 1.5

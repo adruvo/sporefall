@@ -25,6 +25,25 @@ enum Kind {
 	FLASH_MARK,
 	FLASH,
 	ESCAPE,
+	## Cold room: a crystal starts at the rim, ice breaks (value cells, x2 radius).
+	ICE_SEED,
+	ICE_BREAK,
+	## Bioreactor: the pump turns, food and swimmers come in, a swimmer eats or dies.
+	PUMP,
+	FEED,
+	SWIMMER_IN,
+	GRAZE,
+	SWIMMER_DEAD,
+	## Blood agar: the needle marks a spot, the virus is in, sick growth dies, a sick patch
+	## was burst in time.
+	NEEDLE,
+	OUTBREAK,
+	ROT,
+	CURED,
+	## The lab: a machine lost its power. x2 is the machine.
+	LINE_CUT,
+	## A heavy spore came down.
+	MORTAR,
 }
 
 const STRIDE: int = 5

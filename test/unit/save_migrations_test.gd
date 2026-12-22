@@ -105,8 +105,50 @@ func test_consuming_a_dish_unlocks_the_next_one() -> void:
 	var second: RunResult = _result(10, 1.0, true)
 	second.dish = 1
 	SaveProfile.record_run(data, second)
-	assert_int(SaveProfile.top_dish(data)).is_equal(DishDefs.DISH_COUNT - 1)
+	assert_int(SaveProfile.top_dish(data)).is_equal(DishDefs.DISH_COLD)
 	assert_int(SaveProfile.dish_runs(data, 1)).is_equal(1)
+	for dish: int in range(2, DishDefs.DISH_COUNT):
+		var later: RunResult = _result(10, 1.0, true)
+		later.dish = dish
+		SaveProfile.record_run(data, later)
+	assert_int(SaveProfile.top_dish(data)).is_equal(DishDefs.DISH_LAB)
+
+
+func test_a_finished_save_of_version_0_1_goes_on_in_the_third_dish() -> void:
+	# Written by 0.1.0, where dish 2 was the last one.
+	var text: String = (
+		'{"version":1,"biomass":4100,"total_biomass":30000,"runs":21,"dish":1,'
+		+ '"mutations":{"vigor":3,"pace":3,"fork":1,"mat":1,"melanin":2,"dark":1},'
+		+ '"dishes":{"0":{"runs":11,"best":0.93,"consumed":true},'
+		+ '"1":{"runs":10,"best":0.91,"consumed":true}},'
+		+ '"records":{"biomass":1500,"coverage":0.93,"chain":31,"kills":6},'
+		+ '"hints":["did_steer","did_burst","did_prune"],"ending_seen":true}'
+	)
+	var raw: Dictionary = JSON.parse_string(text)
+	var data: Dictionary = SaveMigrations.migrate(raw)
+	assert_int(SaveProfile.top_dish(data)).is_equal(DishDefs.DISH_COLD)
+	assert_int(SaveProfile.current_dish(data)).is_equal(DishDefs.DISH_UV)
+	assert_int(SaveProfile.mutation_level(data, "fork")).is_equal(1)
+	assert_int(SaveProfile.mutation_count(data)).is_equal(11)
+	assert_bool(SaveProfile.buy_mutation(data, MutationDefs.by_id("runner"))).is_true()
+	assert_bool(SaveProfile.buy_mutation(data, MutationDefs.by_id("antifreeze"))).is_true()
+
+
+func test_a_fork_is_bought_once_and_then_turned_for_free() -> void:
+	var data: Dictionary = SaveMigrations.defaults()
+	var runner: MutationDef = MutationDefs.by_id("runner")
+	var cushion: MutationDef = MutationDefs.by_id("cushion")
+	data["mutations"] = {"vigor": 1, "dense": 1, "mat": 1}
+	data["biomass"] = 100000
+	assert_bool(SaveProfile.turn_fork(data, runner)).is_false()
+	assert_bool(SaveProfile.buy_mutation(data, runner)).is_true()
+	var bank: int = SaveProfile.biomass(data)
+	assert_bool(SaveProfile.buy_mutation(data, cushion)).is_false()
+	assert_bool(SaveProfile.turn_fork(data, runner)).is_false()
+	assert_bool(SaveProfile.turn_fork(data, cushion)).is_true()
+	assert_int(SaveProfile.biomass(data)).is_equal(bank)
+	assert_int(SaveProfile.mutation_level(data, "runner")).is_equal(0)
+	assert_int(SaveProfile.mutation_level(data, "cushion")).is_equal(1)
 
 
 func test_buying_a_mutation_spends_biomass_and_survives_json() -> void:

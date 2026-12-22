@@ -67,6 +67,8 @@ func act(sim: DishSim) -> void:
 	sim.set_steer(steering and not _resting, target.x, target.y)
 	if sim.ticks % BURST_TICKS == 0 and sim.ticks >= sim.burst_ready_tick:
 		_try_burst(sim)
+	if _style == Style.ACTIVE and sim.ticks % BotReflexes.REACT_TICKS == 0:
+		BotReflexes.slash_swimmer(sim)
 	if _style == Style.ACTIVE and sim.ticks % PRUNE_TICKS == 0 and not sim.pruner.is_surging():
 		var cut: PackedVector2Array = find_cut(sim)
 		if cut.size() == 2:
@@ -123,9 +125,17 @@ func aim(sim: DishSim) -> void:
 			continue
 		var at: Vector2 = Vector2(content.node_x[node], content.node_y[node])
 		var distance: float = from.distance_to(at)
+		distance *= BotReflexes.cold_detour(sim, at)
 		if distance < best:
 			best = distance
 			target = at
+			steering = true
+	for line: int in sim.hazards.lines.count():
+		var socket: Vector2 = sim.hazards.lines.socket(line)
+		var distance: float = from.distance_to(socket)
+		if distance < best and not sim.hazards.lines.is_cut(line):
+			best = distance
+			target = socket
 			steering = true
 	for colony: int in range(1, sim.threats.colony_count() + 1):
 		if not sim.threats.is_colony_alive(colony):
@@ -207,6 +217,10 @@ func find_burst(sim: DishSim) -> Vector2:
 
 
 func _try_burst(sim: DishSim) -> void:
-	var spot: Vector2 = find_burst(sim)
+	var spot: Vector2 = Vector2.ZERO
+	if _style == Style.ACTIVE or _style == Style.NO_PRUNE:
+		spot = BotReflexes.urgent_burst(sim)
+	if spot == Vector2.ZERO:
+		spot = find_burst(sim)
 	if spot != Vector2.ZERO:
 		sim.burst(spot.x, spot.y)

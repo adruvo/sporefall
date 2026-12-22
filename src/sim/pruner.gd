@@ -21,6 +21,8 @@ const WOUND: float = 3.0
 
 ## Ticks of surge that are left.
 var surge: float = 0.0
+## The same rush after a bite of food (glutton). It never spoils a cut.
+var rush: float = 0.0
 ## Sap freed since the last shoot.
 var sap: int = 0
 ## Sap freed in the whole run.
@@ -28,26 +30,35 @@ var total_sap: int = 0
 
 var _grid: DishGrid
 var _feed: float = 1.0
+var _length: float = 1.0
+var _blade: float = BLADE
 var _stroke_until: int = -1
 var _last_cut: int = -STROKE_TICKS
 
 
-func _init(grid: DishGrid, feed: float) -> void:
+func _init(grid: DishGrid, feed: float, length: float = 1.0, blade: float = 1.0) -> void:
 	_grid = grid
 	_feed = feed
+	_length = length
+	_blade = BLADE * blade
 
 
 func is_surging() -> bool:
-	return surge > 0.0
+	return surge > 0.0 or rush > 0.0
 
 
 ## False while a surge runs, except for the rest of the stroke that started it.
 func is_ready(tick: int) -> bool:
-	return not is_surging() or tick <= _stroke_until
+	return surge <= 0.0 or tick <= _stroke_until
+
+
+func feed_rush(ticks: float) -> void:
+	rush = maxf(rush, ticks)
 
 
 func step() -> void:
 	surge = maxf(surge - 1.0, 0.0)
+	rush = maxf(rush - 1.0, 0.0)
 
 
 ## Sap in one cell: 0 when it is young or not mycelium.
@@ -63,7 +74,7 @@ func cells_under(from: Vector2, to: Vector2) -> PackedInt32Array:
 	var samples: int = maxi(ceili(from.distance_to(to) * 1.5), 1)
 	for sample: int in samples + 1:
 		var at: Vector2 = from.lerp(to, float(sample) / float(samples))
-		for cell: int in _grid.cells_in_circle(at.x, at.y, BLADE):
+		for cell: int in _grid.cells_in_circle(at.x, at.y, _blade):
 			if _grid.kind[cell] == DishGrid.MYCELIUM and not found.has(cell):
 				found.append(cell)
 	return found
@@ -86,7 +97,7 @@ func bleed(cells: PackedInt32Array, tick: int) -> int:
 	if tick - _last_cut > STROKE_TICKS:
 		sap = 0
 	_last_cut = tick
-	var starts: bool = not is_surging()
+	var starts: bool = surge <= 0.0
 	var freed: int = 0
 	for cell: int in cells:
 		freed += sap_of(cell, tick)
@@ -98,7 +109,8 @@ func bleed(cells: PackedInt32Array, tick: int) -> int:
 	if shoots > 0:
 		if starts:
 			_stroke_until = tick + STROKE_TICKS
-		surge = minf(surge + SURGE_PER_SHOOT * _feed * float(shoots), MAX_SURGE * _feed)
+		var strength: float = _feed * _length
+		surge = minf(surge + SURGE_PER_SHOOT * strength * float(shoots), MAX_SURGE * strength)
 	return shoots
 
 

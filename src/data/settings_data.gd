@@ -21,6 +21,7 @@ var ui_scale: float = 1.0
 ## Empty means follow the system language.
 var language: String = ""
 var reduced_motion: bool = false
+var simple_effects: bool = false
 var screen_shake: float = 1.0
 var color_safe_palette: bool = false
 ## Phones only.
@@ -39,6 +40,7 @@ func reset() -> void:
 	ui_scale = fresh.ui_scale
 	language = fresh.language
 	reduced_motion = fresh.reduced_motion
+	simple_effects = fresh.simple_effects
 	screen_shake = fresh.screen_shake
 	color_safe_palette = fresh.color_safe_palette
 	haptics = fresh.haptics
@@ -72,6 +74,7 @@ func read_config(config: ConfigFile) -> void:
 	var stored_language: Variant = config.get_value(SECTION_GAME, "language", language)
 	language = str(stored_language) if stored_language is String else ""
 	reduced_motion = _bool(config.get_value(SECTION_GAME, "reduced_motion", false), false)
+	simple_effects = _bool(config.get_value(SECTION_GAME, "simple_effects", false), false)
 	screen_shake = _unit(config.get_value(SECTION_GAME, "screen_shake", screen_shake), 1.0)
 	color_safe_palette = _bool(config.get_value(SECTION_GAME, "color_safe_palette", false), false)
 	haptics = _bool(config.get_value(SECTION_GAME, "haptics", haptics), true)
@@ -93,6 +96,7 @@ func to_config() -> ConfigFile:
 	config.set_value(SECTION_VIDEO, "ui_scale", ui_scale)
 	config.set_value(SECTION_GAME, "language", language)
 	config.set_value(SECTION_GAME, "reduced_motion", reduced_motion)
+	config.set_value(SECTION_GAME, "simple_effects", simple_effects)
 	config.set_value(SECTION_GAME, "screen_shake", screen_shake)
 	config.set_value(SECTION_GAME, "color_safe_palette", color_safe_palette)
 	config.set_value(SECTION_GAME, "haptics", haptics)

@@ -9,6 +9,7 @@ var runs_played: int = 0
 var consumed_on_run: Dictionary[int, int] = {}
 var earned_per_run: PackedInt32Array = PackedInt32Array()
 var coverage_per_run: PackedFloat32Array = PackedFloat32Array()
+var seconds_per_run: PackedFloat32Array = PackedFloat32Array()
 
 var _seed: int = 0
 var _style: BotPlayer.Style = BotPlayer.Style.ACTIVE
@@ -38,6 +39,7 @@ func play_run(data: Dictionary) -> RunResult:
 	runs_played += 1
 	earned_per_run.append(result.earned)
 	coverage_per_run.append(result.coverage)
+	seconds_per_run.append(result.seconds)
 	if result.consumed and not consumed_on_run.has(dish):
 		consumed_on_run[dish] = runs_played
 	log_lines.append(
@@ -68,6 +70,21 @@ func spend(data: Dictionary) -> int:
 			return bought
 		bought += 1
 	return bought
+
+
+## Plays every dish in order. Returns true when the last one was consumed.
+func play_campaign(data: Dictionary, last_dish: int, max_runs: int) -> bool:
+	for dish: int in last_dish + 1:
+		if not play_until_consumed(data, dish, max_runs):
+			return false
+	return true
+
+
+## Runs a dish took, -1 when it was never consumed.
+func runs_on(dish: int) -> int:
+	if not consumed_on_run.has(dish):
+		return -1
+	return consumed_on_run[dish] - (consumed_on_run[dish - 1] if dish > 0 else 0)
 
 
 ## Plays runs with shopping in between until the dish is consumed or max_runs is reached.

@@ -94,6 +94,8 @@ func is_core(cell: int) -> bool:
 func toughness(cell: int) -> float:
 	if _grid.kind[cell] == DishGrid.ANTIBIOTIC:
 		return ANTIBIOTIC_TOUGHNESS
+	if _grid.kind[cell] == DishGrid.ICE:
+		return FrostField.ICE_TOUGHNESS
 	return CORE_TOUGHNESS if is_core(cell) else CELL_TOUGHNESS
 
 
@@ -123,9 +125,9 @@ func kill_colony(colony_id: int, join: bool, tick: int) -> PackedInt32Array:
 	return changed
 
 
-## A toxic mat cannot be bitten.
-func step(chamber: UvChamber, toxic: bool = false) -> void:
-	_grow_rivals(chamber, 0.0 if toxic else _spec.rival_bite)
+## A toxic mat cannot be bitten. bite_share is what gets through to any other mat.
+func step(chamber: UvChamber, toxic: bool = false, bite_share: float = 1.0) -> void:
+	_grow_rivals(chamber, 0.0 if toxic else _spec.rival_bite * bite_share)
 
 
 ## Light fed rivals mostly wait while no lamp shines on them.

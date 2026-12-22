@@ -61,6 +61,17 @@ static func buy_mutation(data: Dictionary, def: MutationDef) -> bool:
 	return true
 
 
+## Turns a fork to the side of this node. Free, but only once one side has been grown.
+static func turn_fork(data: Dictionary, def: MutationDef) -> bool:
+	if not MutationRules.is_blocked(def, mutation_levels(data)):
+		return false
+	var stored: Dictionary = _dict(data.get("mutations"))
+	stored.erase(def.other_side)
+	stored[def.id] = 1
+	data["mutations"] = stored
+	return true
+
+
 static func dish_runs(data: Dictionary, dish: int) -> int:
 	return _int(_dish(data, dish).get("runs", 0))
 

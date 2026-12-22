@@ -35,6 +35,7 @@ var _content: DishContent
 var _rng: SimRng
 var _events: SimEvents
 var _burn_budget: float = 0.0
+var _off: bool = false
 var _shade_angle: PackedFloat32Array = PackedFloat32Array()
 var _shade_from: PackedFloat32Array = PackedFloat32Array()
 var _shade_half: PackedFloat32Array = PackedFloat32Array()
@@ -68,6 +69,13 @@ func _init(
 
 func is_active() -> bool:
 	return _spec.uv_width > 0.0
+
+
+## The power line is cut: the lamp goes out for the rest of the run.
+func switch_off() -> void:
+	width = 0.0
+	flash_tick = -1
+	_off = true
 
 
 func shadow_count() -> int:
@@ -126,7 +134,7 @@ func step(tick: int, front: CellQueue, alive: PackedByteArray) -> void:
 	ash.clear()
 	energy = 0.0
 	flash_hits = 0
-	if not is_active():
+	if not is_active() or _off:
 		return
 	angle = wrapf(angle + _spec.uv_speed, 0.0, TAU)
 	_burn(front)

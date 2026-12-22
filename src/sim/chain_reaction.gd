@@ -71,3 +71,21 @@ func take_due(tick: int) -> PackedInt32Array:
 		_to.remove_at(index)
 		_due.remove_at(index)
 	return due
+
+
+## Fires what is due: a hypha shoots straight from an eaten node to the next one.
+func fire(sim: DishSim) -> void:
+	var due: PackedInt32Array = take_due(sim.ticks)
+	for pair: int in range(0, due.size(), 2):
+		var target: int = due[pair + 1]
+		if sim.node_alive[target] == 0:
+			continue
+		var from: Vector2 = _content.node_position(due[pair])
+		var to: Vector2 = _content.node_position(target)
+		sim.events.add(SimEvents.Kind.ZAP, from.x, from.y, 0.0, to.x, to.y)
+		var last: int = DishGrid.index_of(from.x, from.y)
+		for cell: int in DishGrid.cells_on_line(from, to):
+			if sim.grid.kind[cell] == DishGrid.EMPTY:
+				sim.grow(cell, last)
+			if sim.grid.kind[cell] == DishGrid.MYCELIUM:
+				last = cell

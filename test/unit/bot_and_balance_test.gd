@@ -175,3 +175,16 @@ func test_campaign_is_deterministic() -> void:
 			bot.spend(data)
 		totals.append(SaveProfile.total_biomass(data) * 1000 + SaveProfile.mutation_count(data))
 	assert_int(totals[0]).is_equal(totals[1])
+
+
+func test_the_whole_game_can_be_finished_and_every_dish_is_a_chapter() -> void:
+	var bot: CampaignBot = CampaignBot.new(101)
+	var data: Dictionary = SaveMigrations.defaults()
+	var done: bool = bot.play_campaign(data, DishDefs.DISH_LAB, 30)
+	assert_bool(done).override_failure_message("\n".join(bot.log_lines)).is_true()
+	var counts: PackedInt32Array = PackedInt32Array()
+	for dish: int in DishDefs.DISH_COUNT:
+		counts.append(bot.runs_on(dish))
+		assert_int(bot.runs_on(dish)).override_failure_message("dish %d" % dish).is_between(4, 20)
+	print("balance: runs per dish of a whole campaign = ", counts)
+	assert_int(bot.runs_played).is_between(42, 75)

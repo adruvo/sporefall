@@ -1,12 +1,22 @@
 extends GdUnitTestSuite
 
 
-func test_web_has_about_thirty_six_well_formed_nodes() -> void:
+## Every node at its top level, one side of each fork.
+func _all_grown() -> Dictionary[String, int]:
+	var levels: Dictionary[String, int] = {}
+	for def: MutationDef in MutationDefs.all():
+		if not (def.is_fork() and levels.has(def.other_side)):
+			levels[def.id] = def.max_level
+	return levels
+
+
+func test_web_has_sixty_four_well_formed_nodes_on_six_pages() -> void:
 	var defs: Array[MutationDef] = MutationDefs.all()
-	assert_int(defs.size()).is_between(34, 40)
+	assert_int(defs.size()).is_equal(64)
 	var ids: Dictionary[String, bool] = {}
 	var rules: int = 0
 	var spots: Array[Vector2] = []
+	var pages: Array[int] = []
 	for def: MutationDef in defs:
 		assert_bool(ids.has(def.id)).override_failure_message("duplicate " + def.id).is_false()
 		ids[def.id] = true
@@ -19,16 +29,20 @@ func test_web_has_about_thirty_six_well_formed_nodes() -> void:
 			assert_int(def.max_level).is_equal(1)
 		else:
 			assert_float(def.step).is_greater(0.0)
-		var angle: float = TAU * float(def.arm) / 5.0 + def.offset
-		spots.append(Vector2.RIGHT.rotated(angle) * def.ring)
+		spots.append(def.place())
+		pages.append(def.dish_required)
+	for page: int in DishDefs.DISH_COUNT:
+		assert_int(pages.count(page)).is_greater_equal(3)
 	assert_int(rules).is_greater_equal(10)
 	for def: MutationDef in defs:
 		for link: String in def.links:
 			assert_object(MutationDefs.by_id(link)).is_not_null()
-	# No two nodes sit on top of each other in the web.
+			assert_int(MutationDefs.by_id(link).dish_required).is_equal(def.dish_required)
+	# No two nodes of a page sit on top of each other.
 	for a: int in spots.size():
 		for b: int in range(a + 1, spots.size()):
-			assert_float(spots[a].distance_to(spots[b])).is_greater(0.75)
+			if pages[a] == pages[b]:
+				assert_float(spots[a].distance_to(spots[b])).is_greater(0.75)
 	assert_object(MutationDefs.by_id("nope")).is_null()
 
 
@@ -47,10 +61,7 @@ func test_outer_rings_cost_more_and_the_cheapest_level_is_found() -> void:
 		roundi(MutationRules.COST_SCALE * MutationRules.RING_COST * float(pace.cost))
 	)
 	assert_str(MutationRules.cheapest({}, 0).id).is_equal("vigor")
-	var levels: Dictionary[String, int] = {}
-	for def: MutationDef in MutationDefs.all():
-		levels[def.id] = def.max_level
-	assert_object(MutationRules.cheapest(levels, 1)).is_null()
+	assert_object(MutationRules.cheapest(_all_grown(), DishDefs.DISH_LAB)).is_null()
 
 
 func test_reachability_follows_the_links() -> void:
@@ -82,9 +93,11 @@ func test_effect_text_per_unit() -> void:
 func test_params_change_with_every_node() -> void:
 	var base: RunParams = MutationRules.params({})
 	assert_bool(base.rule_chain or base.rule_toxin or base.rule_twin or base.rule_dark).is_false()
-	var all: Dictionary[String, int] = {}
+	# The forks trade one number for another, they have a test of their own.
+	var all: Dictionary[String, int] = _all_grown()
 	for def: MutationDef in MutationDefs.all():
-		all[def.id] = def.max_level
+		if def.is_fork():
+			all.erase(def.id)
 	var top: RunParams = MutationRules.params(all)
 	assert_float(top.tip_life).is_greater(base.tip_life)
 	assert_float(top.tip_speed).is_greater(base.tip_speed)
@@ -128,9 +141,63 @@ func test_params_change_with_every_node() -> void:
 		top.rule_dark,
 		top.rule_photo,
 		top.rule_ash,
-		top.rule_capacitor
+		top.rule_capacitor,
+		top.rule_furnace,
+		top.rule_old_wood,
+		top.rule_barbs,
+		top.rule_memory,
+		top.rule_apoptosis,
+		top.rule_fever,
+		top.rule_legion
 	]:
 		assert_bool(flag).is_true()
+	assert_float(top.cold_share).is_less(base.cold_share)
+	assert_float(top.coil_radius).is_greater(base.coil_radius)
+	assert_float(top.shatter).is_greater(base.shatter)
+	assert_float(top.drift).is_less(base.drift)
+	assert_float(top.slipstream).is_greater(base.slipstream)
+	assert_float(top.catch_reach).is_greater(base.catch_reach)
+	assert_float(top.graze_share).is_less(base.graze_share)
+	assert_float(top.virus_delay).is_greater(base.virus_delay)
+	assert_int(top.scab_ticks).is_greater(base.scab_ticks)
+	assert_float(top.line_speed).is_greater(base.line_speed)
+	assert_int(top.line_ticks).is_greater(base.line_ticks)
+
+
+func test_every_fork_has_two_sides_that_give_and_take() -> void:
+	var sides: int = 0
+	for def: MutationDef in MutationDefs.all():
+		if not def.is_fork():
+			continue
+		sides += 1
+		var other: MutationDef = MutationDefs.by_id(def.other_side)
+		assert_str(other.other_side).is_equal(def.id)
+		assert_int(MutationRules.cost_of(def, 0)).is_equal(MutationRules.cost_of(other, 0))
+		var grown: Dictionary[String, int] = _all_grown()
+		grown.erase(def.id)
+		grown[other.id] = 1
+		assert_bool(MutationRules.is_blocked(def, grown)).is_true()
+		assert_bool(MutationRules.is_blocked(other, grown)).is_false()
+		assert_bool(MutationRules.can_buy(def, grown, 1 << 30, DishDefs.DISH_LAB)).is_false()
+	assert_int(sides).is_equal(10)
+	var plain: RunParams = MutationRules.params({})
+	var runner: RunParams = MutationRules.params({"runner": 1})
+	assert_float(runner.tip_speed).is_greater(plain.tip_speed)
+	assert_float(runner.spread_per_thousand).is_less(plain.spread_per_thousand)
+	var cushion: RunParams = MutationRules.params({"cushion": 1})
+	assert_float(cushion.tip_speed).is_less(plain.tip_speed)
+	assert_float(cushion.spread_per_thousand).is_greater(plain.spread_per_thousand)
+	var hoarder: RunParams = MutationRules.params({"hoarder": 1})
+	assert_float(hoarder.nutrient_mult).is_greater(plain.nutrient_mult)
+	assert_int(hoarder.nutrient_sprouts).is_equal(0)
+
+
+func test_a_colony_gets_used_to_a_dish_with_the_nodes_of_its_page() -> void:
+	assert_float(MutationRules.adaptation({}, DishDefs.DISH_COLD)).is_equal(0.0)
+	var some: float = MutationRules.adaptation({"antifreeze": 2}, DishDefs.DISH_COLD)
+	assert_float(some).is_between(0.1, 0.5)
+	assert_float(MutationRules.adaptation(_all_grown(), DishDefs.DISH_COLD)).is_equal(1.0)
+	assert_float(MutationRules.adaptation({"antifreeze": 2}, DishDefs.DISH_LAB)).is_equal(0.0)
 
 
 func test_dish_two_has_its_own_mutations_behind_the_wall() -> void:
