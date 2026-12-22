@@ -53,7 +53,7 @@ func _layer(content: Variant, transparent: bool) -> SubViewport:
 	viewport.size = Vector2i(LAYER, LAYER)
 	viewport.own_world_3d = true
 	viewport.transparent_bg = transparent
-	viewport.msaa_3d = Viewport.MSAA_4X
+	viewport.msaa_2d = Viewport.MSAA_8X
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(viewport)
 	if content is Node:
