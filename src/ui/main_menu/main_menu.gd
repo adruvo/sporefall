@@ -96,7 +96,10 @@ func _refresh_progress() -> void:
 		}
 	)
 	_bank.text = tr("MENU_BANK").format(
-		{"bank": SaveProfile.biomass(data), "mutations": SaveProfile.mutation_count(data)}
+		{
+			"bank": SaveProfile.biomass(data),
+			"mutations": Counted.text("COUNT_MUTATIONS", SaveProfile.mutation_count(data))
+		}
 	)
 
 

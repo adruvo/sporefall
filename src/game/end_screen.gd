@@ -97,9 +97,9 @@ func _fill_text(column: VBoxContainer, demo: bool, has_next: bool) -> void:
 	stats.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	stats.text = tr("END_STATS").format(
 		{
-			"runs": SaveProfile.runs(Save.data),
+			"runs": Counted.text("COUNT_RUNS", SaveProfile.runs(Save.data)),
 			"biomass": SaveProfile.total_biomass(Save.data),
-			"mutations": SaveProfile.mutation_count(Save.data)
+			"mutations": Counted.text("COUNT_MUTATIONS", SaveProfile.mutation_count(Save.data))
 		}
 	)
 

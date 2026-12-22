@@ -6,6 +6,8 @@ extends Button
 var page: int = 0
 var chosen: bool = false
 var offers: bool = false
+## The dish of this page has not been reached. The page can be looked at all the same.
+var sealed: bool = false
 
 
 func _init() -> void:
@@ -19,7 +21,7 @@ func _init() -> void:
 func show_state(is_chosen: bool, has_offers: bool, locked: bool) -> void:
 	chosen = is_chosen
 	offers = has_offers
-	disabled = locked
+	sealed = locked
 	queue_redraw()
 
 
@@ -29,12 +31,8 @@ func _draw() -> void:
 	var life: Color = Palette.mycelium(page)
 	draw_circle(middle + Vector2(2.0, 5.0), radius, Color(0, 0, 0, 0.5), true, -1.0, true)
 	draw_circle(middle, radius, Color("15262a"), true, -1.0, true)
-	if disabled:
-		draw_circle(middle, radius * 0.78, Palette.BACKGROUND_DEEP, true, -1.0, true)
-		draw_arc(middle, radius, 0.0, TAU, 40, Palette.OUTLINE, 2.5, true)
-		var body: Rect2 = Rect2(middle + Vector2(-11.0, -3.0), Vector2(22.0, 17.0))
-		draw_arc(middle + Vector2(0.0, -4.0), 8.0, PI, TAU, 16, Palette.OUTLINE_BRIGHT, 3.5, true)
-		draw_rect(body, Palette.OUTLINE_BRIGHT)
+	if sealed:
+		_draw_sealed(middle, radius, life)
 		return
 	draw_circle(middle, radius * 0.8, Palette.agar(page), true, -1.0, true)
 	for arm: int in 7:
@@ -52,3 +50,14 @@ func _draw() -> void:
 		var dot: Vector2 = middle + Vector2(radius * 0.74, -radius * 0.74)
 		draw_circle(dot, 11.0, Palette.BACKGROUND_DEEP, true, -1.0, true)
 		draw_circle(dot, 7.5, Palette.nutrient(), true, -1.0, true)
+
+
+## The color of the dish shines through the dark glass, a lock sits in front of it.
+func _draw_sealed(middle: Vector2, radius: float, life: Color) -> void:
+	draw_circle(middle, radius * 0.8, Palette.agar(page).darkened(0.35), true, -1.0, true)
+	for halo: int in 3:
+		draw_circle(middle, radius * (0.7 - 0.16 * float(halo)), Color(life, 0.1), true, -1.0, true)
+	var edge: Color = life if chosen else life.darkened(0.45)
+	draw_arc(middle, radius, 0.0, TAU, 40, edge, 5.0 if chosen else 2.5, true)
+	draw_arc(middle + Vector2(0.0, -4.0), 8.0, PI, TAU, 16, Palette.TEXT_DIM, 3.5, true)
+	draw_rect(Rect2(middle + Vector2(-11.0, -3.0), Vector2(22.0, 17.0)), Palette.TEXT_DIM)

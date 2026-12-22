@@ -24,6 +24,9 @@ var crack: float = 0.0
 ## Ticks of growth after the run ended, so the overgrowth ages like the rest.
 var ticks_after: int = 0
 var overlay: DishOverlay
+## True in the frames in which the things on the dish have moved: the run has ticked, the
+## picture shakes, or time passes without a run. The layers draw themselves only then.
+var fresh: bool = true
 
 var _surface: ColorRect
 var _material: ShaderMaterial
@@ -34,13 +37,17 @@ var _texture_b: ImageTexture
 var _time: float = 0.0
 var _pulse: float = 0.0
 var _surge: float = 0.0
+var _awake: float = 1.0
 var _swirl: float = 0.0
+var _drawn_tick: int = -1
+var _drawn_shake: Vector2 = Vector2.ZERO
+var _since: float = 0.0
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_material = ShaderMaterial.new()
-	_material.shader = SHADER
+	_material.shader = ShaderVariant.current(SHADER)
 	_material.set_shader_parameter("noise_tex", make_noise(0.02, 3))
 	_material.set_shader_parameter("fiber_tex", make_noise(0.09, 2))
 	_surface = ColorRect.new()
@@ -55,6 +62,10 @@ func _ready() -> void:
 	hazards.view = self
 	hazards.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(hazards)
+	var strains: StrainLayer = StrainLayer.new()
+	strains.view = self
+	strains.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(strains)
 	overlay = DishOverlay.new()
 	overlay.view = self
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -85,6 +96,13 @@ func _process(delta: float) -> void:
 	_time += delta
 	if sim == null:
 		return
+	_since += delta
+	var ticked: bool = sim.ticks != _drawn_tick or _since >= 1.0 / 29.0
+	fresh = ticked or shake_offset != _drawn_shake
+	if fresh:
+		_since = 0.0
+		_drawn_tick = sim.ticks
+		_drawn_shake = shake_offset
 	_upload(false)
 	_surface.position = _quad_rect().position + shake_offset
 	var surging: bool = sim.pruner.is_surging() and sim.phase == DishSim.Phase.RUNNING
@@ -94,6 +112,9 @@ func _process(delta: float) -> void:
 	_material.set_shader_parameter("time", _time)
 	_material.set_shader_parameter("pulse_phase", _pulse)
 	_material.set_shader_parameter("surge", _surge)
+	var asleep: bool = sim.drive.is_held_back and sim.phase == DishSim.Phase.RUNNING
+	_awake = move_toward(_awake, 0.0 if asleep else 1.0, delta * (0.8 if asleep else 3.0))
+	_material.set_shader_parameter("awake", _awake)
 	@warning_ignore("integer_division")
 	var birth: float = float((sim.ticks + ticks_after) / DishGrid.BIRTH_TICKS) / 255.0
 	_material.set_shader_parameter("birth_now", birth)
@@ -102,7 +123,6 @@ func _process(delta: float) -> void:
 	_material.set_shader_parameter("motion", 0.0 if Juice.reduced_motion else 1.0)
 	_material.set_shader_parameter("dim", dimmed)
 	_material.set_shader_parameter("crack", crack)
-	_material.set_shader_parameter("quality", 0.0 if Juice.simple_effects else 1.0)
 	_update_hazards(delta)
 
 
@@ -222,6 +242,8 @@ func _apply_colors() -> void:
 func _on_setting_changed(key: StringName) -> void:
 	if key == &"color_safe" or key == &"":
 		_apply_colors()
+	if key == &"simple_effects" or key == &"":
+		_material.shader = ShaderVariant.current(SHADER)
 
 
 static func make_noise(frequency: float, octaves: int) -> NoiseTexture2D:

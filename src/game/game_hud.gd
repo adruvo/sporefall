@@ -7,6 +7,7 @@ signal pause_pressed
 signal mutations_pressed
 signal dish_step_pressed(direction: int)
 
+const LEGEND_RUNS_PHONE: int = 6
 const PANEL_WIDTH: float = 400.0
 const PHONE_SCALE: float = 1.3
 const EDGE: float = 40.0
@@ -18,10 +19,16 @@ var _bank: Label
 var _chain: Label
 var _time: Dial
 var _coverage: Dial
-var _coverage_note: Label
+var _goal: GoalPlate
+var _feats: FeatList
+var _goal_text: String = ""
+var _goal_from: float = 0.0
+var _goal_to: float = 0.9
+var _feat_box: Control
 var _energy: Control
 var _burst: Control
 var _legend: ControlsLegend
+var _legend_chip: PanelContainer
 var _panels: Array[PanelContainer] = []
 var _energy_bar: Vial
 var _burst_bar: Vial
@@ -39,6 +46,11 @@ var _shown_percent: int = -1
 var _shown_chain: int = 0
 var _hint_key: String = ""
 var _first_run: bool = false
+var _taught: int = 0
+var _run_number: int = 1
+var _shown_bank: int = -1
+var _counted_at: int = -1000
+var _punched_at: int = -1000
 
 
 func _ready() -> void:
@@ -59,25 +71,35 @@ func _ready() -> void:
 
 
 ## Static facts of the run that is about to start.
-func set_run_info(dish: int, run_number: int, goal: float, can_switch: bool) -> void:
+## paid: bits of the challenges of this dish that are done for good.
+func set_run_info(dish: int, run_number: int, goal: float, can_switch: bool, paid: int = 0) -> void:
 	_dish_label.text = DishDefs.name_key(dish)
 	_dish_label.add_theme_color_override("font_color", Palette.mycelium(dish))
 	_coverage.color = Palette.mycelium(dish)
+	_goal.color = Palette.mycelium(dish)
+	_feats.set_dish(dish, paid)
+	_feat_box.visible = run_number > 2 or dish > 0
 	_run_label.text = tr("HUD_RUN").format({"run": run_number})
 	_dish_row.visible = can_switch
 	_banner.visible = false
 	_first_run = run_number <= 1
+	_run_number = run_number
+	_fit_panels()
 	set_goal(goal)
 
 
 func set_goal(goal: float) -> void:
 	_coverage.next_mark = goal
 	_coverage.queue_redraw()
-	var punch: bool = not _coverage_note.text.is_empty()
-	_coverage_note.text = tr("HUD_GOAL").format({"goal": roundi(goal * 100.0)})
+	var punch: bool = not _goal_text.is_empty()
+	_goal_text = tr("HUD_GOAL").format({"goal": roundi(goal * 100.0)})
+	_goal_to = goal
+	_goal_from = 0.0
+	for step: float in DishGoals.STEPS:
+		if step < goal - 0.001:
+			_goal_from = step
 	if punch:
-		_coverage_note.pivot_offset = _coverage_note.size * Vector2(0.0, 0.5)
-		Juice.punch(_coverage_note, 0.2, 0.3)
+		Juice.punch(_goal, 0.12, 0.3)
 
 
 ## taught: how many of pull, burst and cut the player knows. Meters appear with them.
@@ -86,7 +108,9 @@ func set_lessons(taught: int, with_keys: bool) -> void:
 		_energy.visible = taught >= 1
 		_burst.visible = taught >= 2
 		_fit_panels()
+	_taught = taught
 	_legend.show_rows(taught, with_keys)
+	_legend_chip.visible = _wants_legend()
 
 
 ## Buttons that only make sense before the spore is dropped.
@@ -104,26 +128,38 @@ func set_dish_steps(back: bool, forward: bool) -> void:
 		button.disabled = not (back if index == 0 else forward)
 
 
+## A phone has no room to spare: there the legend goes once the hand knows its three gestures.
+func _wants_legend() -> bool:
+	return _taught > 0 and not (Mobile.is_phone() and _run_number > LEGEND_RUNS_PHONE)
+
+
 ## The readouts step back while the dish has its great moment.
 func step_back(back: bool) -> void:
 	var alpha: float = 0.18 if back else 1.0
 	for panel: PanelContainer in _panels:
 		create_tween().tween_property(panel, "modulate:a", alpha, 0.35)
-	_legend.visible = not back
+	_legend_chip.visible = not back and _wants_legend()
 	_pause.visible = not back
 
 
 func refresh(sim: DishSim, bank: int) -> void:
 	var earned: int = sim.earned()
-	if earned != _shown_biomass:
+	# Twenty new numbers a second are as many as anybody reads, each one lays the panel out.
+	var now: int = Time.get_ticks_msec()
+	var due: bool = now - _counted_at >= 50 or sim.phase != DishSim.Phase.RUNNING
+	if earned != _shown_biomass and due:
+		_counted_at = now
 		var grew: bool = earned > _shown_biomass and _shown_biomass >= 0
 		_shown_biomass = earned
 		_biomass.text = str(earned)
-		_bank.text = tr("HUD_BANK").format({"bank": bank})
+		if bank != _shown_bank:
+			_shown_bank = bank
+			_bank.text = tr("HUD_BANK").format({"bank": bank})
 		if _bank.visible != (bank > 0):
 			_bank.visible = bank > 0
 			_fit_panels()
-		if grew:
+		if grew and now - _punched_at >= 140:
+			_punched_at = now
 			_biomass.pivot_offset = _biomass.size * Vector2(0.0, 0.5)
 			Juice.punch(_biomass, 0.1, 0.14)
 	var seconds: int = ceili(sim.seconds_left())
@@ -142,16 +178,25 @@ func refresh(sim: DishSim, bank: int) -> void:
 		_shown_percent = percent
 		_coverage.text = "%d%%" % percent
 	_coverage.value = share
+	_goal.share = (share - _goal_from) / maxf(_goal_to - _goal_from, 0.01)
+	_goal.alarm = sim.threats.strains_alive > 0 and not sim.consumed
+	_goal.text = _goal_text
+	if sim.consumed:
+		_goal.text = tr("HUD_GOAL_DONE")
+	elif _goal.alarm:
+		_goal.text = tr("HUD_STRAIN")
+	if _feats.refresh(sim):
+		Audio.play_sfx_pitched(&"buy", 1.5)
 	_energy_bar.value = sim.energy / maxf(sim.params.energy_max, 1.0)
 	_burst_bar.value = 1.0 - sim.burst_cooldown_left()
 	if sim.chain != _shown_chain:
 		_shown_chain = sim.chain
-		_chain.visible = sim.chain >= 2
-		_fit_panels()
 		if sim.chain >= 2:
 			_chain.text = tr("HUD_CHAIN").format({"chain": sim.chain})
 			_chain.pivot_offset = _chain.size * Vector2(0.0, 0.5)
 			Juice.punch(_chain, 0.2, 0.18)
+		else:
+			_chain.text = ""
 
 
 ## One contextual line at the bottom. Empty key hides it.
@@ -198,7 +243,14 @@ func _build_left() -> void:
 	_step_button(_dish_row, "HUD_DISH_NEXT", 1)
 	Events.input_device_changed.connect(func(_device: int) -> void: _show_glyphs())
 	_gap(column, 10.0)
-	_label(column, &"SectionLabel").text = "HUD_BIOMASS"
+	var caption: HBoxContainer = HBoxContainer.new()
+	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(caption)
+	var biomass: Label = _label(caption, &"SectionLabel")
+	biomass.text = "HUD_BIOMASS"
+	biomass.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_chain = _label(caption, &"SectionLabel", false)
+	_chain.add_theme_color_override("font_color", Palette.nutrient())
 	var screen: PanelContainer = PanelContainer.new()
 	screen.theme_type_variation = &"ReadoutPanel"
 	screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -207,9 +259,9 @@ func _build_left() -> void:
 	_biomass.add_theme_color_override("font_color", Palette.nutrient())
 	_biomass.text = "0"
 	_bank = _label(column, &"DimLabel", false)
-	_chain = _label(column, &"AccentLabel", false)
-	_chain.add_theme_color_override("font_color", Palette.nutrient())
-	_chain.visible = false
+	_feat_box = _meter(column, "HUD_FEATS")
+	_feats = FeatList.new()
+	_feat_box.add_child(_feats)
 	_pin(panel, Control.PRESET_TOP_LEFT)
 
 
@@ -223,8 +275,9 @@ func _build_right() -> void:
 	_time = _dial(dials, "HUD_TIME", Palette.TEXT_DIM)
 	_coverage = _dial(dials, "HUD_COVERED", Palette.ACCENT)
 	_coverage.marks = DishGoals.STEPS
-	_coverage_note = _label(column, &"Label", false)
-	_coverage_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_gap(column, 6.0)
+	_goal = GoalPlate.new()
+	column.add_child(_goal)
 	_energy = _meter(column, "HUD_ENERGY")
 	_energy_bar = _vial(_energy, Palette.ACCENT)
 	_burst = _meter(column, "HUD_BURST")
@@ -271,10 +324,14 @@ func _build_bottom() -> void:
 	_mutations.name = "MutationsButton"
 	_mutations.pressed.connect(mutations_pressed.emit)
 	_legend = ControlsLegend.new()
-	add_child(_legend)
-	_pin(_legend, Control.PRESET_BOTTOM_LEFT)
-	_legend.offset_top -= 96.0
-	_legend.offset_bottom -= 96.0
+	_legend_chip = PanelContainer.new()
+	_legend_chip.theme_type_variation = &"ChipPanel"
+	_legend_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_legend_chip.add_child(_legend)
+	add_child(_legend_chip)
+	_pin(_legend_chip, Control.PRESET_BOTTOM_LEFT)
+	_legend_chip.offset_top -= 96.0
+	_legend_chip.offset_bottom -= 96.0
 
 
 ## Pins a control to a corner with the edge margin and lets it grow away from that corner.

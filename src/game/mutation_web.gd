@@ -29,7 +29,8 @@ var _title: Label
 var _badge: PanelContainer
 var _badge_text: Label
 var _description: Label
-var _picture: Control
+var _picture: MutationMovie
+var _hints: HintBar
 var _level: Label
 var _effect: Label
 var _cost: Label
@@ -92,13 +93,11 @@ func page() -> int:
 
 
 func step_page(direction: int) -> void:
-	var pages: int = _top_dish() + 1
-	if pages > 1:
-		show_page(posmod(_page + direction, pages))
+	show_page(posmod(_page + direction, DishDefs.DISH_COUNT))
 
 
 func show_page(new_page: int) -> void:
-	if new_page == _page or new_page > _top_dish():
+	if new_page == _page:
 		return
 	_page = new_page
 	_unit = 0.0 if Juice.reduced_motion else _wanted_unit() * 0.55
@@ -178,6 +177,9 @@ func _open_page(new_page: int) -> void:
 
 
 func _focus_page() -> void:
+	if _is_sealed():
+		UiOverlay.focus(_grow)
+		return
 	var def: MutationDef = _cheapest_affordable(_page)
 	if def == null:
 		for other: MutationDef in MutationDefs.all():
@@ -221,7 +223,7 @@ func _lens_radius() -> float:
 func _wanted_unit() -> float:
 	var rings: float = 2.0
 	for def: MutationDef in MutationDefs.all():
-		if _nodes[def.id].visible:
+		if _nodes[def.id].visible or (_is_sealed() and def.dish_required == _page):
 			rings = maxf(rings, def.ring)
 	return _lens_radius() / (rings + 0.72)
 
@@ -260,6 +262,12 @@ func _update_links() -> void:
 	_web.radius = _lens_radius()
 	_web.unit = _unit
 	_web.page = _page
+	_set_hints(_is_sealed())
+	_web.sealed = PackedVector2Array()
+	if _is_sealed():
+		for def: MutationDef in MutationDefs.all():
+			if def.dish_required == _page:
+				_web.sealed.append(_spot(def))
 	_web.links.clear()
 	_web.forks = PackedVector2Array()
 	for def: MutationDef in MutationDefs.all():
@@ -327,8 +335,8 @@ func _show_pages() -> void:
 	_page_name.add_theme_color_override("font_color", color)
 	var levels: Dictionary[String, int] = SaveProfile.mutation_levels(Save.data)
 	var share: float = MutationRules.adaptation(levels, _page)
-	_adapted_text.visible = _page > 0
-	_adapted_bar.visible = _page > 0
+	_adapted_text.visible = _page > 0 and not _is_sealed()
+	_adapted_bar.visible = _page > 0 and not _is_sealed()
 	_adapted_text.text = tr("WEB_ADAPTED").format({"share": roundi(share * 100.0)})
 	_adapted_bar.value = share
 	_adapted_bar.color = color
@@ -376,19 +384,15 @@ func _build_detail() -> void:
 	_badge.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	column.add_child(_badge)
 	_badge_text = _label(_badge, &"SectionLabel")
-	_picture = Control.new()
-	_picture.custom_minimum_size = Vector2(0.0, 130.0 if Mobile.is_phone() else 190.0)
-	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_picture.draw.connect(_draw_picture)
+	_picture = MutationMovie.new()
+	_picture.custom_minimum_size = Vector2(0.0, 190.0 if Mobile.is_phone() else 250.0)
+	_picture.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(_picture)
 	_description = _label(column, &"Label")
 	_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_description.custom_minimum_size = Vector2(_detail_width - 100.0, 150.0)
+	_description.custom_minimum_size = Vector2(_detail_width - 100.0, 116.0)
 	_level = _label(column, &"DimLabel")
 	_effect = _label(column, &"ValueLabel")
-	var spacer: Control = Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(spacer)
 	_cost = _label(column, &"AccentLabel")
 	_buy = Button.new()
 	_buy.name = "Buy"
@@ -404,11 +408,19 @@ func _build_detail() -> void:
 	PhonePage.touch(_grow)
 	_grow.pressed.connect(close)
 	column.add_child(_grow)
-	var hints: HintBar = HintBar.new()
-	hints.set_hints(
-		[&"ui_accept", &"page_next", &"ui_cancel"], ["HINT_BUY", "HINT_PAGE", "HINT_GROW"]
+	_hints = HintBar.new()
+	_set_hints(false)
+	column.add_child(_hints)
+
+
+## There is nothing to buy on a sealed page.
+func _set_hints(is_sealed: bool) -> void:
+	var accept: String = "HINT_GROW" if is_sealed else "HINT_BUY"
+	var actions: Array[StringName] = [&"ui_accept", &"page_next", &"ui_cancel"]
+	var labels: Array[String] = [accept, "HINT_PAGE", "HINT_GROW"]
+	_hints.set_hints(
+		actions.slice(0, 2 if is_sealed else 3), labels.slice(0, 2 if is_sealed else 3)
 	)
-	column.add_child(hints)
 
 
 func _label(parent: Control, variation: StringName) -> Label:
@@ -486,7 +498,13 @@ func _show_detail() -> void:
 	_buy.disabled = not can_buy
 	_buy.theme_type_variation = &"PrimaryButton" if can_buy else &""
 	_grow.theme_type_variation = &"" if can_buy else &"PrimaryButton"
-	_picture.queue_redraw()
+	_picture.id = def.id
+	_picture.page = _page
+	_picture.sealed = _is_sealed()
+	_buy.visible = true
+	if _is_sealed():
+		_show_sealed()
+		return
 	_badge.visible = false
 	_effect.text = ""
 	_cost.text = ""
@@ -518,36 +536,29 @@ func _show_detail() -> void:
 	)
 
 
-## The chosen node large on a glass slide.
-func _draw_picture() -> void:
-	if _selected == null:
-		return
-	var color: Color = Palette.arm(_selected.arm)
-	var slide: StyleBoxFlat = StyleBoxFlat.new()
-	slide.bg_color = Palette.agar(_page).darkened(0.35)
-	slide.border_color = Color(Palette.glass(_page), 0.35)
-	slide.set_border_width_all(2)
-	slide.set_corner_radius_all(12)
-	var room: Rect2 = Rect2(Vector2.ZERO, _picture.size)
-	_picture.draw_style_box(slide, room)
-	var middle: Vector2 = room.get_center()
-	for halo: int in 4:
-		var reach: float = room.size.y * (0.44 - 0.07 * float(halo))
-		_picture.draw_circle(middle, reach, Color(color, 0.06), true, -1.0, true)
-	MutationIcons.draw(_picture, _selected.id, middle, room.size.y * 0.27, color.lightened(0.25))
-	var glint: Color = Color(1.0, 1.0, 1.0, 0.06)
-	var from: float = room.size.x * 0.06
-	_picture.draw_colored_polygon(
-		PackedVector2Array(
-			[
-				Vector2(from, 4.0),
-				Vector2(from + 70.0, 4.0),
-				Vector2(from + 10.0, room.size.y - 4.0),
-				Vector2(from - 20.0, room.size.y - 4.0)
-			]
-		),
-		glint
-	)
+## A page that is still sealed shows what waits there and what opens it.
+func _show_sealed() -> void:
+	var color: Color = Palette.mycelium(_page)
+	var count: int = 0
+	for def: MutationDef in MutationDefs.all():
+		count += int(def.dish_required == _page)
+	_arm.text = tr("WEB_LOCKED_BADGE")
+	_arm.add_theme_color_override("font_color", color)
+	_title.text = tr("WEB_PAGE_%d" % _page)
+	_badge.visible = false
+	_description.text = tr("PROMISE_%d" % _page)
+	_level.text = ""
+	_effect.text = Counted.text("WEB_LOCKED_COUNT", count)
+	_cost.text = tr("WEB_LOCKED").format({"dish": _page})
+	if not Platform.entitlements.is_full_game():
+		_cost.text = tr("WEB_LOCKED_DEMO")
+	_cost.add_theme_color_override("font_color", Palette.TEXT)
+	_buy.visible = false
+	_grow.theme_type_variation = &"PrimaryButton"
+
+
+func _is_sealed() -> bool:
+	return _page > _top_dish()
 
 
 ## A fork says what the other side is, and a resting side offers the turn.

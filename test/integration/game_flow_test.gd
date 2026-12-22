@@ -337,10 +337,18 @@ func test_shoulder_buttons_change_the_dish_and_the_page_of_the_web() -> void:
 	assert_bool(web.node_for("anchor").visible).is_true()
 	assert_bool(web.node_for("vigor").visible).is_false()
 	await _action(runner, &"page_next", false)
+	# A sealed page can be looked at: it promises, but has nothing to buy.
+	await _action(runner, &"page_next")
+	assert_int(web.page()).is_equal(DishDefs.DISH_BLOOD)
+	var buy: Button = web.find_child("Buy", true, false)
+	assert_bool(buy.visible).is_false()
+	assert_bool(web.node_for("septa").visible).is_false()
+	web.show_page(DishDefs.DISH_LAB)
+	assert_bool(buy.visible).is_false()
+	await _action(runner, &"page_next", false)
 	await _action(runner, &"page_next")
 	assert_int(web.page()).is_equal(DishDefs.DISH_AGAR)
-	web.show_page(DishDefs.DISH_LAB)
-	assert_int(web.page()).is_equal(DishDefs.DISH_AGAR)
+	assert_bool(buy.visible).is_true()
 
 
 func test_the_web_turns_a_fork() -> void:

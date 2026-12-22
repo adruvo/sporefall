@@ -56,16 +56,22 @@ func _ready() -> void:
 	_line(column, _goal_text(), Palette.TEXT)
 	_biomass_value = _row(column, "SUMMARY_BIOMASS", "+0", "biomass")
 	_biomass_value.add_theme_color_override("font_color", Palette.nutrient())
+	if _result.time_bonus > 0:
+		var spare: Label = _row(column, "SUMMARY_SPARE", "+%d" % _result.time_bonus, "")
+		spare.add_theme_color_override("font_color", Palette.nutrient())
 	if _result.goal_reward > 0:
 		var reward: Label = _row(column, "SUMMARY_REWARD", "+%d" % _result.goal_reward, "")
 		reward.add_theme_color_override("font_color", Palette.nutrient())
+	if _result.feat_reward > 0:
+		var prize: Label = _row(column, "SUMMARY_FEATS", "+%d" % _result.feat_reward, "")
+		prize.add_theme_color_override("font_color", Palette.nutrient())
 	if _result.best_chain >= 3:
 		_row(column, "SUMMARY_CHAIN", "x%d" % _result.best_chain, "chain")
 	if _result.colonies_killed > 0:
 		_row(column, "SUMMARY_KILLS", str(_result.colonies_killed), "kills")
 	var missing: int = _missing_biomass()
 	if missing > 0:
-		_line(column, tr("SUMMARY_MISSING").format({"missing": missing}), Palette.TEXT_DIM)
+		_line(column, Counted.text("SUMMARY_MISSING", missing), Palette.TEXT_DIM)
 	column.add_child(HSeparator.new())
 	var buttons: HBoxContainer = HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 20)
@@ -136,13 +142,15 @@ func _line(parent: Control, text: String, color: Color) -> void:
 
 func _count_up() -> void:
 	if Juice.reduced_motion:
-		_set_biomass(float(_result.earned))
+		_set_biomass(float(_result.earned - _result.time_bonus))
 		_bar.value = _result.coverage
 		return
 	var tween: Tween = create_tween()
 	tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	tween.tween_interval(0.25)
-	tween.tween_method(_set_biomass, 0.0, float(_result.earned), 0.9).set_ease(Tween.EASE_OUT)
+	tween.tween_method(_set_biomass, 0.0, float(_result.earned - _result.time_bonus), 0.9).set_ease(
+		Tween.EASE_OUT
+	)
 	tween.parallel().tween_property(_bar, "value", _result.coverage, 0.9).set_ease(Tween.EASE_OUT)
 	tween.tween_callback(Audio.play_sfx.bind(&"buy"))
 

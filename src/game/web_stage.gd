@@ -9,6 +9,8 @@ const FLOW: float = 0.35
 var links: Array[WebLink] = []
 ## Pairs of nodes that exclude each other, two points each.
 var forks: PackedVector2Array = PackedVector2Array()
+## Places of the nodes on a page that is not open yet.
+var sealed: PackedVector2Array = PackedVector2Array()
 var page: int = 0
 var center: Vector2 = Vector2.ZERO
 var radius: float = 500.0
@@ -59,7 +61,31 @@ func _draw() -> void:
 		_hypha(links[index], index)
 	for index: int in range(0, forks.size() - 1, 2):
 		_fork_mark(forks[index], forks[index + 1])
+	if not sealed.is_empty():
+		_seal(life, glass)
+		return
 	_spore(life)
+
+
+## Shapes behind frosted glass: something is there, and it moves.
+func _seal(life: Color, glass: Color) -> void:
+	for index: int in sealed.size():
+		var at: Vector2 = sealed[index]
+		var breath: float = 1.0 + 0.08 * sin(_time * 1.3 + float(index) * 1.9)
+		draw_line(center, at, Color(life, 0.1), 16.0, true)
+		draw_line(center, at, Color(life, 0.16), 5.0, true)
+		for halo: int in 4:
+			var reach: float = unit * (0.5 - 0.1 * float(halo)) * breath
+			draw_circle(at, reach, Color(life, 0.07), true, -1.0, true)
+		draw_arc(at, unit * 0.34, 0.0, TAU, 48, Color(glass, 0.3), 2.5, true)
+	var size_px: float = minf(unit, 170.0) * 0.5
+	draw_circle(center, size_px * 1.25, Color(0.0, 0.0, 0.0, 0.5), true, -1.0, true)
+	draw_circle(center, size_px, life.darkened(0.72), true, -1.0, true)
+	draw_arc(center, size_px, 0.0, TAU, 64, life, 4.0, true)
+	var body: Rect2 = Rect2(center + Vector2(-0.36, -0.12) * size_px, Vector2(0.72, 0.56) * size_px)
+	draw_arc(center + Vector2(0.0, -0.14) * size_px, size_px * 0.24, PI, TAU, 24, life, 7.0, true)
+	draw_rect(body, life)
+	draw_circle(body.get_center(), size_px * 0.08, life.darkened(0.75), true, -1.0, true)
 
 
 ## A thread that is never quite straight. Food runs along the living ones.

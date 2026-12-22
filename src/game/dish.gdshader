@@ -32,11 +32,11 @@ uniform int lamp_count = 1;
 uniform vec3 shadows[4];
 uniform int shadow_count = 0;
 uniform float surge = 0.0;
+// 1 while the colony is led, 0 when the mat has fallen asleep and only creeps.
+uniform float awake = 1.0;
 uniform float takeover = 0.0;
 uniform float motion = 1.0;
 uniform float dim = 0.0;
-// 0 leaves out everything that is only decoration: condensation, caustics, fine streaks.
-uniform float quality = 1.0;
 // Cold room: heat coils as x, y, radius (all -1..1 of the dish) and heat 0..1.
 uniform float cold = 0.0;
 uniform vec4 coils[3];
@@ -120,20 +120,36 @@ void fragment() {
 	vec4 b = smooth_cells(state_b, uv);
 	vec2 ox = vec2(TEXEL * 1.1, 0.0);
 	vec2 oy = vec2(0.0, TEXEL * 1.1);
+	// The slopes of the relief. Simple graphics takes them with single taps against a plain
+	// middle: a little rougher, a third of the samples of the whole picture.
+#ifdef SIMPLE
+	vec3 ax = a.rgb + (texture(state_a, uv + ox * 1.5).rgb - texture(state_a, uv - ox * 1.5).rgb) * 0.34;
+	vec3 ay = a.rgb + (texture(state_a, uv + oy * 1.5).rgb - texture(state_a, uv - oy * 1.5).rgb) * 0.34;
+	vec4 bx = b + (texture(state_b, uv + ox * 1.5) - texture(state_b, uv - ox * 1.5)) * 0.34;
+	vec4 by = b + (texture(state_b, uv + oy * 1.5) - texture(state_b, uv - oy * 1.5)) * 0.34;
+	const int SPOKES = 4;
+	const int TAPS = 1;
+	const float STRIDE = 3.6;
+#else
 	vec3 ax = smooth_cells(state_a, uv + ox).rgb;
 	vec3 ay = smooth_cells(state_a, uv + oy).rgb;
 	vec4 bx = smooth_cells(state_b, uv + ox);
 	vec4 by = smooth_cells(state_b, uv + oy);
+	const int SPOKES = 8;
+	const int TAPS = 4;
+	const float STRIDE = 1.2;
+#endif
 
 	// Wide rings: light around everything alive, thickness of the mat, glow of the veins.
 	vec2 halo = vec2(0.0);
 	float vein_glow = 0.0;
-	for (int i = 0; i < 8; i++) {
-		float turn = float(i) * 0.7854 + 0.2;
+	const float WEIGHT = 8.0 / float(SPOKES);
+	for (int i = 0; i < SPOKES; i++) {
+		float turn = float(i) * TAU / float(SPOKES) + 0.2;
 		vec2 dir = vec2(cos(turn), sin(turn)) * TEXEL;
-		halo += texture(state_a, uv + dir * 3.5).rg * 0.075;
-		halo += texture(state_a, uv + dir.yx * 8.0).rg * 0.05;
-		vein_glow += texture(state_b, uv + dir * 2.2).a * 0.125;
+		halo += texture(state_a, uv + dir * 3.5).rg * 0.075 * WEIGHT;
+		halo += texture(state_a, uv + dir.yx * 8.0).rg * 0.05 * WEIGHT;
+		vein_glow += texture(state_b, uv + dir * 2.2).a * 0.125 * WEIGHT;
 	}
 
 	float solid = max(a.r, 0.04);
@@ -154,12 +170,10 @@ void fragment() {
 	);
 	vec2 along = normalize(vec2(around.x - around.y, around.z - around.w) + vec2(0.00001));
 	float fiber = 0.0;
-	int taps = quality > 0.5 ? 4 : 1;
-	float stride = quality > 0.5 ? 1.2 : 3.6;
-	for (int i = -taps; i <= taps; i++) {
-		fiber += texture(fiber_tex, (uv + along * TEXEL * float(i) * stride) * 5.0).r;
+	for (int i = -TAPS; i <= TAPS; i++) {
+		fiber += texture(fiber_tex, (uv + along * TEXEL * float(i) * STRIDE) * 5.0).r;
 	}
-	fiber = clamp((fiber / float(taps * 2 + 1) - 0.5) * 3.6 + 0.5, 0.0, 1.0);
+	fiber = clamp((fiber / float(TAPS * 2 + 1) - 0.5) * 3.6 + 0.5, 0.0, 1.0);
 
 	// The gel: light falls in from the upper left, sinks into it and gathers again at the
 	// far wall. Two depths of the same grain slide against each other, which gives it a
@@ -299,6 +313,9 @@ void fragment() {
 	float sick = marked * virus * (1.0 - takeover);
 	float boil = 0.5 + 0.5 * sin(noise_c * 11.0 + noise_a.g * 7.0 - t * 4.0);
 	myc = mix(myc, col_sick * (0.12 + 0.95 * boil * boil), sick * 0.92);
+	// A sleeping mat loses its light and its color.
+	float dull = (1.0 - awake) * (1.0 - takeover);
+	myc = mix(myc, vec3(dot(myc, vec3(0.3, 0.5, 0.2))), dull * 0.45) * (1.0 - 0.38 * dull);
 	col = mix(col, myc, body);
 
 	// A bright living rim where the colony is still growing.
@@ -308,8 +325,8 @@ void fragment() {
 	// Scars: dry amber craters where nutrients were eaten.
 	float scar_rim = smoothstep(0.5, 0.75, a.a);
 	float scar = smoothstep(0.12, 0.3, a.a);
-	col = mix(col, col * vec3(0.5, 0.42, 0.4), scar * (1.0 - scar_rim) * 0.75);
-	col += col_sap * vec3(0.5, 0.36, 0.22) * scar_rim * (0.28 + 0.3 * fiber);
+	col = mix(col, col * vec3(0.5, 0.42, 0.4), scar * (1.0 - scar_rim) * 0.45);
+	col += col_sap * vec3(0.5, 0.36, 0.22) * scar_rim * (0.1 + 0.14 * fiber);
 
 	// Ice: a pale slab with facets, lit edges and the colony frozen in below.
 	if (cold > 0.0) {
@@ -385,7 +402,8 @@ void fragment() {
 	out_col += col_rim * shine * 0.1 * inside;
 
 	// Breath on the cool side of the glass: droplets that catch the light.
-	if (quality > 0.5) {
+#ifndef SIMPLE
+	{
 		float zone = smoothstep(0.7, 0.93, r) * smoothstep(0.42, 0.62, noise_a.r + 0.16 * away);
 		zone = max(zone, step(0.001, cold) * smoothstep(0.62, 0.9, r) * 0.9);
 		for (int i = 0; i < 2; i++) {
@@ -400,6 +418,7 @@ void fragment() {
 			out_col += col_rim * drop * zone * inside * (glint * 0.5 + rest * 0.1);
 		}
 	}
+#endif
 
 	// The last dish breaks: cracks run in from the rim, light comes through.
 	if (crack > 0.0) {

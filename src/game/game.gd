@@ -223,6 +223,7 @@ func _new_run() -> void:
 	_sim = DishSim.new(DishDefs.spec(_dish, tier), params, SimRng.new(seed_value))
 	_was_consumed_before = SaveProfile.dish_consumed(Save.data, _dish)
 	_view.sim = _sim
+	_backdrop.sim = _sim
 	_view.dimmed = 0.0
 	_view.scale = Vector2.ONE
 	_clear_stage()
@@ -234,7 +235,13 @@ func _new_run() -> void:
 	var best: float = SaveProfile.dish_best(Save.data, _dish)
 	_view.overlay.best = best
 	_goal = DishGoals.next_after(best)
-	_hud.set_run_info(_dish, SaveProfile.runs(Save.data) + 1, _goal, _max_dish() > 0)
+	_hud.set_run_info(
+		_dish,
+		SaveProfile.runs(Save.data) + 1,
+		_goal,
+		_max_dish() > 0,
+		SaveProfile.dish_feats(Save.data, _dish)
+	)
 	_hud.set_dish_steps(_dish > 0, _dish < _max_dish())
 	_show_lessons()
 	_hud.set_ready_mode(true)

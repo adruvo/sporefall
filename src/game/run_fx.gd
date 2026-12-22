@@ -9,6 +9,7 @@ const QUIET_MSEC: int = 70
 const SURGE_QUIET_MSEC: int = 700
 ## The word itself only now and then, it covers the dish.
 const SURGE_WORD_MSEC: int = 9000
+const SEVER_WORD_MSEC: int = 3000
 
 var _overlay: DishOverlay
 var _shake: ScreenShake
@@ -50,7 +51,7 @@ func _show(events: SimEvents, index: int) -> void:
 			var color: Color = Palette.nutrient()
 			_overlay.add_ring(at, second.y * 4.5, color, 0.55)
 			_overlay.add_sparks(at, 10 + mini(chain, 10) * 2, color, 24.0)
-			_overlay.add_text(at, "+%d" % roundi(value), color, 26 + mini(chain, 8) * 3)
+			_overlay.add_gain(at, roundi(value), 26 + mini(chain, 8) * 3)
 			_shake.add_trauma(0.12 + 0.03 * float(mini(chain, 8)))
 			if second.y >= DishLayout.CRYSTAL_RADIUS:
 				HitStop.trigger(_tree, 0.05)
@@ -60,7 +61,7 @@ func _show(events: SimEvents, index: int) -> void:
 			_overlay.add_ring(at, 34.0, Palette.rival(), 0.9)
 			_overlay.add_ring(at, 20.0, Color.WHITE, 0.6)
 			_overlay.add_sparks(at, 70, Palette.rival(), 40.0)
-			_overlay.add_text(at, "+%d" % roundi(value), Palette.nutrient(), 44)
+			_overlay.add_gain(at, roundi(value), 44)
 			_shake.add_trauma(0.75)
 			HitStop.trigger(_tree, 0.08)
 			Audio.play_sfx(&"colony", 0.06)
@@ -143,7 +144,7 @@ func _show_hazard(events: SimEvents, index: int) -> void:
 		SimEvents.Kind.SWIMMER_DEAD:
 			_overlay.add_sparks(at, 26, Palette.rival(), 34.0)
 			_overlay.add_ring(at, 9.0, Color.WHITE, 0.35)
-			_overlay.add_text(at, "+%d" % roundi(value), Palette.nutrient(), 28)
+			_overlay.add_gain(at, roundi(value), 28)
 			_shake.add_trauma(0.18)
 			_play_limited(&"squish")
 		SimEvents.Kind.NEEDLE:
@@ -175,6 +176,37 @@ func _show_hazard(events: SimEvents, index: int) -> void:
 			_overlay.add_sparks(at, 34, Palette.SPORE, 34.0)
 			_shake.add_trauma(0.4)
 			Audio.play_sfx(&"stamp", 0.1)
+		_:
+			_show_strain(events, index)
+
+
+## The pipette of the lab and the strains it drops.
+func _show_strain(events: SimEvents, index: int) -> void:
+	var at: Vector2 = events.position_at(index)
+	var value: float = events.value_at(index)
+	match events.kind_at(index):
+		SimEvents.Kind.STRAIN_MARK:
+			_overlay.add_ring(at, 18.0, Palette.rival(), 0.7)
+			Audio.play_sfx(&"warning")
+		SimEvents.Kind.STRAIN_LAND:
+			_overlay.add_ring(at, 22.0, Palette.rival(), 0.7)
+			_overlay.add_sparks(at, 50, Palette.rival(), 44.0)
+			_shake.add_trauma(0.6)
+			Audio.play_sfx(&"outbreak")
+		SimEvents.Kind.CAUGHT:
+			_word(at, "FX_CAUGHT", Palette.SPORE)
+			_overlay.add_gain(at + Vector2(0.0, 8.0), roundi(value), 34)
+			_overlay.add_ring(at, 24.0, Palette.SPORE, 0.6)
+			_overlay.add_sparks(at, 40, Palette.SPORE, 40.0)
+			_shake.add_trauma(0.4)
+			HitStop.trigger(_tree, 0.06)
+			Audio.play_sfx(&"stamp", 0.1)
+		SimEvents.Kind.SEVER:
+			_overlay.add_sparks(at, 10 + mini(int(value / 6.0), 40), Palette.rival(), 34.0)
+			_shake.add_trauma(0.15 + minf(value * 0.001, 0.3))
+			_play_limited(&"squish")
+			if value > 90.0 and _is_due(&"sever_word", SEVER_WORD_MSEC):
+				_word(at, "FX_SEVER", Palette.rival().lightened(0.5))
 
 
 ## A cut through old veins pays off: say it, flash it, let the sap run.

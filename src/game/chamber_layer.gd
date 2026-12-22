@@ -21,7 +21,8 @@ func _process(delta: float) -> void:
 		visible = view.sim.chamber.is_active()
 	if visible:
 		_time += 0.0 if Juice.reduced_motion else delta
-		queue_redraw()
+		if view.fresh:
+			queue_redraw()
 
 
 func _draw() -> void:

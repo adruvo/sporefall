@@ -7,6 +7,13 @@ enum Pointer { HIDDEN, IDLE, DROP, DROP_BLOCKED, STEER, CUT, BURST }
 
 const MAX_SPARKS: int = 420
 const TEXT_SECONDS: float = 1.1
+## Sparks and rings move this often, on a screen of 144 Hz too. With simple graphics they
+## keep to the ticks of the run.
+const FRAME_SECONDS: float = 1.0 / 62.0
+const GAIN_REACH: float = 26.0
+const GAIN_SECONDS: float = 0.7
+## Room that one floating word takes, in grid cells.
+const TEXT_ROOM: Vector2 = Vector2(20.0, 8.0)
 const TRAIL_SECONDS: float = 0.35
 const BEAD_SECONDS: float = 0.55
 
@@ -24,6 +31,7 @@ var marker: Vector2 = Vector2.ZERO
 var marker_cut: PackedVector2Array = PackedVector2Array()
 
 var _marker_radius: float = 0.0
+var _wait: float = 0.0
 var _time: float = 0.0
 var _glow: GradientTexture2D
 var _font: Font
@@ -42,6 +50,8 @@ var _text_at: PackedVector2Array = PackedVector2Array()
 var _text_age: PackedFloat32Array = PackedFloat32Array()
 var _text_size: PackedInt32Array = PackedInt32Array()
 var _text_color: PackedColorArray = PackedColorArray()
+## Biomass in the number, 0 for words.
+var _text_gain: PackedInt32Array = PackedInt32Array()
 var _trail: PackedVector2Array = PackedVector2Array()
 var _trail_age: PackedFloat32Array = PackedFloat32Array()
 var _zap_from: PackedVector2Array = PackedVector2Array()
@@ -91,6 +101,7 @@ func reset() -> void:
 	_text_age.clear()
 	_text_size.clear()
 	_text_color.clear()
+	_text_gain.clear()
 	_trail.clear()
 	_trail_age.clear()
 	_zap_from.clear()
@@ -112,7 +123,7 @@ func add_ring(grid_point: Vector2, size_cells: float, color: Color, seconds: flo
 
 ## Burst of sparks flying out of a grid position. speed in cells per second.
 func add_sparks(grid_point: Vector2, count: int, color: Color, speed: float = 22.0) -> void:
-	var wanted: int = count / 3 if Juice.reduced_motion else count
+	var wanted: int = count / 3 if Juice.reduced_motion or Juice.simple_effects else count
 	for index: int in wanted:
 		if _spark_at.size() >= MAX_SPARKS:
 			return
@@ -124,13 +135,40 @@ func add_sparks(grid_point: Vector2, count: int, color: Color, speed: float = 22
 		_spark_color.append(color)
 
 
+## A word and a number at one spot stand above each other, not on top of each other.
+func _free_spot(wanted: Vector2) -> Vector2:
+	var spot: Vector2 = wanted
+	for index: int in _text_at.size():
+		var apart: Vector2 = (_text_at[index] - spot).abs()
+		if _text_age[index] < GAIN_SECONDS and apart.x < TEXT_ROOM.x and apart.y < TEXT_ROOM.y:
+			spot.y = _text_at[index].y - TEXT_ROOM.y
+	return spot
+
+
 ## Number or word that floats up from a grid position.
 func add_text(grid_point: Vector2, text: String, color: Color, font_size: int = 30) -> void:
+	_text_at.append(_free_spot(grid_point))
 	_text.append(text)
-	_text_at.append(grid_point)
 	_text_age.append(0.0)
 	_text_size.append(font_size)
 	_text_color.append(color)
+	_text_gain.append(0)
+
+
+## Biomass that was gained at a spot. Gains close together count up in one number, twenty
+## bites in a second are not twenty numbers.
+func add_gain(grid_point: Vector2, amount: int, font_size: int) -> void:
+	for index: int in range(_text.size() - 1, -1, -1):
+		var near: bool = _text_at[index].distance_to(grid_point) < GAIN_REACH
+		if _text_gain[index] <= 0 or _text_age[index] > GAIN_SECONDS or not near:
+			continue
+		_text_gain[index] += amount
+		_text[index] = "+%d" % _text_gain[index]
+		_text_size[index] = mini(maxi(_text_size[index], font_size) + 1, 50)
+		_text_age[index] = minf(_text_age[index], 0.12)
+		return
+	add_text(grid_point, "+%d" % amount, Palette.nutrient(), font_size)
+	_text_gain[_text_gain.size() - 1] = amount
 
 
 ## One more point of the blade trail while the player prunes.
@@ -192,7 +230,11 @@ func _process(delta: float) -> void:
 		_spark_at[index] += _spark_speed[index] * delta
 		_spark_speed[index] *= 1.0 - minf(delta * 2.5, 1.0)
 	_drop_old()
-	queue_redraw()
+	_wait += delta
+	var due: bool = view == null or view.fresh
+	if due or (not Juice.simple_effects and _wait >= FRAME_SECONDS):
+		_wait = 0.0
+		queue_redraw()
 
 
 func _age(ages: PackedFloat32Array, delta: float) -> void:
@@ -222,6 +264,7 @@ func _drop_old() -> void:
 			_text_age.remove_at(index)
 			_text_size.remove_at(index)
 			_text_color.remove_at(index)
+			_text_gain.remove_at(index)
 	while not _trail.is_empty() and _trail_age[0] >= TRAIL_SECONDS:
 		_trail.remove_at(0)
 		_trail_age.remove_at(0)
@@ -325,7 +368,7 @@ func _draw_cores(sim: DishSim, cell: float) -> void:
 	if sim.consumed and view.takeover > 0.3:
 		return
 	for colony: int in range(1, sim.threats.colony_count() + 1):
-		if not sim.threats.is_colony_alive(colony):
+		if not sim.threats.is_colony_alive(colony) or sim.threats.is_strain(colony):
 			continue
 		var at: Vector2 = view.grid_to_local(sim.threats.core_position(colony))
 		var beat: float = 0.0 if Juice.reduced_motion else sin(_time * 4.0 + float(colony))

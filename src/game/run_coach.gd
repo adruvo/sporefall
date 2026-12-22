@@ -6,12 +6,14 @@ extends RefCounted
 const STEER_SECONDS: float = 1.2
 const LOOK_TICKS: int = 15
 const BURST_FROM_TICK: int = 150
+const ASLEEP_TICKS: int = 45
 
 var _overlay: DishOverlay
 ## Looks for good spots with the eyes of the bot; its own randomness never touches the run.
 var _scout: BotPlayer = BotPlayer.new(SimRng.new(7))
 var _steered: float = 0.0
 var _looked_at: int = -LOOK_TICKS
+var _asleep_until: int = 0
 
 
 func _init(overlay: DishOverlay) -> void:
@@ -20,6 +22,7 @@ func _init(overlay: DishOverlay) -> void:
 
 func start_run() -> void:
 	_steered = 0.0
+	_asleep_until = 0
 	_looked_at = -LOOK_TICKS
 	_overlay.clear_marker()
 
@@ -41,9 +44,27 @@ func update(sim: DishSim, data: Dictionary, delta: float) -> String:
 	if not SaveProfile.hint_seen(data, "did_prune"):
 		return _teach(sim, "HINT_PRUNE")
 	_overlay.clear_marker()
+	var urgent: String = _teach_strain(sim, data)
+	if not urgent.is_empty():
+		return urgent
 	if sim.threats.colonies_alive > 0 and not SaveProfile.hint_seen(data, "did_kill"):
 		return "HINT_RIVAL"
 	return _teach_dish(sim, data)
+
+
+## A strain comes before everything else, and a mat that fell asleep is told about once a run.
+func _teach_strain(sim: DishSim, data: Dictionary) -> String:
+	var drops: StrainDrops = sim.hazards.drops
+	if drops.caught > 0:
+		SaveProfile.mark_hint(data, "did_catch")
+	if drops.is_marked() and not SaveProfile.hint_seen(data, "did_catch"):
+		_overlay.mark_spot(drops.mark_at, sim.params.burst_radius)
+		return "HINT_STRAIN_MARK"
+	if sim.threats.strains_alive > 0:
+		return "HINT_STRAIN"
+	if sim.drive.is_held_back:
+		_asleep_until = sim.ticks + ASLEEP_TICKS
+	return "HINT_ASLEEP" if sim.ticks < _asleep_until else ""
 
 
 ## The later dishes bring one new thing to do each. The word comes when it is needed.
