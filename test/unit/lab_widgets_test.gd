@@ -29,6 +29,28 @@ func test_props_stand_around_the_dish_they_were_given() -> void:
 	assert_vector(props.dish_at).is_equal(Vector2(900.0, 500.0))
 
 
+func test_the_instruments_have_solid_bodies_and_glass_in_front() -> void:
+	for dish: int in DishDefs.DISH_COUNT:
+		var bodies: LabSolids = _solids(dish, false)
+		var glass: LabSolids = _solids(dish, true)
+		var note: String = "dish %d" % (dish + 1)
+		assert_int(bodies.get_child_count()).override_failure_message(note).is_greater(8)
+		# The glass is drawn in every frame, the bodies only once.
+		assert_int(glass.get_child_count()).override_failure_message(note).is_less(
+			bodies.get_child_count()
+		)
+		for part: Node in bodies.get_children():
+			assert_int((part as Control).mouse_filter).is_equal(Control.MOUSE_FILTER_IGNORE)
+
+
+func _solids(dish: int, front: bool) -> LabSolids:
+	var solids: LabSolids = auto_free(LabSolids.new())
+	solids.size = Vector2(1920.0, 1080.0)
+	solids.front = front
+	solids.show_for(dish, Vector2(960.0, 540.0), 480.0)
+	return solids
+
+
 func test_every_mutation_has_its_own_drawing() -> void:
 	var seen: Dictionary[String, String] = {}
 	for def: MutationDef in MutationDefs.all():

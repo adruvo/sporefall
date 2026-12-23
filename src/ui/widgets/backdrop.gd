@@ -41,7 +41,9 @@ var _painted_glow: float = -1.0
 var _bench: ColorRect
 var _material: ShaderMaterial
 var _props: LabProps
+var _solids: LabSolids
 var _machines: LabMachines
+var _front: LabSolids
 var _air: Control
 var _dish_at: Vector2 = Vector2.ZERO
 var _dish_radius: float = 0.0
@@ -58,6 +60,11 @@ func _ready() -> void:
 	_bench.material = _material
 	_props = LabProps.new()
 	_props.bare = bare
+	_solids = LabSolids.new()
+	_solids.bare = bare
+	_front = LabSolids.new()
+	_front.bare = bare
+	_front.front = true
 	_machines = LabMachines.new()
 	_machines.bare = bare
 	_machines.sim = sim
@@ -74,10 +81,11 @@ func _ready() -> void:
 	_picture.texture = _canvas.get_texture()
 	# The things on the bench are the longest drawing of a new screen, they get its second frame.
 	_props.hide()
-	for layer: Control in [_bench, _props]:
+	_solids.hide()
+	for layer: Control in [_bench, _props, _solids]:
 		layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_canvas.add_child(layer)
-	for layer: Control in [_picture, _machines, _air]:
+	for layer: Control in [_picture, _machines, _front, _air]:
 		layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		add_child(layer)
@@ -110,6 +118,7 @@ func place_dish(at: Vector2, radius: float) -> void:
 func _process(delta: float) -> void:
 	if not _props.visible:
 		_props.show()
+		_solids.show()
 		_paint()
 	var step: float = GLOW_STEP_SIMPLE if Juice.simple_effects else GLOW_STEP
 	if absf(glow - _painted_glow) > step:
@@ -132,6 +141,7 @@ func _apply() -> void:
 	_canvas.size_2d_override = Vector2i(size.max(Vector2(2.0, 2.0)))
 	_bench.size = size
 	_props.size = size
+	_solids.size = size
 	var at: Vector2 = _dish_at if _dish_radius > 0.0 else size * 0.5
 	var radius: float = _dish_radius if _dish_radius > 0.0 else size.y * 0.45
 	_material.set_shader_parameter("style", dish)
@@ -143,7 +153,9 @@ func _apply() -> void:
 	_material.set_shader_parameter("col_light", Palette.light(dish))
 	_material.set_shader_parameter("col_glow", Palette.mycelium(dish))
 	_props.show_for(dish, at, radius)
+	_solids.show_for(dish, at, radius)
 	_machines.show_for(dish, at, radius)
+	_front.show_for(dish, at, radius)
 	_paint()
 
 

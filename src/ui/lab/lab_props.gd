@@ -3,7 +3,7 @@ extends Control
 ## The things that lie on the bench of a dish and never move, painted once per dish and
 ## size: the notebook by the window, goggles in the lamp room, the frosted pipe of the cold
 ## room, hoses, a tray of steel and what is left of the last lab. Instruments that work are
-## in LabMachines. Everything stays darker than the dish.
+## in LabMachines, everything with a body is in LabSolids. All of it stays darker than the dish.
 
 const STEEL: Color = Color("7d9197")
 const SHADOW: Color = Color(0.0, 0.0, 0.0, 0.42)
@@ -15,7 +15,6 @@ var dish_radius: float = 480.0
 ## The menu keeps its left side free for the buttons.
 var bare: bool = false
 
-var _glass: Color
 var _life: Color
 
 
@@ -40,7 +39,6 @@ static func spot(side: int, room: Vector2, at: Vector2, radius: float) -> Vector
 
 
 func _draw() -> void:
-	_glass = Palette.glass(dish)
 	_life = Palette.mycelium(dish)
 	match dish:
 		DishDefs.DISH_AGAR:
@@ -58,8 +56,6 @@ func _draw() -> void:
 
 
 func _school_bench() -> void:
-	_stack_of_dishes(Vector2(size.x - 40.0, size.y + 10.0), 190.0)
-	_small_dish(Vector2(size.x * 0.5 - dish_radius - 190.0, -80.0), 170.0, 5)
 	if bare:
 		return
 	_notebook(Vector2(-30.0, size.y - 190.0), -0.16)
@@ -108,29 +104,7 @@ func _pencil(from: Vector2, to: Vector2) -> void:
 	draw_line(from - along * 18.0, from - along * 30.0, Color("20242a"), 4.0, true)
 
 
-func _stack_of_dishes(at: Vector2, radius: float) -> void:
-	for level: int in 3:
-		var lift: Vector2 = Vector2(-9.0, -13.0) * float(level)
-		_small_dish(at + lift, radius, 8 + level)
-
-
-func _small_dish(at: Vector2, radius: float, seed_value: int) -> void:
-	draw_circle(at + DROP * 1.4, radius * 1.02, SHADOW, true, -1.0, true)
-	draw_circle(at, radius, Palette.agar(dish).darkened(0.25), true, -1.0, true)
-	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = seed_value
-	for colony_index: int in 7:
-		var out: Vector2 = Vector2.RIGHT.rotated(rng.randf_range(0.0, TAU))
-		var from: Vector2 = at + out * radius * rng.randf_range(0.1, 0.65)
-		var colony: float = radius * rng.randf_range(0.05, 0.16)
-		draw_circle(from, colony, _life.darkened(0.62), true, -1.0, true)
-		draw_circle(from, colony * 0.55, _life.darkened(0.5), true, -1.0, true)
-	draw_arc(at, radius, 0.0, TAU, 80, _glass.darkened(0.66), 9.0, true)
-	draw_arc(at, radius + 2.0, PI * 1.05, PI * 1.6, 40, Color(_glass, 0.5), 3.0, true)
-	draw_arc(at, radius * 0.9, PI * 1.15, PI * 1.45, 24, Color(_glass, 0.12), 10.0, true)
-
-
-## Goggles hang over the corner, and a coil of black cable feeds the tubes.
+## A coil of black cable feeds the tubes.
 func _lamp_room() -> void:
 	for side: float in [-1.0, 1.0]:
 		var at: Vector2 = dish_at + Vector2(side * (dish_radius + 74.0), 0.0)
@@ -142,17 +116,6 @@ func _lamp_room() -> void:
 			],
 			Color("2a2440")
 		)
-	if bare:
-		return
-	var goggles: Vector2 = Vector2(150.0, size.y - 60.0)
-	for eye: float in [-1.0, 1.0]:
-		var at: Vector2 = goggles + Vector2(eye * 78.0, -14.0 * eye)
-		draw_circle(at + DROP, 66.0, SHADOW, true, -1.0, true)
-		draw_circle(at, 66.0, Color("15121f"), true, -1.0, true)
-		draw_circle(at, 51.0, Color("5a2a08"), true, -1.0, true)
-		draw_circle(at + Vector2(8.0, 9.0), 38.0, Color("a5560f"), true, -1.0, true)
-		draw_arc(at, 44.0, PI * 1.05, PI * 1.5, 18, Color(1.0, 0.85, 0.6, 0.75), 5.0, true)
-	draw_line(goggles - Vector2(14.0, -4.0), goggles + Vector2(14.0, -4.0), Color("15121f"), 20.0)
 
 
 ## A frosted copper pipe winds round the dish and out of the picture.
@@ -208,14 +171,6 @@ func _reactor_floor() -> void:
 			],
 			Color("a8341e")
 		)
-	for bolt: Vector2 in [
-		Vector2(30.0, size.y - 30.0),
-		Vector2(size.x - 30.0, size.y - 30.0),
-		Vector2(size.x - 30.0, 30.0)
-	]:
-		draw_circle(bolt + Vector2(3.0, 6.0), 19.0, SHADOW, true, -1.0, true)
-		draw_circle(bolt, 18.0, Color("5e4a32"), true, -1.0, true)
-		draw_arc(bolt, 16.0, PI, PI * 1.6, 12, Color("c8a878"), 3.0, true)
 
 
 func _hose(points: PackedVector2Array, color: Color) -> void:
@@ -226,14 +181,8 @@ func _hose(points: PackedVector2Array, color: Color) -> void:
 	draw_polyline(_moved(line, Vector2(-3.0, -7.0)), Color(1.0, 0.95, 0.85, 0.3), 3.0, true)
 
 
-## Steel on red cloth: scalpels, forceps and a bowl.
+## Steel on red cloth.
 func _theatre() -> void:
-	var bowl: Vector2 = Vector2(size.x - 20.0, size.y + 10.0)
-	draw_circle(bowl + DROP * 1.5, 150.0, SHADOW, true, -1.0, true)
-	draw_circle(bowl, 150.0, STEEL.darkened(0.45), true, -1.0, true)
-	draw_circle(bowl, 132.0, STEEL.darkened(0.7), true, -1.0, true)
-	draw_circle(bowl + Vector2(6.0, 8.0), 104.0, Color("4e0711"), true, -1.0, true)
-	draw_arc(bowl, 141.0, PI, PI * 1.5, 40, STEEL.lightened(0.35), 5.0, true)
 	if bare:
 		return
 	for blade: int in 3:
@@ -252,7 +201,6 @@ func _theatre() -> void:
 
 ## Papers, a fallen tube and threads of growth over all of it.
 func _lost_lab() -> void:
-	_small_dish(Vector2(size.x + 20.0, size.y + 20.0), 180.0, 8)
 	if not bare:
 		for sheet: int in 3:
 			draw_set_transform(

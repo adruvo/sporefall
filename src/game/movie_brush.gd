@@ -34,8 +34,13 @@ func _unit() -> float:
 
 
 func _disc(at: Vector2, radius: float, color: Color) -> void:
-	if radius > 0.3:
-		draw_circle(at, radius, color, true, -1.0, true)
+	if radius <= 0.3:
+		return
+	draw_circle(at, radius, color, true, -1.0, true)
+	# A little light in the upper left makes a ball of it.
+	if radius > 4.0 and color.a > 0.9:
+		var up: Vector2 = Vector2(-0.3, -0.36) * radius
+		draw_circle(at + up, radius * 0.42, Color(color.lightened(0.45), 0.45), true, -1.0, true)
 
 
 func _halo(at: Vector2, radius: float, color: Color) -> void:
@@ -63,21 +68,37 @@ func _thread(
 	return head
 
 
-## A round patch of mat with a frayed edge.
+## A round patch of mat with a frayed edge: it lies on the gel, the light of the lab falls on its
+## upper left, and its veins fork.
 func _mat(at: Vector2, radius: float, color: Color = Color.TRANSPARENT) -> void:
 	if radius < 1.0:
 		return
 	var tint: Color = _life if color.a == 0.0 else color
 	var edge: PackedVector2Array = PackedVector2Array()
-	for step: int in 28:
-		var angle: float = TAU * float(step) / 28.0
-		var fray: float = 1.0 + 0.1 * sin(angle * 5.0 + at.x) + 0.06 * sin(angle * 11.0)
-		edge.append(at + Vector2.RIGHT.rotated(angle) * radius * fray)
-	draw_colored_polygon(edge, tint.darkened(0.45))
+	var under: PackedVector2Array = PackedVector2Array()
+	var shades: PackedColorArray = PackedColorArray()
+	var fall: Vector2 = Vector2(0.06, 0.12) * radius
+	for step: int in 36:
+		var out: Vector2 = Vector2.RIGHT.rotated(TAU * float(step) / 36.0)
+		var angle: float = out.angle()
+		var fray: float = 1.0 + 0.09 * sin(angle * 5.0 + at.x) + 0.05 * sin(angle * 13.0 + at.y)
+		edge.append(at + out * radius * fray)
+		under.append(at + out * radius * fray * 1.05 + fall)
+		var light: float = 0.5 + 0.5 * out.dot(Vector2(-0.6, -0.8))
+		shades.append(tint.darkened(lerpf(0.72, 0.4, light)))
+	draw_colored_polygon(under, Color(0.0, 0.0, 0.0, 0.35))
+	draw_polygon(edge, shades)
+	draw_circle(at, radius * 0.55, Color(tint, 0.14), true, -1.0, true)
 	for vein: int in 6:
-		var out: Vector2 = Vector2.RIGHT.rotated(TAU * float(vein) / 6.0 + 0.4)
-		draw_line(at, at + out * radius * 0.8, tint.darkened(0.1), maxf(radius * 0.09, 1.5), true)
-	draw_polyline(edge + PackedVector2Array([edge[0]]), tint, 2.5, true)
+		var way: float = TAU * float(vein) / 6.0 + 0.4 + 0.25 * sin(float(vein) * 2.7)
+		var knee: Vector2 = at + Vector2.RIGHT.rotated(way) * radius * 0.45
+		var thick: float = maxf(radius * 0.07, 1.2)
+		var glow: Color = tint.lightened(0.3)
+		draw_line(at, knee, glow, thick, true)
+		for turn: float in [-0.42, 0.38]:
+			var end: Vector2 = knee + Vector2.RIGHT.rotated(way + turn) * radius * 0.42
+			draw_line(knee, end, Color(glow, 0.7), thick * 0.6, true)
+	draw_polyline(edge + PackedVector2Array([edge[0]]), Color(tint.lightened(0.15), 0.8), 1.6, true)
 
 
 func _food(at: Vector2, share: float = 1.0) -> void:

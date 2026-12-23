@@ -4,6 +4,10 @@ extends Control
 ## a scale on its rim, the spore in the middle and the hyphae between the nodes.
 
 const FLOW: float = 0.35
+const LENS: Shader = preload("res://src/game/lens.gdshader")
+const RIM: float = 26.0
+## Room around the rim for its shadow.
+const MARGIN: float = 60.0
 
 ## Lines to draw: from, to, color, alive.
 var links: Array[WebLink] = []
@@ -18,6 +22,10 @@ var radius: float = 500.0
 var unit: float = 118.0
 
 var _time: float = 0.0
+var _bead: ColorRect
+var _bead_glass: ShaderMaterial
+var _lens: ColorRect
+var _glass: ShaderMaterial
 
 
 class WebLink:
@@ -32,6 +40,52 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
+func _ready() -> void:
+	_glass = ShaderMaterial.new()
+	_glass.shader = LENS
+	_glass.set_shader_parameter("grain_tex", Grain.pattern(0.03, 4))
+	_glass.set_shader_parameter("rim", RIM)
+	_lens = ColorRect.new()
+	_lens.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lens.show_behind_parent = true
+	_lens.material = _glass
+	add_child(_lens)
+	_bead_glass = ShaderMaterial.new()
+	_bead_glass.shader = MutationNode.BEAD
+	_bead_glass.set_shader_parameter("grain_tex", Grain.pattern(0.03, 4))
+	_bead_glass.set_shader_parameter("ring", 0.8)
+	_bead = ColorRect.new()
+	_bead.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bead.show_behind_parent = true
+	_bead.material = _bead_glass
+	add_child(_bead)
+
+
+## The colony in the middle of its page, or the lock of a sealed one.
+func _set_bead(size_px: float, glow: float) -> void:
+	var reach: float = size_px * MutationNode.BEAD_ROOM
+	_bead.position = center - Vector2(reach, reach)
+	_bead.size = Vector2(reach, reach) * 2.0
+	_bead_glass.set_shader_parameter("radius", size_px)
+	_bead_glass.set_shader_parameter("reach", reach)
+	_bead_glass.set_shader_parameter("tint", Palette.mycelium(page))
+	_bead_glass.set_shader_parameter("glow", glow)
+
+
+## Puts the eyepiece where the web wants it.
+func _set_lens() -> void:
+	var reach: float = radius + RIM + MARGIN
+	_lens.position = center - Vector2(reach, reach)
+	_lens.size = Vector2(reach, reach) * 2.0
+	_glass.set_shader_parameter("radius", radius)
+	_glass.set_shader_parameter("reach", reach)
+	_glass.set_shader_parameter("agar", Palette.agar(page))
+	_glass.set_shader_parameter("life", Palette.mycelium(page))
+	_glass.set_shader_parameter("light", Palette.light(page).lerp(Color.WHITE, 0.4))
+	_glass.set_shader_parameter("metal", Palette.glass(page).lerp(Color("6f7a7a"), 0.7))
+	_glass.set_shader_parameter("phase", _time)
+
+
 func _process(delta: float) -> void:
 	if Juice.reduced_motion:
 		return
@@ -42,13 +96,7 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var life: Color = Palette.mycelium(page)
 	var glass: Color = Palette.glass(page)
-	draw_circle(center + Vector2(8.0, 16.0), radius + 26.0, Color(0, 0, 0, 0.45), true, -1.0, true)
-	draw_circle(center, radius + 22.0, Color("0c1719"), true, -1.0, true)
-	draw_arc(center, radius + 20.0, PI * 1.02, PI * 1.72, 80, Color(glass, 0.35), 2.5, true)
-	draw_circle(center, radius, Palette.agar(page).darkened(0.35), true, -1.0, true)
-	for ring: int in 6:
-		var reach: float = radius * (1.0 - float(ring) * 0.15)
-		draw_circle(center, reach, Color(life, 0.011), true, -1.0, true)
+	_set_lens()
 	for tick: int in 120:
 		var out: Vector2 = Vector2.RIGHT.rotated(TAU * float(tick) / 120.0)
 		var long: float = 20.0 if tick % 10 == 0 else 10.0
@@ -56,7 +104,6 @@ func _draw() -> void:
 		draw_line(
 			center + out * (radius - 4.0), center + out * (radius - 4.0 - long), ink, 1.5, true
 		)
-	draw_arc(center, radius, 0.0, TAU, 128, Color(glass, 0.24), 3.0, true)
 	for index: int in links.size():
 		_hypha(links[index], index)
 	for index: int in range(0, forks.size() - 1, 2):
@@ -79,9 +126,7 @@ func _seal(life: Color, glass: Color) -> void:
 			draw_circle(at, reach, Color(life, 0.07), true, -1.0, true)
 		draw_arc(at, unit * 0.34, 0.0, TAU, 48, Color(glass, 0.3), 2.5, true)
 	var size_px: float = minf(unit, 170.0) * 0.5
-	draw_circle(center, size_px * 1.25, Color(0.0, 0.0, 0.0, 0.5), true, -1.0, true)
-	draw_circle(center, size_px, life.darkened(0.72), true, -1.0, true)
-	draw_arc(center, size_px, 0.0, TAU, 64, life, 4.0, true)
+	_set_bead(size_px, 0.15)
 	var body: Rect2 = Rect2(center + Vector2(-0.36, -0.12) * size_px, Vector2(0.72, 0.56) * size_px)
 	draw_arc(center + Vector2(0.0, -0.14) * size_px, size_px * 0.24, PI, TAU, 24, life, 7.0, true)
 	draw_rect(body, life)
@@ -135,12 +180,7 @@ func _spore(life: Color) -> void:
 	var breath: float = 1.0 + 0.03 * sin(_time * 1.7)
 	draw_circle(center, size_px * 1.9 * breath, Color(life, 0.07), true, -1.0, true)
 	draw_circle(center, size_px * 1.4 * breath, Color(life, 0.12), true, -1.0, true)
-	draw_circle(center, size_px, life.darkened(0.62), true, -1.0, true)
-	draw_circle(
-		center - Vector2.ONE * size_px * 0.1, size_px * 0.78, life.darkened(0.42), true, -1.0, true
-	)
-	draw_arc(center, size_px, 0.0, TAU, 48, Palette.mycelium_hot(page), 4.0, true)
-	draw_circle(center, size_px * 0.36, Palette.mycelium_hot(page), true, -1.0, true)
-	draw_circle(
-		center - Vector2.ONE * size_px * 0.42, size_px * 0.14, Color(1, 1, 1, 0.7), true, -1.0, true
-	)
+	_set_bead(size_px, 1.0)
+	var hot: Color = Palette.mycelium_hot(page)
+	draw_circle(center, size_px * 0.5, Color(hot, 0.2), true, -1.0, true)
+	draw_circle(center, size_px * 0.32, hot, true, -1.0, true)

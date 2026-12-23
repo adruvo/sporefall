@@ -6,6 +6,9 @@ extends Button
 enum State { HIDDEN, LOCKED, TOO_EXPENSIVE, AFFORDABLE, MAXED, RESTING }
 
 const NODE_SIZE: float = 92.0
+const BEAD: Shader = preload("res://src/game/bead.gdshader")
+## Half of the picture of a bead against its radius: room for its shadow and its glow.
+const BEAD_ROOM: float = 1.7
 const PRICE_SIZE: int = 26
 ## A fingertip hits a node also next to its rim.
 const TOUCH_REACH: float = 66.0
@@ -19,6 +22,8 @@ var cost: int = 0
 var _time: float = 0.0
 ## 1 right after a purchase, fades to 0: the node swells and sends out a ring.
 var _joy: float = 0.0
+var _bead: ColorRect
+var _glass: ShaderMaterial
 
 
 func _ready() -> void:
@@ -32,6 +37,29 @@ func _ready() -> void:
 	mouse_entered.connect(grab_focus)
 	focus_entered.connect(queue_redraw)
 	focus_exited.connect(queue_redraw)
+
+
+## The body of the node, below the icon.
+func _show_bead(center: Vector2, radius: float, color: Color, glow: float, ring: float) -> void:
+	if _bead == null:
+		_glass = ShaderMaterial.new()
+		_glass.shader = BEAD
+		_glass.set_shader_parameter("grain_tex", Grain.pattern(0.03, 4))
+		_glass.set_shader_parameter("six", 1.0 if def.is_rule() else 0.0)
+		_bead = ColorRect.new()
+		_bead.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_bead.show_behind_parent = true
+		_bead.material = _glass
+		add_child(_bead)
+	var reach: float = radius * BEAD_ROOM
+	_bead.show()
+	_bead.position = center - Vector2(reach, reach)
+	_bead.size = Vector2(reach, reach) * 2.0
+	_glass.set_shader_parameter("radius", radius)
+	_glass.set_shader_parameter("reach", reach)
+	_glass.set_shader_parameter("tint", color)
+	_glass.set_shader_parameter("glow", glow)
+	_glass.set_shader_parameter("ring", ring)
 
 
 func set_state(new_level: int, new_state: State) -> void:
@@ -71,32 +99,21 @@ func _draw() -> void:
 	var radius: float = size.x * 0.4 * (1.0 + 0.25 * _joy * _joy)
 	var arm: Color = Palette.arm(def.arm)
 	if not is_known():
+		if _bead != null:
+			_bead.hide()
 		draw_circle(center, radius * 0.28, Palette.SURFACE_RAISED, true, -1.0, true)
 		draw_arc(center, radius * 0.28, 0.0, TAU, 24, Palette.OUTLINE_BRIGHT, 2.5, true)
 		return
 	var owned: bool = level > 0
-	var fill: Color = Palette.SURFACE_RAISED.darkened(0.25)
-	var edge: Color = Palette.OUTLINE
+	var glow: float = 0.0
+	var ring: float = 0.1
 	if owned:
-		fill = arm.darkened(0.66)
-		edge = arm
+		glow = 1.0 if state != State.RESTING else 0.15
+		ring = 1.0 if state != State.RESTING else 0.3
 	elif state == State.AFFORDABLE:
-		fill = arm.darkened(0.8)
-		edge = arm.lerp(Color.WHITE, 0.25 + 0.25 * sin(_time * 4.0))
-	elif state == State.TOO_EXPENSIVE or state == State.RESTING:
-		edge = arm.darkened(0.45)
-	draw_colored_polygon(_shape(center + Vector2(3.0, 7.0), radius * 1.04), Color(0, 0, 0, 0.45))
-	if state == State.AFFORDABLE or state == State.MAXED:
-		draw_circle(center, radius * 1.32, Color(arm, 0.1), true, -1.0, true)
-		draw_circle(center, radius * 1.18, Color(arm, 0.12), true, -1.0, true)
-	var shape: PackedVector2Array = _shape(center, radius)
-	draw_colored_polygon(shape, fill)
-	if owned:
-		draw_colored_polygon(
-			_shape(center - Vector2(0.0, radius * 0.1), radius * 0.8), arm.darkened(0.55)
-		)
-	draw_polyline(shape + PackedVector2Array([shape[0]]), edge, 5.0 if owned else 3.0, true)
-	draw_arc(center, radius * 0.86, PI * 1.12, PI * 1.6, 16, Color(1, 1, 1, 0.16), 3.0, true)
+		glow = 0.4 + 0.12 * sin(_time * 2.2)
+		ring = 0.75
+	_show_bead(center, radius, arm, glow, ring)
 	var ink: Color = Palette.TEXT if owned else arm.lerp(Palette.TEXT_DIM, 0.4)
 	if state == State.RESTING:
 		ink = arm.darkened(0.35)
@@ -130,15 +147,6 @@ func _price(center: Vector2, radius: float) -> void:
 		font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, PRICE_SIZE, 10, Palette.BACKGROUND_DEEP
 	)
 	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, PRICE_SIZE, color)
-
-
-func _shape(center: Vector2, radius: float) -> PackedVector2Array:
-	var points: PackedVector2Array = PackedVector2Array()
-	var corners: int = 6 if def.is_rule() else 28
-	for corner: int in corners:
-		var angle: float = TAU * float(corner) / float(corners) + PI / 6.0
-		points.append(center + Vector2.RIGHT.rotated(angle) * radius)
-	return points
 
 
 func _pips(center: Vector2, radius: float, color: Color) -> void:

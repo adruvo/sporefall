@@ -2,7 +2,8 @@ class_name LabMachines
 extends Control
 ## The instruments that work, two for every dish. They read the run and answer it: the pen
 ## draws the growth, tubes flare before a flash, mercury falls with the ice, the pump turns
-## with the current, the pulse races with the virus and a dead machine drops its switch.
+## with the current, the pulse races with the virus and a dead machine drops its switch. Only
+## what moves is drawn here; the bodies and the glass around it are LabSolids.
 
 const STEEL: Color = LabProps.STEEL
 const TRACE: int = 90
@@ -10,6 +11,8 @@ const TICKS_PER_DOT: int = 7
 ## Redraws per second. Instruments need no more, and simple graphics even less.
 const RATE: float = 20.0
 const RATE_SIMPLE: float = 8.0
+const PEN: Color = Color("0b6b57")
+const GRID_INK: Color = Color(0.5, 0.25, 0.2, 0.22)
 
 var dish: int = 0
 var sim: DishSim:
@@ -120,11 +123,11 @@ func _draw() -> void:
 			_burner(right)
 		DishDefs.DISH_UV:
 			_tubes()
-			_gauge(right, Palette.LAMP.lightened(0.35), Color("1b1630"))
+			_gauge(right)
 		DishDefs.DISH_COLD:
 			if not bare:
 				_thermometer(left)
-			_gauge(right, Palette.ICE, Color("22323e"))
+			_gauge(right)
 		DishDefs.DISH_REACTOR:
 			if not bare:
 				_flask(left)
@@ -139,95 +142,84 @@ func _draw() -> void:
 			_fuse_box(right)
 
 
-func _case(box: Rect2, color: Color, corner: float) -> void:
-	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = color
-	style.set_corner_radius_all(int(corner))
-	style.border_color = color.lightened(0.22)
-	style.border_width_top = 3
-	style.border_width_left = 2
-	style.shadow_color = LabProps.SHADOW
-	style.shadow_size = 16
-	style.shadow_offset = LabProps.DROP
-	draw_style_box(style, box)
-	for corner_at: Vector2 in [
-		box.position + Vector2(14.0, 14.0),
-		box.position + Vector2(box.size.x - 14.0, 14.0),
-		box.end - Vector2(14.0, 14.0),
-		box.position + Vector2(14.0, box.size.y - 14.0)
-	]:
-		SoftBrush.disc(self, corner_at, 5.0, STEEL.darkened(0.5))
+## A flat piece with light from above: bright on top, dark at the bottom.
+func _slab(box: Rect2, color: Color) -> void:
+	draw_rect(Rect2(box.position + Vector2(2.0, 5.0), box.size), Color(0, 0, 0, 0.45))
+	var top: Color = color.lightened(0.28)
+	var bottom: Color = color.darkened(0.42)
+	draw_polygon(
+		PackedVector2Array(
+			[
+				box.position,
+				Vector2(box.end.x, box.position.y),
+				box.end,
+				Vector2(box.position.x, box.end.y)
+			]
+		),
+		PackedColorArray([top, top.darkened(0.1), bottom, bottom.lightened(0.06)])
+	)
+	draw_rect(Rect2(box.position, Vector2(box.size.x, 3.0)), Color(1, 1, 1, 0.35))
+	draw_rect(Rect2(box.position.x, box.end.y - 3.0, box.size.x, 3.0), Color(0, 0, 0, 0.4))
 
 
 ## A chart recorder: the paper runs through and the pen draws how the colony grew.
 func _recorder(at: Vector2) -> void:
-	var box: Rect2 = Rect2(at - Vector2(165.0, 92.0), Vector2(330.0, 184.0))
-	_case(box, Color("4a2f1c"), 14.0)
-	var paper: Rect2 = box.grow_individual(-24.0, -24.0, -24.0, -30.0)
-	draw_rect(paper, Color("b9ad8e"))
+	var paper: Rect2 = Rect2(at - Vector2(122.0, 65.0), Vector2(244.0, 124.0))
 	var shift: float = fmod(_time * 10.0, 28.0)
-	for line: int in 11:
+	for line: int in 10:
 		var x: float = paper.end.x - shift - 28.0 * float(line - 1)
 		if x > paper.position.x and x < paper.end.x:
-			draw_line(
-				Vector2(x, paper.position.y),
-				Vector2(x, paper.end.y),
-				Color(0.5, 0.25, 0.2, 0.22),
-				1.5
-			)
+			draw_line(Vector2(x, paper.position.y), Vector2(x, paper.end.y), GRID_INK, 1.5)
 	for line: int in 4:
 		var y: float = lerpf(paper.position.y, paper.end.y, float(line + 1) / 5.0)
-		draw_line(
-			Vector2(paper.position.x, y), Vector2(paper.end.x, y), Color(0.5, 0.25, 0.2, 0.22), 1.5
-		)
+		draw_line(Vector2(paper.position.x, y), Vector2(paper.end.x, y), GRID_INK, 1.5)
 	var curve: PackedVector2Array = PackedVector2Array()
 	var count: int = mini(_trace.size(), TRACE)
 	for index: int in count:
 		var share: float = _trace[_trace.size() - count + index]
-		var x: float = paper.end.x - 34.0 - float(count - 1 - index) * 2.7
+		var x: float = paper.end.x - 24.0 - float(count - 1 - index) * 2.4
 		curve.append(Vector2(x, lerpf(paper.end.y - 10.0, paper.position.y + 10.0, share)))
-	var pen: Vector2 = Vector2(paper.end.x - 34.0, paper.end.y - 10.0)
+	var pen: Vector2 = Vector2(paper.end.x - 24.0, paper.end.y - 10.0)
 	if curve.size() > 1:
-		draw_polyline(curve, Color("0b6b57"), 3.5, true)
+		draw_polyline(curve, PEN, 3.5, true)
 		pen = curve[curve.size() - 1]
-	SoftBrush.line(self, pen, Vector2(paper.end.x + 8.0, box.end.y - 14.0), Color("20160e"), 5.0)
-	SoftBrush.disc(self, pen, 5.0, Color("0b6b57"))
+	var foot: Vector2 = Vector2(paper.end.x + 4.0, paper.end.y + 2.0)
+	var shade: Vector2 = Vector2(4.0, 8.0)
+	SoftBrush.line(self, pen + shade, foot + shade, Color(0, 0, 0, 0.3), 6.0)
+	SoftBrush.line(self, pen, foot, LabSolids.BRASS.darkened(0.45), 6.0)
+	SoftBrush.line(self, pen - Vector2(1, 2), foot - Vector2(1, 2), LabSolids.BRASS, 2.0)
+	SoftBrush.disc(self, pen, 5.0, PEN)
 
 
-## A spirit burner. Its flame leans away from whatever just happened in the dish.
+## A spirit burner. Its flame leans in the draught and grows with the colony.
 func _burner(at: Vector2) -> void:
-	var lean: float = sin(_time * 2.3) * 5.0 + sin(_time * 7.1) * 2.0
-	var tall: float = 74.0 + 22.0 * _needle + 5.0 * sin(_time * 11.0)
-	SoftBrush.disc(self, at + Vector2(0.0, -40.0), 190.0, Color(1.0, 0.62, 0.25, 0.05))
-	SoftBrush.disc(self, at + Vector2(0.0, -40.0), 120.0, Color(1.0, 0.62, 0.25, 0.07))
-	SoftBrush.disc(self, at + Vector2(10.0, 60.0), 66.0, LabProps.SHADOW)
-	SoftBrush.disc(self, at + Vector2(0.0, 42.0), 62.0, Color("1d3a44"))
-	SoftBrush.disc(self, at + Vector2(0.0, 48.0), 50.0, Color("3f7f92").darkened(0.35))
-	draw_arc(
-		at + Vector2(0.0, 42.0), 54.0, PI * 1.05, PI * 1.45, 20, Color(1, 1, 1, 0.5), 5.0, true
-	)
-	draw_rect(Rect2(at + Vector2(-19.0, -34.0), Vector2(38.0, 26.0)), Color("8a6a34"))
-	draw_rect(Rect2(at + Vector2(-19.0, -34.0), Vector2(9.0, 26.0)), Color("d8b46a"))
-	for layer: int in 3:
-		var share: float = 1.0 - 0.3 * float(layer)
-		var wide: float = 20.0 * share
-		var foot: Vector2 = at + Vector2(0.0, -34.0)
-		var tip: Vector2 = foot + Vector2(lean, -tall * share)
-		var flame: PackedVector2Array = PackedVector2Array(
-			[
-				foot + Vector2(-wide * 0.5, 0.0),
-				foot + Vector2(-wide, -tall * share * 0.3),
-				foot + Vector2(-wide * 0.55 + lean * 0.5, -tall * share * 0.65),
-				tip,
-				foot + Vector2(wide * 0.55 + lean * 0.5, -tall * share * 0.65),
-				foot + Vector2(wide, -tall * share * 0.3),
-				foot + Vector2(wide * 0.5, 0.0)
-			]
-		)
+	var lean: float = sin(_time * 1.3) * 5.0 + sin(_time * 2.9) * 2.0
+	var tall: float = 78.0 + 22.0 * _needle + 3.0 * sin(_time * 2.1)
+	for halo: int in 3:
+		var reach: float = [210.0, 130.0, 70.0][halo]
+		SoftBrush.disc(self, at + Vector2(0.0, -56.0), reach, Color(1.0, 0.62, 0.25, 0.045))
+	var foot: Vector2 = at + Vector2(0.0, -32.0)
+	for layer: int in 4:
+		var share: float = 1.0 - 0.22 * float(layer)
 		var tint: Color = [
-			Color(1.0, 0.45, 0.12, 0.8), Color(1.0, 0.75, 0.3), Color(0.75, 0.9, 1.0)
+			Color(1.0, 0.4, 0.1, 0.3),
+			Color(1.0, 0.55, 0.16, 0.75),
+			Color(1.0, 0.8, 0.4, 0.95),
+			Color(1.0, 0.97, 0.85)
 		][layer]
-		draw_colored_polygon(flame, tint)
+		_flame(foot - Vector2(0.0, 5.0 * float(layer)), tall * share, 20.0 * share, lean, tint)
+	SoftBrush.disc(self, foot - Vector2(0.0, 5.0), 9.0, Color(0.35, 0.6, 1.0, 0.6))
+
+
+## A drop with a point on top, bent by the draught.
+func _flame(foot: Vector2, tall: float, wide: float, lean: float, tint: Color) -> void:
+	var edge: PackedVector2Array = PackedVector2Array()
+	for point: int in 22:
+		var side: float = -1.0 if point < 11 else 1.0
+		var up: float = float(point if point < 11 else 21 - point) / 10.0
+		var half: float = wide * sin(PI * pow(up, 0.62)) * (1.0 - 0.35 * up)
+		edge.append(foot + Vector2(side * (half + 0.4) + lean * up * up, -tall * up))
+	draw_colored_polygon(edge, tint)
 
 
 ## The two tubes of the lamp room. They swell while a flash is on its way.
@@ -237,160 +229,128 @@ func _tubes() -> void:
 		power = 0.42 + 0.58 * maxf(_needle - 0.35, 0.0) / 0.65
 		if sim.chamber.width <= 0.0:
 			power = 0.05
-	var flicker: float = 1.0 - 0.06 * absf(sin(_time * 23.0)) * power
 	var violet: Color = Palette.LAMP
 	for side: float in [-1.0, 1.0]:
 		if bare and side < 0.0:
 			continue
 		var at: Vector2 = dish_at + Vector2(side * (dish_radius + 74.0), 60.0)
-		var half: Vector2 = Vector2(0.0, 300.0)
-		_case(
-			Rect2(at - half - Vector2(32.0, 44.0), half * 2.0 + Vector2(64.0, 88.0)),
-			Color("1a1530"),
-			18.0
-		)
+		var half: Vector2 = Vector2(0.0, 284.0)
 		for halo: int in 4:
 			SoftBrush.line(
 				self, at - half, at + half, Color(violet, 0.09 * power), 40.0 + 46.0 * float(halo)
 			)
-		SoftBrush.line(self, at - half, at + half, violet.darkened(0.25), 24.0)
-		SoftBrush.line(self, at - half, at + half, violet.lerp(Color.WHITE, power * flicker), 11.0)
+		SoftBrush.line(self, at - half, at + half, violet.darkened(0.3), 26.0)
+		SoftBrush.line(self, at - half, at + half, violet.lerp(Color.WHITE, power * 0.7), 15.0)
+		SoftBrush.line(self, at - half, at + half, violet.lerp(Color.WHITE, power), 7.0)
 
 
 ## A round gauge with a needle, for lamp current and for the compressor.
-func _gauge(at: Vector2, color: Color, body: Color) -> void:
-	_case(Rect2(at - Vector2(112.0, 104.0), Vector2(224.0, 208.0)), body, 18.0)
-	SoftBrush.disc(self, at, 84.0, body.darkened(0.6))
-	SoftBrush.disc(self, at, 76.0, Color("d9d5c4").darkened(0.42))
+func _gauge(at: Vector2) -> void:
 	var from: float = PI * 0.8
 	var sweep: float = PI * 1.4
 	draw_arc(
-		at, 62.0, from + sweep * 0.7, from + sweep, 24, Palette.negative().darkened(0.1), 9.0, true
+		at, 62.0, from + sweep * 0.7, from + sweep, 24, Palette.negative().darkened(0.2), 9.0, true
 	)
 	for tick: int in 15:
 		var out: Vector2 = Vector2.RIGHT.rotated(from + sweep * float(tick) / 14.0)
-		SoftBrush.line(
-			self,
-			at + out * 56.0,
-			at + out * 70.0,
-			Color(0.08, 0.08, 0.1),
-			3.0 if tick % 7 == 0 else 1.8
-		)
-	var shake: float = 0.02 * sin(_time * 31.0) * _needle
-	var hand: Vector2 = Vector2.RIGHT.rotated(from + sweep * clampf(_needle + shake, 0.0, 1.0))
+		var width: float = 3.0 if tick % 7 == 0 else 1.8
+		SoftBrush.line(self, at + out * 56.0, at + out * 70.0, Color(0.08, 0.08, 0.1), width)
+	var hand: Vector2 = Vector2.RIGHT.rotated(from + sweep * clampf(_needle, 0.0, 1.0))
+	var shade: Vector2 = Vector2(4.0, 8.0)
 	SoftBrush.line(
-		self,
-		at + Vector2(3, 5) - hand * 12.0,
-		at + Vector2(3, 5) + hand * 60.0,
-		Color(0, 0, 0, 0.35),
-		6.0
+		self, at + shade - hand * 14.0, at + shade + hand * 60.0, Color(0, 0, 0, 0.3), 6.0
 	)
-	SoftBrush.line(self, at - hand * 14.0, at + hand * 60.0, Color("a81e22"), 5.0)
-	SoftBrush.disc(self, at, 10.0, body.lightened(0.15))
-	draw_arc(at, 80.0, 0.0, TAU, 60, color.darkened(0.3), 7.0, true)
-	draw_arc(at, 80.0, PI * 1.05, PI * 1.55, 24, Color(1.0, 1.0, 1.0, 0.6), 3.0, true)
+	SoftBrush.line(self, at - hand * 14.0, at + hand * 60.0, Color("7c1216"), 6.0)
+	SoftBrush.line(self, at - hand * 12.0 - Vector2(1, 1), at + hand * 58.0, Color("e0484c"), 2.0)
+	SoftBrush.disc(self, at + Vector2(2.0, 4.0), 12.0, Color(0, 0, 0, 0.35))
+	SoftBrush.disc(self, at, 11.0, STEEL.darkened(0.5))
+	SoftBrush.disc(self, at - Vector2(2.0, 3.0), 6.0, STEEL.lightened(0.25))
 
 
 ## The mercury stands high while the dish is free of ice and sinks as it freezes over.
 func _thermometer(at: Vector2) -> void:
-	var box: Rect2 = Rect2(at - Vector2(56.0, 128.0), Vector2(112.0, 256.0))
-	_case(box, Color("2f4a5a"), 16.0)
 	var top: Vector2 = at + Vector2(0.0, -100.0)
 	var bulb: Vector2 = at + Vector2(0.0, 92.0)
-	SoftBrush.line(self, top, bulb, Color("0a141a"), 24.0)
-	SoftBrush.disc(self, bulb, 24.0, Color("0a141a"))
 	var level: Vector2 = bulb.lerp(top, 0.92 - 0.8 * _needle)
 	var red: Color = Color("ff5a3c").lerp(Color("4aa8ff"), clampf(_needle * 1.4, 0.0, 1.0))
-	SoftBrush.line(self, level, bulb, red, 12.0)
-	SoftBrush.disc(self, bulb, 18.0, red)
-	SoftBrush.disc(self, bulb - Vector2(6.0, 7.0), 5.0, Color(1, 1, 1, 0.7))
+	SoftBrush.line(self, level, bulb, red.darkened(0.4), 14.0)
+	SoftBrush.line(self, level - Vector2(2.0, 0.0), bulb - Vector2(2.0, 0.0), red, 7.0)
+	SoftBrush.disc(self, bulb, 22.0, red.darkened(0.45))
+	SoftBrush.disc(self, bulb - Vector2(3.0, 4.0), 15.0, red)
+	SoftBrush.disc(self, bulb - Vector2(6.0, 8.0), 7.0, red.lightened(0.3))
 	for tick: int in 9:
-		var y: float = lerpf(bulb.y - 34.0, top.y, float(tick) / 8.0)
-		draw_line(
-			Vector2(at.x + 20.0, y),
-			Vector2(at.x + (42.0 if tick % 2 == 0 else 32.0), y),
-			Palette.ICE,
-			2.5
-		)
-	SoftBrush.line(
-		self, top - Vector2(7.0, 0.0), bulb - Vector2(7.0, 20.0), Color(1.0, 1.0, 1.0, 0.4), 3.0
-	)
-	for crystal: int in 7:
-		var share: float = float(crystal) / 6.0
-		var reach: float = 26.0 * _needle * (0.6 + 0.4 * sin(float(crystal) * 5.0))
-		draw_circle(
-			Vector2(lerpf(box.position.x, box.end.x, share), box.position.y),
-			reach,
-			Color(Palette.ICE, 0.5),
-			true
-		)
+		var y: float = lerpf(bulb.y - 40.0, top.y, float(tick) / 8.0)
+		var reach: float = 46.0 if tick % 2 == 0 else 36.0
+		draw_line(Vector2(at.x + 24.0, y), Vector2(at.x + reach, y), Palette.ICE, 2.5)
+	for crystal: int in 9:
+		var share: float = float(crystal) / 8.0
+		var reach: float = 30.0 * _needle * (0.6 + 0.4 * sin(float(crystal) * 5.0))
+		var spot: Vector2 = Vector2(at.x + lerpf(-60.0, 60.0, share), at.y - 132.0)
+		SoftBrush.disc(self, spot, reach, Color(Palette.ICE, 0.4))
+		SoftBrush.disc(self, spot - Vector2(2.0, 3.0), reach * 0.5, Color(1.0, 1.0, 1.0, 0.4))
 
 
 ## The culture in the flask rises and boils as the colony in the dish does.
 func _flask(at: Vector2) -> void:
-	var glass: Color = Palette.glass(dish)
-	SoftBrush.disc(self, at + LabProps.DROP + Vector2(0.0, 30.0), 100.0, LabProps.SHADOW)
-	draw_rect(
-		Rect2(at + Vector2(-24.0, -128.0), Vector2(48.0, 90.0)), Color(glass.darkened(0.7), 0.9)
-	)
-	SoftBrush.disc(self, at + Vector2(0.0, 30.0), 100.0, Color(glass.darkened(0.75), 0.95))
-	var level: float = lerpf(0.55, -0.55, _needle)
-	var broth: PackedVector2Array = PackedVector2Array()
 	var middle: Vector2 = at + Vector2(0.0, 30.0)
+	var level: float = lerpf(0.55, -0.55, _needle)
 	var from: float = asin(level)
-	for step: int in 33:
-		var angle: float = lerpf(from, PI - from, float(step) / 32.0)
-		broth.append(middle + Vector2(cos(angle), sin(angle)) * 91.0)
-	draw_colored_polygon(broth, Color("c8741c").darkened(0.2))
+	for depth: int in 3:
+		var reach: float = 93.0 - 13.0 * float(depth)
+		var broth: PackedVector2Array = PackedVector2Array()
+		for step: int in 33:
+			var angle: float = lerpf(from, PI - from, float(step) / 32.0)
+			broth.append(middle + Vector2(cos(angle), sin(angle)) * reach)
+		var lit: Color = Color("7a3f0c").lerp(Color("d8842a"), float(depth) * 0.5)
+		draw_colored_polygon(broth, lit)
 	var top: float = middle.y + level * 91.0
 	var half: float = 91.0 * sqrt(1.0 - level * level)
-	SoftBrush.line(
-		self, Vector2(middle.x - half, top), Vector2(middle.x + half, top), Color("ffcf7a"), 6.0
-	)
+	# Seen a little from above, the surface is an oval.
+	var skin: PackedVector2Array = PackedVector2Array()
+	for step: int in 28:
+		var angle: float = TAU * float(step) / 28.0
+		skin.append(Vector2(middle.x + cos(angle) * half, top + sin(angle) * 11.0))
+	draw_colored_polygon(skin, Color("ffc56a"))
 	for bubble: int in 12:
-		var share: float = fposmod(_time * (0.25 + 0.5 * _needle) + float(bubble) * 0.29, 1.0)
-		var x: float = middle.x + sin(float(bubble) * 2.7 + _time) * half * 0.6
+		var share: float = fposmod(_time * (0.2 + 0.3 * _needle) + float(bubble) * 0.29, 1.0)
+		var x: float = middle.x + sin(float(bubble) * 2.7 + _time * 0.7) * half * 0.6
 		var y: float = lerpf(middle.y + 78.0, top, share)
-		SoftBrush.disc(self, Vector2(x, y), 3.0 + 5.0 * share, Color(1.0, 0.9, 0.65, 0.65))
-	draw_arc(middle, 96.0, 0.0, TAU, 64, glass.darkened(0.15), 5.0, true)
-	draw_arc(middle, 78.0, PI * 1.05, PI * 1.45, 20, Color(1, 1, 1, 0.45), 7.0, true)
-	SoftBrush.line(self, at + Vector2(-30.0, -128.0), at + Vector2(30.0, -128.0), glass, 7.0)
+		var reach: float = 3.0 + 5.0 * share
+		SoftBrush.disc(self, Vector2(x, y), reach, Color(1.0, 0.85, 0.55, 0.45))
+		SoftBrush.disc(
+			self, Vector2(x, y) - Vector2.ONE * reach * 0.3, reach * 0.4, Color(1, 1, 1, 0.8)
+		)
 
 
 ## The wheel turns the way the current does, and as fast.
 func _pump(at: Vector2) -> void:
-	SoftBrush.disc(self, at + LabProps.DROP, 112.0, LabProps.SHADOW)
-	SoftBrush.disc(self, at, 110.0, Color("5e3a14"))
-	SoftBrush.disc(self, at, 92.0, Color("1c1008"))
 	for blade: int in 6:
 		var out: Vector2 = Vector2.RIGHT.rotated(TAU * float(blade) / 6.0 + _turn)
 		var side: Vector2 = out.orthogonal()
-		draw_colored_polygon(
-			PackedVector2Array(
-				[
-					at + out * 18.0 - side * 9.0,
-					at + out * 82.0 - side * 4.0,
-					at + out * 74.0 + side * 26.0,
-					at + out * 18.0 + side * 9.0
-				]
-			),
-			Color("d99a3e").darkened(0.12 + 0.2 * absf(out.y))
+		var shape: PackedVector2Array = PackedVector2Array(
+			[
+				at + out * 18.0 - side * 9.0,
+				at + out * 82.0 - side * 4.0,
+				at + out * 74.0 + side * 26.0,
+				at + out * 18.0 + side * 9.0
+			]
 		)
-	SoftBrush.disc(self, at, 24.0, Color("f0c070").darkened(0.2))
-	SoftBrush.disc(self, at, 11.0, Color("3a240c"))
-	draw_arc(at, 101.0, 0.0, TAU, 72, Color("b07628"), 14.0, true)
-	for bolt: int in 8:
-		var out: Vector2 = Vector2.RIGHT.rotated(TAU * float(bolt) / 8.0 + 0.2)
-		SoftBrush.disc(self, at + out * 101.0, 6.0, Color("3a240c"))
-	draw_arc(at, 106.0, PI * 1.05, PI * 1.6, 30, Color(1.0, 0.92, 0.75, 0.6), 4.0, true)
+		var shade: PackedVector2Array = PackedVector2Array()
+		for corner: Vector2 in shape:
+			shade.append(corner + Vector2(5.0, 9.0))
+		draw_colored_polygon(shade, Color(0, 0, 0, 0.4))
+		# Each blade is bent, so one edge of it always looks into the lamp.
+		var brass: Color = Color("d99a3e")
+		var near: float = 0.5 + 0.5 * side.dot(Vector2(-0.6, -0.8))
+		var one: Color = brass.darkened(0.5).lerp(brass.lightened(0.25), near)
+		var two: Color = brass.darkened(0.5).lerp(brass.lightened(0.25), 1.0 - near)
+		draw_polygon(shape, PackedColorArray([two, two, one, one]))
+		draw_line(shape[1], shape[2], brass.lightened(0.4), 2.0, true)
 
 
-## The pulse of the patient. It races while the virus runs.
+## The pulse of the patient. It quickens while the virus runs.
 func _monitor(at: Vector2) -> void:
-	var box: Rect2 = Rect2(at - Vector2(165.0, 96.0), Vector2(330.0, 192.0))
-	_case(box, Color("3a3f45"), 20.0)
-	var screen: Rect2 = box.grow_individual(-20.0, -20.0, -20.0, -40.0)
-	draw_rect(screen, Color("05100c"))
+	var screen: Rect2 = Rect2(at - Vector2(145.0, 76.0), Vector2(290.0, 132.0))
 	for line: int in 9:
 		var x: float = screen.position.x + screen.size.x * float(line) / 8.0
 		draw_line(
@@ -398,7 +358,7 @@ func _monitor(at: Vector2) -> void:
 		)
 	var alarm: bool = _needle > 0.4
 	var ink: Color = Palette.SICK if alarm else Color("5cffb0")
-	var beats: float = 2.0 + 3.0 * _needle
+	var beats: float = 2.0 + 2.0 * _needle
 	var wave: PackedVector2Array = PackedVector2Array()
 	for step: int in 97:
 		var share: float = float(step) / 96.0
@@ -420,22 +380,13 @@ func _monitor(at: Vector2) -> void:
 		)
 	draw_polyline(wave, Color(ink, 0.25), 9.0, true)
 	draw_polyline(wave, ink, 3.0, true)
-	var lit: float = 1.0 if _beat < 0.16 else 0.25
-	SoftBrush.disc(self, Vector2(box.position.x + 40.0, box.end.y - 20.0), 8.0, Color(ink, lit))
-	for knob: int in 3:
-		draw_circle(
-			Vector2(box.end.x - 40.0 - 34.0 * float(knob), box.end.y - 20.0),
-			10.0,
-			Color("15181b"),
-			true
-		)
+	var lamp: Vector2 = at + Vector2(-125.0, 79.0)
+	SoftBrush.disc(self, lamp, 7.0, ink.darkened(0.55 - 0.45 * (1.0 - _beat)))
+	SoftBrush.disc(self, lamp - Vector2(2.0, 2.0), 2.5, Color(1, 1, 1, 0.7))
 
 
 ## A tray of syringes. The first one empties while its needle is over the dish.
 func _syringes(at: Vector2) -> void:
-	var tray: Rect2 = Rect2(at - Vector2(160.0, 104.0), Vector2(320.0, 208.0))
-	_case(tray, Color("565e64"), 18.0)
-	draw_rect(tray.grow(-16.0), Color("23282c"))
 	var used: int = 0
 	var draining: float = 0.0
 	if sim != null and sim.hazards.virus.is_active():
@@ -448,77 +399,79 @@ func _syringes(at: Vector2) -> void:
 			fill = 0.06
 		elif index == used:
 			fill = 1.0 - 0.94 * draining
-		_syringe(tray.position + Vector2(44.0, 48.0 + 56.0 * float(index)), fill)
+		_syringe(at + Vector2(-116.0, -56.0 + 56.0 * float(index)), fill)
 
 
 func _syringe(from: Vector2, fill: float) -> void:
 	var to: Vector2 = from + Vector2(150.0, 0.0)
-	draw_line(from + Vector2(4.0, 7.0), to + Vector2(4.0, 7.0), LabProps.SHADOW, 28.0)
-	draw_line(from, to, Color("8f9aa0").darkened(0.45), 28.0)
 	var plunger: Vector2 = to - Vector2(112.0 * fill, 0.0)
-	draw_line(plunger, to, Palette.SICK.darkened(0.12), 19.0)
-	draw_line(plunger, to, Palette.SICK.lightened(0.3), 4.0)
-	draw_line(from - Vector2(20.0, 0.0), plunger, STEEL, 7.0)
-	draw_line(plunger - Vector2(0.0, 11.0), plunger + Vector2(0.0, 11.0), Color("101418"), 7.0)
-	SoftBrush.line(self, to, to + Vector2(76.0, 0.0), STEEL.lightened(0.3), 3.0)
-	draw_line(from - Vector2(20.0, 15.0), from + Vector2(-20.0, 15.0), STEEL, 7.0)
-	draw_line(from - Vector2(0.0, 8.0), to - Vector2(0.0, 8.0), Color(1.0, 1.0, 1.0, 0.45), 3.0)
+	draw_line(plunger, to, Palette.SICK.darkened(0.5), 22.0)
+	draw_line(
+		plunger - Vector2(0.0, 2.0), to - Vector2(0.0, 2.0), Palette.SICK.darkened(0.15), 13.0
+	)
+	draw_line(
+		plunger - Vector2(0.0, 5.0), to - Vector2(0.0, 5.0), Palette.SICK.lightened(0.35), 3.0
+	)
+	draw_line(from - Vector2(18.0, 0.0), plunger, STEEL.darkened(0.45), 9.0)
+	draw_line(from - Vector2(18.0, 2.0), plunger - Vector2(0.0, 2.0), STEEL.lightened(0.2), 3.0)
+	draw_line(plunger - Vector2(0.0, 11.0), plunger + Vector2(0.0, 11.0), Color("101418"), 8.0)
+	var tip: Vector2 = to + Vector2(94.0, 0.0)
+	draw_line(to + Vector2(23.0, 5.0), tip + Vector2(3.0, 5.0), Color(0, 0, 0, 0.3), 3.0)
+	SoftBrush.line(self, to + Vector2(18.0, 0.0), tip, STEEL.lightened(0.3), 3.0)
 
 
-## The alarm of the lab. It turns in the color of the machine that works.
+## The alarm of the lab. It turns, slowly, in the color of the machine that works.
 func _beacon(at: Vector2) -> void:
 	var awake: float = smoothstep(0.35, 0.6, _needle)
 	var red: Color = Color("ff4a2a")
 	if sim != null and sim.hazards.shifts.current >= 0:
 		red = HazardLayer.machine_color(sim.hazards.shifts.current)
-	if awake > 0.02:
-		for side: int in 2:
-			var angle: float = _time * 3.2 + PI * float(side)
-			var beam: PackedVector2Array = PackedVector2Array([at])
-			for step: int in 7:
-				var out: Vector2 = Vector2.RIGHT.rotated(angle - 0.32 + 0.64 * float(step) / 6.0)
-				beam.append(at + out * 250.0)
-			draw_colored_polygon(beam, Color(red, 0.13 * awake))
-	SoftBrush.disc(self, at + LabProps.DROP, 78.0, LabProps.SHADOW)
-	SoftBrush.disc(self, at, 76.0, Color("3c3a30"))
-	SoftBrush.disc(self, at, 58.0, Color("2a0a06"))
-	SoftBrush.disc(self, at, 52.0, red.darkened(0.62 - 0.5 * awake))
-	var mirror: Vector2 = Vector2.RIGHT.rotated(_time * 3.2 * signf(awake))
-	SoftBrush.line(
-		self, at - mirror * 42.0, at + mirror * 42.0, Color(1.0, 0.85, 0.7, 0.35 + 0.6 * awake), 9.0
-	)
-	SoftBrush.disc(self, at, 14.0, Color(1.0, 0.92, 0.8, 0.4 + 0.6 * awake))
-	draw_arc(at, 58.0, PI * 1.05, PI * 1.5, 20, Color(1.0, 1.0, 1.0, 0.5), 5.0, true)
-	for bolt: int in 6:
-		draw_circle(
-			at + Vector2.RIGHT.rotated(TAU * float(bolt) / 6.0) * 68.0, 5.0, Color("14130f"), true
+	SoftBrush.disc(self, at, 130.0, Color(red, 0.07 * awake))
+	SoftBrush.disc(self, at, 54.0, red.darkened(0.66 - 0.4 * awake))
+	var mirror: Vector2 = Vector2.RIGHT.rotated(_time * 1.1 * signf(awake))
+	var side: Vector2 = mirror.orthogonal() * 15.0
+	var lit: float = 0.5 + 0.5 * mirror.dot(Vector2(-0.6, -0.8))
+	draw_polygon(
+		PackedVector2Array([at - mirror * 40.0, at - side, at + mirror * 40.0, at + side]),
+		PackedColorArray(
+			[
+				red.darkened(0.5),
+				red.lightened(0.5 * lit),
+				Color(1.0, 0.95, 0.85).lerp(red, 0.4 - 0.4 * awake),
+				red.darkened(0.3)
+			]
 		)
+	)
+	SoftBrush.disc(self, at, 13.0, Color(1.0, 0.92, 0.8, 0.4 + 0.6 * awake))
 
 
 ## One switch for each machine. It drops when its socket in the dish is dead.
 func _fuse_box(at: Vector2) -> void:
-	var box: Rect2 = Rect2(at - Vector2(155.0, 100.0), Vector2(310.0, 200.0))
-	_case(box, Color("4a4632"), 14.0)
 	for line: int in 3:
 		var color: Color = HazardLayer.machine_color(line)
 		var dead: bool = false
 		if sim != null and line < sim.hazards.lines.count():
 			dead = sim.hazards.lines.is_cut(line)
 		var middle: Vector2 = Vector2(at.x - 92.0 + 92.0 * float(line), at.y - 14.0)
-		draw_rect(Rect2(middle - Vector2(26.0, 54.0), Vector2(52.0, 108.0)), Color("0c0c0a"))
-		var lever: Vector2 = middle + Vector2(-20.0, 4.0 if dead else -48.0)
-		draw_rect(
-			Rect2(lever, Vector2(40.0, 44.0)), Color("35332a") if dead else color.darkened(0.2)
+		var lever: Rect2 = Rect2(
+			middle + Vector2(-19.0, 5.0 if dead else -48.0), Vector2(38.0, 43.0)
 		)
-		draw_rect(Rect2(lever, Vector2(40.0, 8.0)), Color(1, 1, 1, 0.12 if dead else 0.45))
+		_slab(lever, Color("4a4639") if dead else color.darkened(0.25))
+		for grip: int in 3:
+			var y: float = lever.position.y + 13.0 + 9.0 * float(grip)
+			var wide: Vector2 = Vector2(28.0, 0.0)
+			var from: Vector2 = Vector2(middle.x - 14.0, y)
+			draw_line(from, from + wide, Color(0, 0, 0, 0.4), 3.0)
+			draw_line(
+				Vector2(middle.x - 14.0, y + 2.5),
+				Vector2(middle.x - 14.0, y + 2.5) + wide,
+				Color(1, 1, 1, 0.22),
+				1.5
+			)
 		var lamp: Vector2 = middle + Vector2(0.0, 80.0)
 		var works: bool = sim == null or sim.hazards.shifts.current == line
-		if not dead and works:
-			SoftBrush.disc(self, lamp, 24.0, Color(color, 0.22))
-		SoftBrush.disc(
-			self, lamp, 11.0, color.lightened(0.3) if works and not dead else Color("1a1916")
-		)
-		if dead and not Juice.reduced_motion and fmod(_time + float(line), 1.7) < 0.12:
-			for spark: int in 5:
-				var out: Vector2 = Vector2.RIGHT.rotated(float(spark) * 1.4 + _time)
-				SoftBrush.line(self, middle, middle + out * 34.0, Color(1.0, 0.95, 0.7), 2.5)
+		var on: bool = works and not dead
+		if on:
+			SoftBrush.disc(self, lamp, 28.0, Color(color, 0.2))
+		SoftBrush.disc(self, lamp, 11.0, color if on else color.darkened(0.8))
+		SoftBrush.disc(self, lamp - Vector2(3.0, 4.0), 4.0, Color(1, 1, 1, 0.9 if on else 0.25))
