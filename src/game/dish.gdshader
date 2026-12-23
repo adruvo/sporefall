@@ -320,22 +320,23 @@ void fragment() {
 	float twig = smoothstep(0.1, 0.34, vein);
 	float trunk = smoothstep(0.34, 0.72, vein);
 	float wave = 0.5 + 0.5 * sin(depth * 60.0 - pulse_phase + noise_a.g * 1.5);
-	float pulse = wave * wave * wave * wave;
+	// A broad, soft wave: sap that flows, not a light that blinks.
+	float pulse = wave * wave;
 	vec3 vein_col = mix(col_myc, col_hot, 0.18 + 0.5 * trunk);
 	vein_col = mix(vein_col, col_rival, thorny * 0.5 * (1.0 - trunk));
 	vein_col = mix(vein_col, col_sap * 1.15, stand * 0.75);
 	float vein_light = (twig * 0.3 + trunk * 0.55) * (1.0 + 0.4 * ragged - 0.35 * plump);
-	vein_light *= 0.72 + 0.75 * pulse * (0.35 + trunk);
+	vein_light *= 0.86 + 0.3 * pulse * (0.35 + trunk);
 	myc = myc * (1.0 - 0.6 * trunk) + vein_col * vein_light;
-	myc += col_myc * vein_glow * (0.22 + 0.3 * pulse);
+	myc += col_myc * vein_glow * (0.3 + 0.12 * pulse);
 	// A surge is golden sap that races through the trunks.
-	myc += col_sap * surge * (trunk * (0.25 + 0.8 * pulse) + vein_glow * 0.18);
-	myc += col_sap * stand * (trunk * (0.12 + 0.6 * pulse) + twig * 0.12 * pulse + vein_glow * 0.14);
+	myc += col_sap * surge * (trunk * (0.5 + 0.25 * pulse) + vein_glow * 0.18);
+	myc += col_sap * stand * (trunk * (0.34 + 0.2 * pulse) + twig * 0.06 + vein_glow * 0.14);
 	// A blow far away or close by: the picture stands still, the colony carries it.
 	for (int i = 0; i < 4; i++) {
 		if (ripples[i].w > 0.0) {
 			float off = (length(p - ripples[i].xy) - ripples[i].z) * 9.0;
-			float ring = exp(-off * off) * ripples[i].w;
+			float ring = exp(-off * off) * ripples[i].w * 0.65;
 			myc += (col_hot * (0.1 + 0.5 * twig + 0.4 * trunk) + col_myc * 0.25) * ring;
 		}
 	}

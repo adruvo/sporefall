@@ -9,15 +9,12 @@ const GAP: float = 2.6
 
 var view: DishView
 
-var _time: float = 0.0
-
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-func _process(delta: float) -> void:
-	_time += 0.0 if Juice.reduced_motion else delta
+func _process(_delta: float) -> void:
 	if view != null and view.fresh:
 		queue_redraw()
 
@@ -65,10 +62,9 @@ func _draw_progress(sim: DishSim, center: Vector2, radius: float, cell: float) -
 func _draw_stand(sim: DishSim, center: Vector2, radius: float, cell: float) -> void:
 	var holds: bool = sim.stand.is_holding
 	var color: Color = Palette.nutrient() if holds else Palette.negative()
-	var beat: float = 0.5 + 0.5 * sin(_time * (7.0 if holds else 14.0))
 	var width: float = maxf(cell * 1.9, 6.0)
 	draw_arc(center, radius, 0.0, TAU, 128, Color(0.0, 0.0, 0.0, 0.6), width * 1.5, true)
-	draw_arc(center, radius, 0.0, TAU, 128, Color(color, 0.16 + 0.14 * beat), width, true)
+	draw_arc(center, radius, 0.0, TAU, 128, Color(color, 0.24), width, true)
 	var share: float = sim.stand.progress()
 	if share <= 0.002:
 		return
@@ -79,7 +75,7 @@ func _draw_stand(sim: DishSim, center: Vector2, radius: float, cell: float) -> v
 	draw_arc(center, radius, start, end, points, color, width, true)
 	draw_arc(center, radius, start, end, points, color.lightened(0.6), width * 0.3, true)
 	var head: Vector2 = center + Vector2.RIGHT.rotated(end) * radius
-	SoftBrush.disc(self, head, width * (0.9 + 0.3 * beat), Color.WHITE)
+	SoftBrush.disc(self, head, width, Color.WHITE)
 
 
 ## An arc in the color of the machine. It grows out of the socket while the machine warms up

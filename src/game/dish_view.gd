@@ -7,7 +7,8 @@ extends Control
 const SHADER: Shader = preload("res://src/game/dish.gdshader")
 ## The shader quad is this much larger than the grid (room for the rim shadow).
 const QUAD_SCALE: float = 1.06
-const PULSE_SPEED: float = 3.2
+## Slow enough to be a current. A surge doubles it at most, the end of a dish more.
+const PULSE_SPEED: float = 1.9
 const MAX_SHADOWS: int = 4
 const MAX_COILS: int = 3
 const MAX_RIPPLES: int = 4
@@ -127,14 +128,15 @@ func _process(delta: float) -> void:
 	_upload(false)
 	_surface.position = _quad_rect().position + shake_offset
 	var surging: bool = sim.pruner.is_surging() and sim.phase == DishSim.Phase.RUNNING
-	_surge = move_toward(_surge, 1.0 if surging else 0.0, delta * (4.0 if surging else 1.2))
+	# The light of the whole mat turns up and down slowly, never at a stroke.
+	_surge = move_toward(_surge, 1.0 if surging else 0.0, delta * (0.8 if surging else 0.45))
 	if not Juice.reduced_motion:
-		_pulse = fmod(_pulse + delta * PULSE_SPEED * (1.0 + 1.6 * _surge + 1.2 * takeover), TAU)
+		_pulse = fmod(_pulse + delta * PULSE_SPEED * (1.0 + 0.6 * _surge + 1.6 * takeover), TAU)
 	_material.set_shader_parameter("time", _time)
 	_material.set_shader_parameter("pulse_phase", _pulse)
 	_material.set_shader_parameter("surge", _surge)
 	var asleep: bool = sim.drive.is_held_back and sim.phase == DishSim.Phase.RUNNING
-	_awake = move_toward(_awake, 0.0 if asleep else 1.0, delta * (0.8 if asleep else 3.0))
+	_awake = move_toward(_awake, 0.0 if asleep else 1.0, delta * (0.6 if asleep else 1.2))
 	_material.set_shader_parameter("awake", _awake)
 	@warning_ignore("integer_division")
 	var birth: float = float((sim.ticks + ticks_after) / DishGrid.BIRTH_TICKS) / 255.0
@@ -183,7 +185,7 @@ func _update_hazards(delta: float) -> void:
 	var hazards: DishHazards = sim.hazards
 	_lamp = move_toward(_lamp, hazards.chamber.width, delta * 1.6)
 	_material.set_shader_parameter("lamp_width", _lamp)
-	_stand = move_toward(_stand, _stand_heat(), delta * 2.0)
+	_stand = move_toward(_stand, _stand_heat(), delta * 0.6)
 	_material.set_shader_parameter("stand", _stand)
 	if hazards.frost.is_active():
 		var coils: PackedVector4Array = PackedVector4Array()
