@@ -130,31 +130,38 @@ who plays well is faster than these numbers and a person who only watches is slo
 `test/unit/late_run_test.gd` plays colonies with every mutation on the hardest tier of every
 dish (`LateRun`). It asserts, dish by dish, that a player who only drops the first spore and
 watches never takes the dish, that an active one always does, after 20 to 38 seconds with a last
-stand of 6 to 20, and that the active run also banks more biomass. The second test turns every
-fork both ways and asserts that each side is the faster one in at least one dish. The third one
-asserts that the sides play differently: tips, open edge, spores, surges, honey, cells lost. To
-see the numbers:
+stand of 6 to 20, and that the active run also banks more biomass. The last test asserts that the
+sides of a fork play differently: tips, open edge, spores, surges, honey, and the cells that
+hazards take (what the player cuts or bursts does not count as lost).
+
+`test/unit/fork_hands_test.gd` asks which hand a side is made for. Bots that lean on one habit play
+both sides of a fork: one that pulls all the time (PULLER), one that cuts (CUTTER), one that bursts
+(BURSTER) and one that never answers the last stand (HEEDLESS). Each side has to be clearly faster
+for its own hand. Until 0.7.0 a test asked instead that each side be the faster one in some dish
+for the same all-round bot. To see the numbers:
 
 ```
 godot --headless --path . -s res://tools/late_probe.gd -- --seeds=12           every style
 godot --headless --path . -s res://tools/late_probe.gd -- --forks --seeds=16   both sides of every fork
+godot --headless --path . -s res://tools/late_probe.gd -- --hands --seeds=8    both sides, each with the hand it is made for
 ```
 
-Measured on 2026-12-22 (0.7.0), twelve seeds, hardest tier, everything grown. The dish fell for the
-idle player in 0 percent of the runs and for the active one in all of them:
+Measured on 2026-12-23 (0.8.0), 24 seeds, hardest tier, everything grown. Share of the runs in which
+the dish fell, and for the active bot when the stand begins and the dish falls. The heedless bot
+plays as well as the active one until the last stand and then ignores it:
 
-| Dish | Idle: covered when the clock runs out | Active: stand begins | Active: dish falls | Biomass idle / active |
-| --- | --- | --- | --- | --- |
-| 1 | 96% | 14.5 s | 25.5 s | 4496 / 5307 |
-| 2 | 69% | 13.7 s | 24.8 s | 10146 / 13329 |
-| 3 | 93% | 16.6 s | 27.5 s | 6040 / 6832 |
-| 4 | 89% | 14.6 s | 25.6 s | 6545 / 7938 |
-| 5 | 86% | 14.5 s | 25.5 s | 6948 / 7632 |
-| 6 | 97% | 12.5 s | 23.5 s | 6802 / 9143 |
+| Dish | Idle | Active | Active 0.7.0 | Novice 0.7.0 -> 0.8.0 | Heedless |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 0% | 96%, 11.6 > 24.9 s | 100%, 14.2 > 25.2 s | 100% -> 96% | 25% |
+| 2 | 0% | 100%, 10.5 > 21.2 s | 100%, 14.0 > 24.9 s | 79% -> 71% | 0% |
+| 3 | 0% | 100%, 13.9 > 25.0 s | 100%, 16.5 > 27.5 s | 88% -> 58% | 4% |
+| 4 | 0% | 100%, 12.2 > 25.3 s | 100%, 14.7 > 25.6 s | 67% -> 88% | 0% |
+| 5 | 0% | 100%, 12.3 > 24.4 s | 100%, 14.5 > 25.5 s | 46% -> 75% | 0% |
+| 6 | 0% | 100%, 10.5 > 22.0 s | 100%, 12.6 > 23.6 s | 100% -> 79% | 0% |
 
-In 0.6.0 the dish fell the moment it was covered, after 15.7, 14.3, 17.4, 15.6, 15.0 and 20.6
-seconds. A novice with everything grown takes 100, 92, 92, 67, 50 and 100 percent of the runs
-and needs 32 to 39 seconds.
+Whole campaigns, twelve seeds: 49.2 runs and 34 minutes for the active bot (0.7.0: 49.0 and 34), 61.2
+runs and 42 minutes for the novice (64.9 and 45). Runs per dish 10.2, 6.3, 10.8, 6.9, 8.0, 7.1 and 16.2,
+3.8, 10.7, 12.5, 9.8, 8.3.
 
 Test runs set `NO_STEAM=1` and never use a real Steam account. The real client is checked
 by hand with `tools\steam_check.cmd` (see `docs/steam-integration.md`).
@@ -199,9 +206,9 @@ Frames over 50 ms during a late run are printed with their tick. It needs a real
 code 0 and the line `AUTOPLAY OK` mean every step saw the screen it expected.
 
 `campaign` plays from an empty save to the epilogue with real input at six times the speed
-(about ten minutes) and prints a line per run. Last result, 0.7.0, 2026-12-22: 61 runs (16, 4, 11,
-13, 11, 6 per dish), 42.9 minutes inside runs, every ending seen (0.6.0: 70 runs,
-49.1 minutes).
+(about ten minutes) and prints a line per run. Last result, 0.8.0, 2026-12-23: 63 runs (17, 4, 11, 16, 10, 5
+per dish), 44.4 minutes inside runs, every ending seen (0.7.0: 61 runs, 42.9 minutes). The walk
+answers the last stand as its hint says; one that ignores it loses the dish.
 
 The screenshots are for looking at. After any visible change open them and check: nothing
 clipped or overlapping at 1280x800, focus ring visible, text readable, hints match the
@@ -217,6 +224,13 @@ tools\gallery.cmd NAME [WxH] [--only=screens|dishes|strip] [--dish=6] [--young] 
 writes them to `out\gallery\NAME` (or `GALLERY_DIR`). A name that ends with `_sk` is in Slovak.
 `--young` plays a dish whose own page is not grown yet, `--other` takes the second side of every
 fork. Run it before and after a visual change and put the pairs side by side.
+
+### Calm picture
+
+A run of dish 6 is filmed (`--write-movie`, 30 pictures a second) and every tile of the picture is
+checked for light that swings 2 to 15 times a second. In 30 seconds of play the mean swing went from
+1.96 (0.7.0) to 1.36 of 255 steps, and the share of the picture that swings by more than 3 steps from
+18 to 12 percent. Two films, one each, with different runs in them.
 
 ### Start and hitches
 
@@ -259,25 +273,26 @@ With `stand` at the end (`900d6stand`) the dish can fall, so the last stand is i
 Without it the goal is out of reach and the dish stays full until the clock ends.
 
 Measured on the development PC (RTX 3070 Ti, Ryzen 7 3700X) at 1920x1080, 900 frames, vsync off,
-2026-12-22. 0.6.0 and 0.7.0 took turns, twice each. Other programs used 9 to 33 percent of the
-processor. Mean (p95, worst frame) in ms:
+2026-12-23. 0.7.0 and 0.8.0 took turns, twice each. Other programs used 63 to 100 percent of the
+processor, so the numbers are higher than on a quiet PC and only the pairs can be compared.
+Mean (p95, worst frame of both runs) in ms:
 
-| Dish | 0.6.0 | 0.7.0 | 0.7.0 with the last stand |
-| --- | --- | --- | --- |
-| 1 | 2.1 (4.3, 14.6) | 1.1 (2.0, 7.0) | 1.4 (2.6, 13.8) |
-| 2 | 2.9 (5.7, 10.8) | 1.3 (2.5, 6.6) | 1.6 (3.2, 16.6) |
-| 3 | 2.1 (4.1, 11.4) | 1.2 (2.0, 4.7) | 1.5 (2.8, 9.8) |
-| 4 | 2.3 (4.3, 15.0) | 1.2 (2.1, 5.7) | 1.4 (2.7, 7.6) |
-| 5 | 2.1 (4.1, 10.0) | 1.1 (1.9, 3.8) | 1.4 (2.7, 5.6) |
-| 6 | 3.1 (6.2, 14.6) | 1.5 (2.9, 8.5) | 1.4 (2.6, 7.4) |
+| Dish | 0.7.0 | 0.8.0 | 0.7.0, last stand | 0.8.0, last stand | 0.7.0, simple | 0.8.0, simple |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 2.8 (6.2, 24) | 2.6 (5.2, 34) | 1.8 (3.2, 8) | 2.2 (4.4, 8) | 1.7 (3.2, 8) | 1.9 (3.7, 7) |
+| 2 | 3.7 (7.1, 54) | 2.9 (6.1, 20) | 2.7 (5.3, 14) | 2.3 (4.9, 8) | 2.5 (4.9, 9) | 2.1 (4.6, 8) |
+| 3 | 2.5 (4.7, 8) | 2.4 (4.8, 9) | 2.0 (3.7, 7) | 2.1 (4.1, 9) | 2.2 (4.2, 12) | 2.2 (4.7, 9) |
+| 4 | 2.1 (4.0, 14) | 2.2 (3.9, 8) | 2.1 (4.0, 8) | 2.0 (3.9, 8) | 2.0 (3.8, 9) | 2.1 (3.9, 8) |
+| 5 | 2.1 (3.9, 7) | 2.1 (3.8, 10) | 1.9 (3.4, 7) | 2.0 (3.9, 7) | 2.0 (3.9, 8) | 1.8 (3.2, 9) |
+| 6 | 2.2 (4.1, 10) | 2.1 (3.9, 10) | 2.2 (4.3, 10) | 2.1 (4.2, 11) | 2.1 (3.9, 10) | 2.3 (4.7, 12) |
 
-On the same day with several other games running dish 6 took 8.9 ms in 0.6.0 and 3.9 in 0.7.0, so
-compare only numbers that were taken in turns. The graphics card needs 0.35 to 0.40 ms in both.
-One sim step got a little dearer: 0.9 to 1.6 ms on average, p95 up to 3.7 (0.6.0: up to 3.3).
+The two versions are equal within the noise. On a quieter PC 0.7.0 took 1.1 to 1.6 ms. Simple graphics
+takes the graphics card 0.26 to 0.31 ms instead of 0.54 to 0.87, and saves next to nothing on the
+processor: what is left there is the sim (1.3 to 2.8 ms a step) and the readouts.
 
 The limit is 5 ms on average. The time went into draw calls from script: every antialiased circle
 and line is a drawing of its own. `SoftBrush` paints them from one texture, which halved the calls.
-Simple graphics was not measured again, and nothing was measured on a weak graphics chip. Run the
+Nothing was measured on a weak graphics chip. Run the
 bench again after any change to `DishSim`, `DishView` or the shader and update the numbers here.
 
 ## CI
@@ -291,4 +306,11 @@ bench again after any change to `DishSim`, `DishView` or the shader and update t
 4. upload test reports and builds as artifacts
 
 A second job runs the autoplay smoke under `xvfb` at 1280x800 and uploads the screenshots.
-It uses software rendering and is marked `continue-on-error`: it informs, it does not block.
+It uses software rendering and is marked `continue-on-error`: it informs, it does not block, and
+the run is green even when this job failed. So run the same walk before a push and read the
+result of every job after it:
+
+```
+godot --path . --rendering-driver opengl3 --audio-driver Dummy --resolution 1280x800 -- --autoplay=smoke
+gh run view RUN --json jobs --jq ".jobs[] | .name + \": \" + .conclusion"
+```

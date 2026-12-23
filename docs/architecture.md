@@ -44,6 +44,10 @@ DishSim            one run: phases, tips, mat spread, nutrients, payout
   MatSpread        the mat behind the tips: a frontier queue with a budget per tick
   Drive            how awake the mat is: a large one creeps until the player pulls, cuts or bursts
   LastStand        the climax: a dish at its goal fights back until it was held long enough
+    StandAssault   what it fights with: blows that are announced, land or are answered. One per
+                   dish: StandQueen, StandFlashes, StandGlaciers, StandSchool, StandPlague,
+                   StandRestart. The view, the hints and the bot ask it where the answer is
+    BarrenGround   burnt gel that some of them leave and that opens again by itself
   FoodStores       the honey of a hoarder, opened by a burst
   SporeLanding     what a spore does where it comes down
   DishHazards      everything a dish does to the colony in one place, stepped once per tick
@@ -53,7 +57,6 @@ DishSim            one run: phases, tips, mat spread, nutrients, payout
     VirusFront     dish 5: needle, spread through connected growth, scabs, immunity
     PowerLines     dish 6: sockets at the rim that switch the machines off for good
     LabShifts      dish 6: which machine has the power, the breaks and the announcements
-    DieBack        poison that breaks holes into the mat during the last stand
     StrainDrops    late tiers: marks a spot and drops a resistant strain, DishThreats grows it
   SporeCloud       spores in flight after a burst
   SimEvents        what happened this tick, for sound and effects; the view clears it
@@ -67,7 +70,7 @@ Feats              three challenges per dish, counted from the sim, paid once by
 DishGoals          the marks on the rim, what is next and what reaching one pays
 BotReflexes        how the bot answers a swimmer, a needle and the cold
 LateRun            one bot run with everything grown, for the fork and idle tests
-BotPlayer / CampaignBot   a scripted player in five styles for balance, hints and the menu dish
+BotPlayer / CampaignBot   a scripted player in several styles and hands for balance, hints and the menu dish
 ```
 
 Growth has two parts. Hyphal tips are agents that walk, branch, tire and eat; they give the
@@ -90,7 +93,8 @@ antibiotic never appear in one dish; the shader knows which one from the dish.
 The view (`src/game/`) is `Game` (input, loop, flow), `DishView` (uploads the two buffers
 and runs `dish.gdshader`), `ChamberLayer` (lamps, plates, blooms, flash
 marks of dish 2), `HazardLayer` (coil clock, inlet, swimmers, needle, sockets), `StrainLayer`
-(pipette and crown of a strain), `RimLayer` (coverage, last stand
+(pipette and crown of a strain), `StandLayer` (the queen, flashes, glaciers, schools, needles and
+sockets of the last stand), `RimLayer` (coverage, last stand
 and shifts on the rim), `DishOverlay` (nodes, tips, spores, sparks, numbers, pointer),
 `RunFx` (turns `SimEvents` into sound, light and particles; the picture itself stands still,
 see `ScreenShake`), `RunCoach` (hints and their
@@ -215,10 +219,15 @@ are stored as `InputEvent` objects in the config file, only for actions the play
 
 `src/ui/lab/` holds what makes the screen a workbench. `Backdrop` stacks `bench.gdshader`
 (one `style` per dish: oak, punched steel, frosted steel, tread plate, cloth, tiles),
-`LabProps` (things that lie still, drawn once per dish and size), `LabMachines` (two
-instruments per dish that read the sim, 20 pictures a second) and the spores in the air. Bench and instruments are painted into a
+`LabProps` (paper, hoses and growth that lie flat), `LabSolids` (the cases, bowls, rods and screws
+of everything with a body), `LabMachines` (what moves in the two instruments of a dish and reads the
+sim, 20 pictures a second), a second `LabSolids` for the glass in front of it and the spores in the
+air. A body is a rounded box, disc or ring with `solid.gdshader`: material, bevel, light, worn edges
+and its own shadow. Bench and bodies are painted into a
 `SubViewport` and again only when the dish, the size or the glow of the colony has changed. Readouts are `InstrumentPanel` housings with `Dial`
-and `Vial` in them. All of it is drawn in code.
+and `Vial` in them. All of it is drawn in code. The mutation web is seen through an eyepiece
+(`lens.gdshader`, one rect behind `WebStage`), and its nodes and the colony in the middle are glass
+beads (`bead.gdshader`, round for a stat, six sided for a rule).
 
 What costs time is drawing calls from script, not the graphics card, so things are drawn only
 when they have moved: the face of a `Dial` once, its hand when the value changes, the layers on

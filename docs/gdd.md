@@ -33,16 +33,27 @@ resistant strain on it, and held through the last stand.
 ### The last stand
 
 A dish that is as good as taken fights back (`LastStand`). The ring on the rim turns to gold and
-starts to close; until it has closed, the colony must keep its ground. It takes 40 percent of the
-time that is left, at most 11 seconds: whoever gets there on the last second has won at once, a
-strong colony that is early has to earn its dish. The ring waits, red, while more than 6 percent
-of the dish below the goal is missing or a strain stands, and the clock keeps running.
+starts to close; until it has closed, the colony must keep its ground. It takes half of the
+time that is left, at most 15.5 seconds: whoever gets there on the last second has won at once, a
+strong colony that is early has to earn its dish. While more than 5 percent of the dish below the
+goal is missing or a strain stands, the ring turns red and runs back, a little slower than it
+closes, and the clock keeps running. A stand that fails still counts as the coverage it reached.
 
-Every dish fights with what it does best: agar drops one strain after the other, the lamps race,
-ice breaks in from all sides, the pump turns and a swarm of swimmers comes, the needle comes at
-once, the machines of the lab change twice as fast. On top of that poison breaks holes into the
-mat of every dish (`DieBack`). The veins burn in more and more gold and a heart beats faster
-until the dish falls. A stand that fails still counts as the coverage it reached.
+Every dish fights with an assault of its own (`StandAssault`), built from the hazard the player
+has learned there. Every blow is announced where it will land, and one verb answers it. An
+answered blow pays biomass; one that lands takes ground that stays lost for a while.
+
+| Dish | Assault | What it does when nobody answers | The answer |
+| --- | --- | --- | --- |
+| 1 | The queen | a rival queen comes down in the mat, swallows it from inside and calls daughters that hold up the ring | burst at her edge or pull tips into her: she shrinks to a stump and calls nobody for a while |
+| 2 | The storm | flashes in rows of three, each leaves barren gel | burst the marked spots before the flash |
+| 3 | The glaciers | two tongues of ice at a time run from the rim to the middle | a burst beside the head breaks the whole tongue |
+| 4 | The school | a school of swimmers grazes a lane through the mat | one cut across the school, along the dashed line |
+| 5 | The outbreak | two needles at once, and the virus runs without a pause | burst the marks, or the sick patch before it spreads |
+| 6 | The restart | the sockets load up one after another and burn everything around them | hold the pull on the loading socket until it chokes |
+
+A card in the panel names the assault and its answer in one line, and a dashed line, a blade or a
+mark in the dish shows where.
 
 ### What keeps a strong colony busy
 
@@ -63,8 +74,8 @@ rules answer its strength:
 Every second to spare adds 1.8 percent to the payout of a dish that falls (at most 25
 seconds count), so waiting for the clock never pays more than taking the dish.
 
-An idle player with every mutation loses every dish; an active one reaches the goal after 12 to
-17 seconds of a 45 second clock and has the dish after 24 to 28 (`late_run_test.gd`).
+An idle player with every mutation loses every dish; an active one reaches the goal after 10 to
+14 seconds of a 45 second clock and has the dish after 21 to 25 (`late_run_test.gd`).
 
 ### Challenges
 
@@ -89,6 +100,10 @@ Biomass comes from nutrients (most of it early), from coverage (1 per 160 cells 
 peak), from rival bounties and from the bonus for consuming a dish.
 
 ## Between runs
+
+A dish that falls for the first time stays on the screen alone, with its fruiting bodies and its
+stamp, until the player taps. The summary is a narrow column where the readouts were, so the dish
+stays in view, eaten or not.
 
 The run summary names the mark that was reached ("40% reached!"), shows the coverage on a
 bar with all marks and how much is missing to the next one, the biomass, and what the next
@@ -120,26 +135,31 @@ the next dish, not a trap that ruins a save. Each side takes something away.
 
 | Fork | One side | The other side |
 | --- | --- | --- |
-| Growth | **Runner**: tips run and last half again as long, two fifths more of them, a ragged thin mat | **Cushion**: the mat thickens a third faster in round tufts and dozes off later, less than half the tips, slower |
-| Feeding | **Hoarder**: food pays half again as much and stays in the mat as honey, a burst opens it for more biomass and spores; it sprouts nothing | **Glutton**: food pays two fifths less, but every bite starts a long surge |
-| Spores | **Mortar**: a burst throws one heavy spore at the worst thing in reach. It lands as a big patch and breaks discs, ice and rivals | **Cloud**: two and a half times the spores, ready two fifths sooner, less far, smaller patches |
-| Warfare | **Parasite**: thorns, attacks more than twice as fast, a dissolved rival fills the energy and starts a surge, but is bitten twice as much | **Fortress**: armor plates, a fraction of bites, ice, virus and burns gets through, but attacks a fifth slower |
-| Control | **Shepherd**: pulling costs two fifths, reaches the whole dish and keeps the mat wide awake, surges are less than half as long | **Reaper**: the blade is more than twice as wide, surges are twice as long, pulling costs more and wakes the mat less |
+| Growth | **Runner**: two fifths more tips that last half again as long, a ragged thin mat. The tips run almost twice as fast. It lives from being pulled: led its mat grows faster, left alone it thins out | **Cushion**: the mat thickens half again as fast in round tufts, even faster when nobody pulls, and dozes off much later. A third of the tips, slower, and pulling wakes it only a little |
+| Feeding | **Hoarder**: food pays half again as much and stays in the mat as honey, a burst opens it for more biomass and spores; it sprouts nothing | **Glutton**: food pays two fifths less, but every bite taken while the player pulls starts a long surge |
+| Spores | **Mortar**: a burst throws one heavy spore at the worst thing in reach. It lands as a big patch and breaks discs, ice and rivals. A miss takes four times as long to reload, a hit a third of the time | **Cloud**: many more spores and ready in a third of the time, less far, smaller patches: made for bursting all the time |
+| Warfare | **Parasite**: thorns, attacks more than twice as fast, a dissolved rival fills the energy and starts a surge, but is bitten twice as much | **Fortress**: armor plates, a fraction of bites, ice, virus and burns gets through, four fifths of the mat live through a wound of the last stand, and more may be missing when it ends, but attacks a fifth slower |
+| Control | **Shepherd**: pulling costs two fifths, reaches the whole dish, spreads the mat a third faster while it lasts and keeps it wide awake, surges are a third as long | **Reaper**: the blade is more than twice as wide, surges are almost three times as long and wake the mat, pulling costs more, spreads half as much and wakes it less |
 
-Which side is right depends on the dish. Measured with the active bot on the hardest tier: the
-glutton is a little faster everywhere and the hoarder brings home twice the biomass; the mortar
-is faster in dish 2, the cloud in 1, 3, 4 and 5; the fortress in 2, the parasite in the others;
-the shepherd in 2, the reaper in the others; the cushion in 2, the runner from 3 on. The seconds
-are close on purpose. What differs is the way there, and `late_run_test.gd` holds both. Means
-over all six dishes with everything else grown (12 seeds, 2026-12-22):
+Which side is right depends on how the player plays, and then on the dish. Measured with bots that
+lean on one habit, hardest tier, everything else grown, means over all six dishes (8 seeds,
+`late_probe.gd -- --hands`, 2026-12-23), seconds until the dish falls:
 
-| Fork | First side | Second side |
+| Hand | Made for it | The other side |
 | --- | --- | --- |
-| Runner, cushion | 108 tips in a run, 35% of the mat is open edge | 40 tips, 28% edge |
-| Hoarder, glutton | 8,400 biomass, 16 honey cells opened, 19 s in a surge | 4,300 biomass, no honey, 21 s in a surge |
-| Mortar, cloud | 270 spores | 840 spores |
-| Parasite, fortress | 1,670 cells lost | 720 cells lost |
-| Shepherd, reaper | 4.5 surges, 215 cells cut away | 1.6 surges but longer, 271 cells cut away |
+| Pulls all the time | runner 25.9 | cushion 27.2 |
+| Mostly cuts | cushion 27.0 | runner 29.2 (never takes dish 2) |
+| Pulls to food | glutton 23.8 | hoarder 26.3 |
+| Bursts for biomass | hoarder 8,700 biomass | glutton 4,350 biomass, half a second faster |
+| Bursts in dish 2 | mortar 33.7 | cloud 43.5 (takes it in a quarter of the runs) |
+| Bursts in dish 1, 3, 4, 5, 6 | cloud 24.0 | mortar 24.7 |
+| Answers every danger | parasite 23.7 | fortress 28.1 |
+| Ignores the last stand | fortress 37.5, takes dish 2, 5 and 6 | parasite 47.8, takes almost nothing |
+| Pulls all the time | shepherd 25.9 | reaper 28.8 |
+| Mostly cuts | reaper 26.9 | shepherd 29.2 (never takes dish 2) |
+
+`fork_hands_test.gd` holds these, `late_run_test.gd` that the sides also look different: tips, open
+edge, spores, surges, honey, cells lost to hazards.
 
 A page that is still sealed can be opened: it shows the color of its dish, how many nodes wait
 behind the frosted glass, one sentence of promise and the danger as a small moving picture.
@@ -267,18 +287,18 @@ With the shears alone a colony on an early tier covers almost three times as muc
 that is left alone, so the first cut a player tries on old growth is visibly worth it.
 
 The whole game, runs per dish until it falls (means of 12 seeds, 6 for the last row,
-0.7.0, 2026-12-22):
+0.8.0, 2026-12-23):
 
 | Play style | 1 | 2 | 3 | 4 | 5 | 6 | All | Minutes inside runs |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| active | 10.2 | 6.8 | 9.1 | 7.9 | 6.2 | 8.7 | 48.8 | 34 |
-| active, 0.6.0 | 10.2 | 7.1 | 9.3 | 8.8 | 6.8 | 13.9 | 55.9 | 39 |
-| novice | 16.3 | 3.8 | 11.0 | 14.3 | 11.2 | 9.7 | 66.3 | 46 |
-| novice, 0.6.0 | 16.2 | 4.4 | 12.7 | 13.8 | 10.7 | 6.1 | 63.8 | 44 |
-| never prunes | 14.8 | 5.0 | 12.0 | 14.3 | 8.2 | 10.7 | 65.0 | 46 |
+| active | 10.2 | 6.3 | 10.8 | 6.9 | 8.0 | 7.1 | 49.2 | 34 |
+| active, 0.7.0 | 10.2 | 7.0 | 8.8 | 8.0 | 6.3 | 8.7 | 49.0 | 34 |
+| novice | 16.2 | 3.8 | 10.7 | 12.5 | 9.8 | 8.3 | 61.2 | 42 |
+| novice, 0.7.0 | 16.3 | 4.3 | 10.0 | 13.8 | 11.3 | 9.3 | 64.9 | 45 |
+| never prunes, 0.7.0 | 14.8 | 5.0 | 12.0 | 14.3 | 8.2 | 10.7 | 65.0 | 46 |
 
 Somebody who only drops the spore never takes a dish. The lab used to spread most, 2 to 19
-runs for the active bot, depending on what it could afford when it got there. Now it is 7 to 11.
+runs for the active bot, depending on what it could afford when it got there. Now it is 6 to 8.
 
 The bot shops in no time. With about half a minute per run for the summary and the web, the
 celebrations, and a person who needs a run or two more to understand each dish, that is an
