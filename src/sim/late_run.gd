@@ -60,6 +60,8 @@ static func play(
 	var second: float = 1.0 / float(DishSim.TICKS_PER_SECOND)
 	while sim.phase != DishSim.Phase.ENDED:
 		bot.act(sim)
+		# What the player cuts and bursts is no loss.
+		cells = sim.grid.mycelium_cells
 		sim.step()
 		score[Score.TIPS] += float(sim.tip_count)
 		score[Score.PULLED] += second * float(sim.is_steering())
@@ -69,7 +71,6 @@ static func play(
 		surging = sim.pruner.surge > 0.0
 		score[Score.RIVALS] += second * float(mini(sim.threats.colonies_alive, 1))
 		score[Score.LOST] += float(maxi(cells - sim.grid.mycelium_cells, 0))
-		cells = sim.grid.mycelium_cells
 		if sim.ticks == EDGE_TICK:
 			score[Score.EDGE] = _edge_share(sim.grid)
 		if sim.stand.is_active():

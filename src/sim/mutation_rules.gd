@@ -189,36 +189,47 @@ static func _late_params(p: RunParams, levels: Dictionary[String, int]) -> void:
 	p.rule_legion = level_of(levels, "legion") > 0
 
 
-## Every side of a fork gives something and takes something away, so much of both that the
-## colony looks and plays differently (tools/late_probe.gd -- --forks).
+## Every side of a fork is made for another hand: what wakes the mat with one side leaves it
+## cold with the other. Runner, glutton and shepherd want to be pulled, cushion and reaper to be
+## let go and cut, hoarder and cloud to be burst all the time, the mortar now and then. The
+## parasite lives from answered blows, the fortress sits them out
+## (tools/late_probe.gd -- --hands).
 static func _fork_params(p: RunParams, levels: Dictionary[String, int]) -> void:
 	if level_of(levels, "runner") > 0:
 		p.look_edge = 1.0
-		p.tip_speed *= 1.5
+		p.tip_speed *= 1.9
 		p.tip_life *= 1.5
 		p.max_tips = roundi(float(p.max_tips) * 1.4)
-		p.spread_per_thousand *= 0.85
+		p.pull_top = 1.0
+		p.spread_per_thousand *= 0.7
+		p.steer_spread *= 1.8
+		p.hands_off = 0.8
 	elif level_of(levels, "cushion") > 0:
 		p.look_edge = -1.0
-		p.spread_base *= 1.3
-		p.spread_per_thousand *= 1.3
+		p.spread_per_thousand *= 1.55
 		p.spread_cap *= 1.15
-		p.calm_rate *= 1.3
+		p.hands_off = 1.8
+		p.calm_rate *= 2.4
+		p.pull_top = 0.35
 		p.tip_speed *= 0.7
-		p.max_tips = roundi(float(p.max_tips) * 0.45)
+		p.max_tips = roundi(float(p.max_tips) * 0.35)
 	if level_of(levels, "hoarder") > 0:
 		p.nutrient_mult *= 1.5
 		p.nutrient_sprouts = 0
 		p.rule_store = true
 	elif level_of(levels, "glutton") > 0:
 		p.nutrient_mult *= 0.6
-		p.food_surge = 75.0
+		p.food_surge = 130.0
 	if level_of(levels, "mortar") > 0:
 		p.rule_mortar = true
+		p.burst_cooldown = roundi(float(p.burst_cooldown) * 4.0)
+		p.hit_reload = 0.35
+		p.burst_wake = 1.0
 	elif level_of(levels, "cloud") > 0:
-		p.burst_spores = roundi(float(p.burst_spores) * 2.5)
+		p.burst_spores = roundi(float(p.burst_spores) * 1.6)
 		p.burst_reach = 0.7
-		p.burst_cooldown = roundi(float(p.burst_cooldown) * 0.6)
+		p.burst_cooldown = roundi(float(p.burst_cooldown) * 0.35)
+		p.burst_wake = 1.0
 		p.spore_patch = 2.5
 	if level_of(levels, "parasite") > 0:
 		p.look_skin = -1.0
@@ -227,6 +238,8 @@ static func _fork_params(p: RunParams, levels: Dictionary[String, int]) -> void:
 		p.bite_share = 2.0
 		p.kill_surge = 120.0
 		p.kill_energy = 100.0
+		p.parry_surge = 90.0
+		p.parry_ring = 20.0
 	elif level_of(levels, "fortress") > 0:
 		p.look_skin = 1.0
 		p.attack_power *= 0.8
@@ -236,16 +249,20 @@ static func _fork_params(p: RunParams, levels: Dictionary[String, int]) -> void:
 		p.virus_share = 0.5
 		p.ice_share = 0.3
 		p.uv_resist = 1.0 - (1.0 - p.uv_resist) * 0.5
+		p.stand_slack = 0.06
+		p.scorch_keep = 0.8
 	if level_of(levels, "shepherd") > 0:
 		p.steer_cost *= 0.4
 		p.steer_radius = DishGrid.RADIUS * 2.0
 		p.steer_turn *= 1.4
-		p.surge_length = 0.4
-		p.steer_spread *= 1.2
+		p.steer_spread *= 1.35
 		p.pull_top = 1.0
+		p.surge_length = 0.3
 	elif level_of(levels, "reaper") > 0:
 		p.steer_cost *= 1.8
+		p.steer_spread *= 0.5
 		p.blade = 2.4
 		p.prune_energy *= 2.0
-		p.surge_length = 2.0
-		p.pull_top = 0.4
+		p.surge_length = 2.8
+		p.surge_wakes = true
+		p.pull_top = minf(p.pull_top, 0.4)

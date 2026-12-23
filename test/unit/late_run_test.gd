@@ -1,23 +1,10 @@
 extends GdUnitTestSuite
 ## The end of every dish: a colony with everything it can grow, on the hardest tier. Leading
-## it has to matter, and no side of a fork may be the right answer everywhere.
+## it has to matter, and the sides of a fork play differently. Which hand each side is made
+## for is in fork_hands_test.gd.
 
 const SEEDS: int = 5
 const FORK_SEEDS: int = 16
-## A dish in which each side takes the dish sooner than the other one.
-## Measured with tools/late_probe.gd -- --forks. The hoarder is there for the biomass.
-const HOME: Dictionary[String, int] = {
-	"runner": DishDefs.DISH_COLD,
-	"cushion": DishDefs.DISH_UV,
-	"glutton": DishDefs.DISH_COLD,
-	"mortar": DishDefs.DISH_UV,
-	"cloud": DishDefs.DISH_COLD,
-	"parasite": DishDefs.DISH_AGAR,
-	"fortress": DishDefs.DISH_UV,
-	"shepherd": DishDefs.DISH_UV,
-	"reaper": DishDefs.DISH_COLD,
-}
-
 ## What gives a side away, and how many times more of it than its other side has.
 const TELLS: Dictionary[String, Dictionary] = {
 	"runner": {LateRun.Score.TIPS: 1.8, LateRun.Score.EDGE: 1.2},
@@ -67,19 +54,6 @@ func test_a_player_who_only_watches_loses_every_dish_that_an_active_one_takes() 
 		assert_float(seconds).override_failure_message(note).is_between(20.0, 38.0)
 		var stand: float = seconds - active[LateRun.Score.STAND]
 		assert_float(stand).override_failure_message(note).is_between(6.0, 20.0)
-
-
-func test_each_side_of_every_fork_wins_somewhere() -> void:
-	for def: MutationDef in MutationDefs.all():
-		if not def.is_fork():
-			continue
-		if not HOME.has(def.id):
-			assert_str(def.id).is_equal("hoarder")
-			continue
-		var mine: float = _score(def.id, HOME[def.id])[LateRun.Score.SECONDS]
-		var other: float = _score(def.other_side, HOME[def.id])[LateRun.Score.SECONDS]
-		var note: String = "%s %.2f, %s %.2f" % [def.id, mine, def.other_side, other]
-		assert_float(mine).override_failure_message(note).is_less(other)
 
 
 func test_the_sides_of_a_fork_play_differently() -> void:

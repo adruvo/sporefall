@@ -284,21 +284,21 @@ FX_CURED,Stopped!,Zastavený!
 FX_LINE,Power cut!,Bez prúdu!
 FX_SHATTER,Shattered,Rozbitý
 MUT_RUNNER_NAME,Runner,Bežec
-MUT_RUNNER_DESC,"Tips run half again as fast and far, and there are more of them. The mat behind them stays thin and ragged.",Hroty bežia o polovicu rýchlejšie aj ďalej a je ich viac. Porast za nimi ostáva riedky a strapatý.
+MUT_RUNNER_DESC,"Tips run almost twice as fast, and there are more of them. The mat is wide awake while you pull and slows down when you let go.","Hroty bežia skoro dvakrát rýchlejšie a je ich viac. Kým ťaháš, porast rastie naplno. Keď pustíš, spomalí."
 MUT_CUSHION_NAME,Cushion,Vankúš
-MUT_CUSHION_DESC,"The mat thickens a third faster in round tufts and hardly falls asleep. Less than half the tips are left, and they are slow.",Porast hustne o tretinu rýchlejšie v okrúhlych trsoch a skoro nezaspí. Hrotov ostane menej než polovica a sú pomalé.
+MUT_CUSHION_DESC,"Hands off: while you do not pull, the mat thickens much faster in round tufts and hardly falls asleep. Pulling hardly wakes it, and less than half the tips are left.","Ruky preč: kým neťaháš, porast hustne oveľa rýchlejšie v okrúhlych trsoch a skoro nezaspí. Ťah ho sotva zobudí a hrotov ostane menej než polovica."
 MUT_HOARDER_NAME,Hoarder,Škrečok
-MUT_HOARDER_DESC,"Food pays half again as much and stays in the mat as honey. A burst beside it opens it: more biomass, more spores. Nothing sprouts from food.",Potrava dá o polovicu viac a ostane v poraste ako med. Výtrusy vedľa neho ho otvoria: viac biomasy aj výtrusov. Z potravy nič nevyrazí.
+MUT_HOARDER_DESC,"Food pays half again as much and stays in the mat as honey. A burst beside it opens it: more biomass and more spores. Nothing sprouts from food.","Potrava dá o polovicu viac a ostane v poraste ako med. Rozprsknutie vedľa neho ho otvorí: viac biomasy a viac výtrusov. Z potravy nič nevyrazí."
 MUT_GLUTTON_NAME,Glutton,Pažravec
-MUT_GLUTTON_DESC,"Every bite starts a long surge, but food pays not much more than half.","Každé sústo spustí dlhý príval, ale potrava dá len o niečo viac než polovicu."
+MUT_GLUTTON_DESC,"Every bite you pull the colony to starts a long surge. Food pays not much more than half, and without pulling there is no surge.","Každé sústo, ku ktorému porast ťaháš, spustí dlhý príval. Potrava dá len o niečo viac než polovicu a bez ťahania príval nie je."
 MUT_MORTAR_NAME,Mortar,Mažiar
-MUT_MORTAR_DESC,"A burst throws one heavy spore at the worst thing in reach. It breaks discs, ice and rivals and lands as a big patch.","Rozprsknutie vystrelí jeden ťažký výtrus na najhoršiu vec v dosahu. Rozbije disky, ľad aj súperov a dopadne ako veľký trs."
+MUT_MORTAR_DESC,"A burst is rare, but it wakes the whole mat and throws one heavy spore at the worst thing in reach. It breaks discs, ice and rivals. A burst that hits something reloads quickly.","Rozprsknutie je vzácne, ale zobudí celý porast a vystrelí jeden ťažký výtrus na najhoršiu vec v dosahu. Rozbije disky, ľad aj súperov. Keď niečo zasiahneš, nabije sa rýchlo."
 MUT_CLOUD_NAME,Cloud,Oblak
-MUT_CLOUD_DESC,"Two and a half times as many spores, ready almost twice as often. They fly less far and land as small patches.","Dvaapolkrát toľko výtrusov, nabité skoro dvakrát častejšie. Doletia menej ďaleko a dopadnú ako malé trsy."
+MUT_CLOUD_DESC,"Half again as many spores, ready almost three times as often. Keep bursting and the mat never dozes off. They fly less far and land as small patches.","O polovicu viac výtrusov, nabité skoro trikrát častejšie. Kým rozprskávaš, porast nikdy nezaspí. Doletia menej ďaleko a dopadnú ako malé trsy."
 MUT_PARASITE_NAME,Parasite,Parazit
-MUT_PARASITE_DESC,"Thorns: you eat rivals more than twice as fast, and each one you dissolve fills your energy and starts a surge. They bite twice as hard.",Tŕne: súperov žerieš viac než dvakrát rýchlejšie a každý rozpustený ti doplní energiu a spustí príval. Hryzú dvakrát silnejšie.
+MUT_PARASITE_DESC,Thorns: you eat rivals more than twice as fast. Each one you dissolve and each blow you answer in the last stand starts a surge. They bite twice as hard.,Tŕne: súperov žerieš viac než dvakrát rýchlejšie. Každý rozpustený súper a každý odvrátený úder na konci spustí príval. Hryzú dvakrát silnejšie.
 MUT_FORTRESS_NAME,Fortress,Pevnosť
-MUT_FORTRESS_DESC,"Armor plates: bites, swimmers, ice, virus, poison and lamp hardly get through. You eat rivals slower.","Pancier: uhryznutia, baktérie, ľad, vírus, jed ani lampa skoro neprejdú. Súperov žerieš pomalšie."
+MUT_FORTRESS_DESC,"Armor plates: bites, swimmers, ice, virus and flashes hardly get through, and the ring closes even with some ground lost. You eat rivals slower.","Pancier: uhryznutia, baktérie, ľad, vírus ani záblesky skoro neprejdú a kruh sa zatvára aj s menším porastom. Súperov žerieš pomalšie."
 MUT_SHEPHERD_NAME,Shepherd,Pastier
 MUT_SHEPHERD_DESC,"Pulling costs less than half, reaches the whole dish and turns tips harder. Surges are much shorter.","Ťahanie stojí menej než polovicu, dosiahne po celej miske a hroty stáča prudšie. Prívaly sú oveľa kratšie."
 MUT_REAPER_NAME,Reaper,Žnec
