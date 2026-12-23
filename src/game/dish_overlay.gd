@@ -149,7 +149,7 @@ func add_glow(grid_point: Vector2, size_cells: float, color: Color, seconds: flo
 
 ## Burst of sparks flying out of a grid position. speed in cells per second.
 func add_sparks(grid_point: Vector2, count: int, color: Color, speed: float = 22.0) -> void:
-	var wanted: int = count / 3 if Juice.reduced_motion or Juice.simple_effects else count
+	var wanted: int = count / 3 if Juice.reduced_motion or Juice.simple_effects else count * 3 / 5
 	for index: int in wanted:
 		if _spark_at.size() >= MAX_SPARKS:
 			return
@@ -392,7 +392,7 @@ func _draw_cores(sim: DishSim, cell: float) -> void:
 		if not sim.threats.is_colony_alive(colony) or sim.threats.is_strain(colony):
 			continue
 		var at: Vector2 = view.grid_to_local(sim.threats.core_position(colony))
-		var beat: float = 0.0 if Juice.reduced_motion else sin(_time * 4.0 + float(colony))
+		var beat: float = 0.0 if Juice.reduced_motion else sin(_time * 2.0 + float(colony))
 		_glow_at(at, cell * (7.0 + beat), Color(color, 0.5))
 		SoftBrush.disc(self, at, cell * 2.1, Color(0.12, 0.0, 0.08, 0.9))
 		draw_arc(at, cell * 2.1, 0.0, TAU, 24, color.lightened(0.3), maxf(cell * 0.5, 2.0), true)
@@ -484,7 +484,7 @@ func _draw_effects(cell: float) -> void:
 	for index: int in _text.size():
 		var share: float = _text_age[index] / TEXT_SECONDS
 		var rise: float = (1.0 - pow(1.0 - share, 2.0)) * cell * 9.0
-		var grow: float = 1.0 + 0.5 * maxf(0.0, 1.0 - share * 6.0)
+		var grow: float = 1.0 + 0.2 * maxf(0.0, 1.0 - share * 6.0)
 		var font_size: int = int(float(_text_size[index]) * grow * cell / 4.7)
 		var at: Vector2 = view.grid_to_local(_text_at[index]) - Vector2(0.0, rise + cell * 4.0)
 		var width: float = (
@@ -555,9 +555,9 @@ func _draw_pointer(sim: DishSim, cell: float) -> void:
 			_glow_at(at, cell * 12.0, Color(Palette.ACCENT, 0.3))
 			var wide: float = 34.0 if sim.params.steer_radius > DishGrid.RADIUS else 16.0
 			for ring: int in 3:
-				var phase: float = fmod(beat + float(ring) / 3.0, 1.0)
+				var phase: float = fmod(_time * 0.45 + float(ring) / 3.0, 1.0)
 				var radius: float = cell * lerpf(wide, 3.0, phase)
-				draw_arc(at, radius, 0.0, TAU, 40, Color(color, phase * 0.8), 2.5, true)
+				draw_arc(at, radius, 0.0, TAU, 40, Color(color, phase * 0.45), 2.5, true)
 			SoftBrush.disc(self, at, cell * 1.0, color)
 		Pointer.CUT:
 			SoftBrush.disc(self, at, cell * 1.2, Color.WHITE)

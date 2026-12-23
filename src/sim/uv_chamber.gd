@@ -12,15 +12,14 @@ const ESCAPE_SPORES: int = 3
 const ESCAPE_BIOMASS: float = 12.0
 const PHOTO_ENERGY: float = 0.12
 const ASH_CHANCE: float = 0.02
-const SPIN_UP: float = 0.7
 
 var angle: float = 0.0
 ## Width of one lamp wedge after mutations.
 var width: float = 0.0
 ## Grows with the share of the dish that is taken, 1 at the start.
 var pressure: float = 1.0
-## Above 0 while the dish makes its last stand: the lamps race.
-var fury: float = 0.0
+## True in the last stand: StandFlashes sets the marks, no more single ones come.
+var storm: bool = false
 ## Tick until which a bloom stays open, by node. 0 means closed.
 var open_until: PackedInt32Array = PackedInt32Array()
 ## The marked circle that flashes next. flash_tick is -1 when there is none.
@@ -147,7 +146,7 @@ func step(tick: int, front: CellQueue, alive: PackedByteArray) -> void:
 	flash_hits = 0
 	if not is_active() or _off:
 		return
-	angle = wrapf(angle + _spec.uv_speed * (1.0 + fury * SPIN_UP), 0.0, TAU)
+	angle = wrapf(angle + _spec.uv_speed, 0.0, TAU)
 	_burn(front)
 	_open_blooms(tick, alive)
 	_step_flash(tick, front)
@@ -204,6 +203,8 @@ func _step_flash(tick: int, front: CellQueue) -> void:
 	if _spec.flash_period <= 0:
 		return
 	if flash_tick < 0:
+		if storm:
+			return
 		_flash_wait += pressure
 		if _flash_wait >= float(_spec.flash_period):
 			_flash_wait = 0.0

@@ -78,6 +78,10 @@ func _ready() -> void:
 	strains.view = self
 	strains.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(strains)
+	var stand: StandLayer = StandLayer.new()
+	stand.view = self
+	stand.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(stand)
 	var rim: RimLayer = RimLayer.new()
 	rim.view = self
 	rim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

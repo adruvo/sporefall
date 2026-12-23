@@ -1,6 +1,6 @@
 extends GdUnitTestSuite
-## The climax of a run and the beat of the lab: LastStand, DieBack, LabShifts and the honey
-## that FoodStores keeps for a hoarder.
+## The climax of a run and the beat of the lab: LastStand, LabShifts and the honey that
+## FoodStores keeps for a hoarder. What each dish does in it is in stand_assault_test.gd.
 
 const C: float = DishGrid.CENTER
 
@@ -32,10 +32,12 @@ func test_a_dish_that_is_covered_early_has_to_be_held() -> void:
 	assert_bool(sim.stand.step(sim)).is_false()
 	assert_bool(sim.stand.is_active()).is_true()
 	assert_int(sim.stand.total).is_equal(int(LastStand.MOST_TICKS))
-	assert_float(sim.hazards.poison.rate).is_greater(0.0)
+	assert_object(sim.stand.assault).is_not_null()
 	# The first tick is done above, the last one ends the loop.
 	var ticks: int = 2
 	while not sim.stand.step(sim):
+		# Nothing is allowed to land here: this is about the ring alone.
+		_fill(sim)
 		ticks += 1
 	assert_int(ticks).is_equal(sim.stand.total)
 	assert_float(sim.stand.progress()).is_equal(1.0)
@@ -49,36 +51,35 @@ func test_the_last_second_is_never_too_late() -> void:
 	assert_bool(sim.stand.step(sim)).is_true()
 
 
-func test_the_ring_waits_while_ground_is_lost_or_a_strain_stands() -> void:
+func test_the_ring_runs_back_while_ground_is_lost_or_a_strain_stands() -> void:
 	var sim: DishSim = _sim()
 	_fill(sim)
-	sim.stand.step(sim)
+	for tick: int in 10:
+		sim.stand.step(sim)
 	assert_bool(sim.stand.is_holding).is_true()
-	var held: int = sim.stand.held
+	assert_float(sim.stand.held).is_equal(10.0)
 	for cell: int in sim.grid.cells_in_circle(C, C, 45.0):
 		sim.grid.clear(cell)
 	sim.stand.step(sim)
 	assert_bool(sim.stand.is_holding).is_false()
-	assert_int(sim.stand.held).is_equal(held)
+	assert_float(sim.stand.held).is_equal_approx(10.0 - LastStand.BACK, 0.001)
 	_fill(sim)
 	sim.threats.land_strain(C + 30.0, C, 4.0)
 	sim.stand.step(sim)
-	assert_int(sim.stand.held).is_equal(held)
+	assert_float(sim.stand.held).is_equal_approx(10.0 - LastStand.BACK * 2.0, 0.001)
+	for tick: int in 40:
+		sim.stand.step(sim)
+	assert_float(sim.stand.held).is_equal(0.0)
 
 
-func test_poison_eats_holes_only_in_the_last_stand() -> void:
+func test_an_answered_blow_closes_the_ring_a_little_and_never_too_far() -> void:
 	var sim: DishSim = _sim()
 	_fill(sim)
-	var poison: DieBack = DieBack.new(SimRng.new(3))
-	for tick: int in 60:
-		sim.ticks = tick
-		poison.step(sim)
-	assert_int(poison.cells_lost).is_equal(0)
-	poison.rate = 20.0
-	for tick: int in 60:
-		sim.ticks = tick
-		poison.step(sim)
-	assert_int(poison.cells_lost).is_between(100, 1200)
+	sim.stand.step(sim)
+	sim.stand.gain(12.0)
+	assert_float(sim.stand.held).is_equal(13.0)
+	sim.stand.gain(9999.0)
+	assert_float(sim.stand.held).is_equal(float(sim.stand.total))
 
 
 func test_the_machines_of_the_lab_take_turns_with_breaks() -> void:

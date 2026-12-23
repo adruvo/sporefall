@@ -12,6 +12,10 @@ const LEGEND_RUNS: int = 12
 const PANEL_WIDTH: float = 400.0
 const PHONE_SCALE: float = 1.3
 const EDGE: float = 40.0
+## How far under the edge the hint waits, and how long one stays at least.
+const HINT_DEPTH: float = 110.0
+const HINT_GAP: float = 4.0
+const HINT_LEAST_MSEC: int = 1400
 
 var _dish_label: Label
 var _run_label: Label
@@ -53,7 +57,11 @@ var _taught: int = 0
 var _run_number: int = 1
 var _shown_bank: int = -1
 var _counted_at: int = -1000
-var _punched_at: int = -1000
+var _stand_card: VBoxContainer
+var _stand_name: Label
+var _hint_dock: CenterContainer
+var _hint_slide: Tween
+var _hinted_at: int = -10000
 
 
 func _ready() -> void:
@@ -164,7 +172,6 @@ func refresh(sim: DishSim, bank: int) -> void:
 	var due: bool = now - _counted_at >= 50 or sim.phase != DishSim.Phase.RUNNING
 	if earned != _shown_biomass and due:
 		_counted_at = now
-		var grew: bool = earned > _shown_biomass and _shown_biomass >= 0
 		_shown_biomass = earned
 		_biomass.text = str(earned)
 		if bank != _shown_bank:
@@ -173,10 +180,6 @@ func refresh(sim: DishSim, bank: int) -> void:
 		if _bank.visible != (bank > 0):
 			_bank.visible = bank > 0
 			_fit_panels()
-		if grew and now - _punched_at >= 140:
-			_punched_at = now
-			_biomass.pivot_offset = _biomass.size * Vector2(0.0, 0.5)
-			Juice.punch(_biomass, 0.1, 0.14)
 	var seconds: int = ceili(sim.seconds_left())
 	if seconds != _shown_seconds:
 		_shown_seconds = seconds
@@ -184,7 +187,6 @@ func refresh(sim: DishSim, bank: int) -> void:
 		var urgent: bool = seconds <= 5 and sim.phase == DishSim.Phase.RUNNING
 		_time.color = Palette.negative() if urgent else Palette.TEXT_DIM
 		if urgent:
-			Juice.punch(_time, 0.12, 0.2)
 			Audio.play_sfx(&"tick")
 	_time.value = float(sim.ticks_left) / float(maxi(sim.params.run_ticks, 1))
 	var share: float = 1.0 if sim.consumed else sim.grid.coverage()
@@ -203,7 +205,13 @@ func refresh(sim: DishSim, bank: int) -> void:
 		goal_text = tr("HUD_STRAIN")
 	elif _goal.stand:
 		_goal.share = sim.stand.progress()
-		goal_text = tr("HUD_HOLD").format({"seconds": ceili(sim.stand.seconds_left())})
+		var hold: String = "HUD_HOLD" if sim.stand.is_holding else "HUD_HOLD_LOST"
+		goal_text = tr(hold).format({"seconds": ceili(sim.stand.seconds_left())})
+		_goal.lost = not sim.stand.is_holding
+	if _stand_card.visible != _goal.stand:
+		_stand_card.visible = _goal.stand
+		_stand_name.text = "STAND_%d" % sim.spec.dish
+		_fit_panels()
 	# Set once: every other text is a new drawing.
 	_goal.text = goal_text
 	if _feats.refresh(sim):
@@ -214,22 +222,49 @@ func refresh(sim: DishSim, bank: int) -> void:
 		_shown_chain = sim.chain
 		if sim.chain >= 2:
 			_chain.text = tr("HUD_CHAIN").format({"chain": sim.chain})
-			_chain.pivot_offset = _chain.size * Vector2(0.0, 0.5)
-			Juice.punch(_chain, 0.2, 0.18)
 		else:
 			_chain.text = ""
 
 
-## One contextual line at the bottom. Empty key hides it.
-func set_hint(key: String) -> void:
+## One contextual line at the bottom. Empty key hides it. It is always solid: it slides in from
+## under the edge and out again, and it stays long enough to be read (unless at_once).
+func set_hint(key: String, at_once: bool = false) -> void:
 	if key == _hint_key:
 		return
-	_hint_key = key
-	_hint.text = key
-	if key.is_empty():
-		Juice.fade_out(_hint_chip, 0.2)
+	var now: int = Time.get_ticks_msec()
+	if key.is_empty() and not at_once and now - _hinted_at < HINT_LEAST_MSEC:
 		return
-	Juice.fade_in(_hint_chip, 0.25)
+	var was_up: bool = not _hint_key.is_empty()
+	_hint_key = key
+	if key.is_empty():
+		_slide_hint(false)
+		return
+	_hinted_at = now
+	_hint.text = key
+	if not was_up:
+		_slide_hint(true)
+
+
+func _slide_hint(up: bool) -> void:
+	if _hint_slide != null:
+		_hint_slide.kill()
+	if up:
+		_hint_dock.visible = true
+	if Juice.reduced_motion:
+		_place_hint(0.0 if up else HINT_DEPTH)
+		_hint_dock.visible = up
+		return
+	_hint_slide = create_tween()
+	_hint_slide.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT if up else Tween.EASE_IN)
+	var from: float = _hint_dock.offset_bottom + HINT_GAP
+	_hint_slide.tween_method(_place_hint, from, 0.0 if up else HINT_DEPTH, 0.22)
+	if not up:
+		_hint_slide.tween_callback(_hint_dock.hide)
+
+
+func _place_hint(down: float) -> void:
+	_hint_dock.offset_top = down - 90.0
+	_hint_dock.offset_bottom = down - HINT_GAP
 
 
 func hint_key() -> String:
@@ -302,6 +337,16 @@ func _build_right() -> void:
 	_gap(column, 6.0)
 	_goal = GoalPlate.new()
 	column.add_child(_goal)
+	_stand_card = VBoxContainer.new()
+	_stand_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stand_card.add_theme_constant_override("separation", 0)
+	_stand_card.visible = false
+	column.add_child(_stand_card)
+	var title: Label = _label(_stand_card, &"HintLabel")
+	title.text = "HUD_STAND"
+	title.add_theme_color_override("font_color", Palette.nutrient())
+	_stand_name = _label(_stand_card, &"DimLabel")
+	_stand_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_energy = _meter(column, "HUD_ENERGY")
 	_energy_bar = _vial(_energy, Palette.ACCENT)
 	_burst = _meter(column, "HUD_BURST")
@@ -330,14 +375,13 @@ func _build_bottom() -> void:
 	_hint_chip = PanelContainer.new()
 	_hint_chip.theme_type_variation = &"ChipPanel"
 	_hint_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hint_chip.modulate.a = 0.0
-	var holder: CenterContainer = CenterContainer.new()
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	holder.offset_top = -90.0
-	holder.offset_bottom = -4.0
-	add_child(holder)
-	holder.add_child(_hint_chip)
+	_hint_dock = CenterContainer.new()
+	_hint_dock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint_dock.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_place_hint(HINT_DEPTH)
+	_hint_dock.visible = false
+	add_child(_hint_dock)
+	_hint_dock.add_child(_hint_chip)
 	_hint = Label.new()
 	_hint.theme_type_variation = &"HintLabel"
 	_hint_chip.add_child(_hint)

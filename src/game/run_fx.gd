@@ -12,12 +12,22 @@ const SURGE_QUIET_MSEC: int = 700
 ## The word is a lesson, not a reward: after a few times the golden veins say it alone.
 const SURGE_WORDS: int = 3
 const SEVER_WORD_MSEC: int = 3000
+## By dish: the sound that announces a blow of the last stand, and the one of the blow.
+const STAND_CUES: Array[StringName] = [
+	&"queen", &"warning", &"crevasse", &"pump", &"needle", &"shift"
+]
+const STAND_BLOWS: Array[StringName] = [
+	&"outbreak", &"flash", &"ice", &"outbreak", &"outbreak", &"power_cut"
+]
+## Two marks of one wave make one sound.
+const CUE_MSEC: int = 500
 
 var _overlay: DishOverlay
 var _shake: ScreenShake
 var _tree: SceneTree
 var _last_played: Dictionary[StringName, int] = {}
 var _surge_words: int = 0
+var _dish: int = 0
 ## Machines of the lab that still have power.
 var _lines_left: int = 0
 
@@ -37,6 +47,7 @@ static func chain_pitch(chain: int) -> float:
 func consume(sim: DishSim) -> void:
 	var events: SimEvents = sim.events
 	_lines_left = sim.hazards.lines.lines_left
+	_dish = sim.spec.dish
 	for index: int in events.count:
 		_show(events, index)
 	events.clear()
@@ -61,11 +72,9 @@ func _show(events: SimEvents, index: int) -> void:
 			_overlay.add_gain(at, roundi(value), 20 + mini(chain, 8))
 			if second.y >= DishLayout.CRYSTAL_RADIUS:
 				_overlay.ripple(at, 0.6)
-				_overlay.add_glow(at, 30.0, Color.WHITE, 0.5)
 			Audio.play_sfx_pitched(&"nutrient", chain_pitch(chain))
 		SimEvents.Kind.COLONY_DEAD:
-			_overlay.add_glow(at, 44.0, Palette.rival(), 0.8)
-			_overlay.add_glow(at, 24.0, Color.WHITE, 0.4)
+			_overlay.add_glow(at, 32.0, Palette.rival(), 0.9)
 			_overlay.add_sparks(at, 70, Palette.rival(), 40.0)
 			_overlay.add_gain(at, roundi(value), 30)
 			_overlay.ripple(at, 0.9)
@@ -93,12 +102,10 @@ func _show(events: SimEvents, index: int) -> void:
 			_overlay.add_glow(at, 16.0, Palette.nutrient(), 0.6)
 			_play_limited(&"bloom")
 		SimEvents.Kind.FLASH_MARK:
-			_overlay.add_ring(at, second.x * 1.6, Palette.negative(), 0.5)
 			Audio.play_sfx(&"warning")
 		SimEvents.Kind.FLASH:
-			_overlay.add_ring(at, second.x * 1.5, Color.WHITE, 0.6)
-			_overlay.add_ring(at, second.x, Palette.LAMP.lightened(0.4), 0.9)
-			_overlay.add_sparks(at, 60, Palette.glass(DishDefs.DISH_UV), 46.0)
+			_overlay.add_glow(at, second.x * 1.4, Palette.LAMP.lightened(0.4), 0.9)
+			_overlay.add_sparks(at, 40, Palette.glass(DishDefs.DISH_UV), 46.0)
 			Audio.play_sfx(&"flash")
 		SimEvents.Kind.ESCAPE:
 			_word(at, "FX_ESCAPE", Palette.SPORE)
@@ -131,7 +138,7 @@ func _show_hazard(events: SimEvents, index: int) -> void:
 			_overlay.add_glow(at, second.x * 2.0, Palette.ICE, 0.4)
 			_play_limited(&"ice")
 		SimEvents.Kind.PUMP:
-			_overlay.add_ring(at, 60.0, Palette.glass(DishDefs.DISH_REACTOR), 1.0)
+			# The current turns in the picture itself (dish.gdshader).
 			Audio.play_sfx(&"pump")
 		SimEvents.Kind.FEED:
 			_overlay.add_glow(at, 9.0, Palette.nutrient(), 0.6)
@@ -147,7 +154,6 @@ func _show_hazard(events: SimEvents, index: int) -> void:
 			_overlay.add_gain(at, roundi(value), 22)
 			_play_limited(&"squish")
 		SimEvents.Kind.NEEDLE:
-			_overlay.add_ring(at, 12.0, Palette.negative(), 0.5)
 			Audio.play_sfx(&"needle")
 		SimEvents.Kind.OUTBREAK:
 			_overlay.add_ring(at, 14.0, Palette.SICK, 0.6)
@@ -163,8 +169,7 @@ func _show_hazard(events: SimEvents, index: int) -> void:
 		SimEvents.Kind.LINE_CUT:
 			var color: Color = HazardLayer.machine_color(int(second.x))
 			_word(at, "FX_LINE", color)
-			_overlay.add_glow(at, 60.0, color, 0.9)
-			_overlay.add_glow(at, 26.0, Color.WHITE, 0.5)
+			_overlay.add_glow(at, 40.0, color, 1.1)
 			_overlay.add_sparks(at, 90, color, 60.0)
 			_overlay.ripple(at, 1.0)
 			if _lines_left == 0 and _shake.swing():
@@ -185,7 +190,6 @@ func _show_strain(events: SimEvents, index: int) -> void:
 	var value: float = events.value_at(index)
 	match events.kind_at(index):
 		SimEvents.Kind.STRAIN_MARK:
-			_overlay.add_ring(at, 18.0, Palette.rival(), 0.7)
 			Audio.play_sfx(&"warning")
 		SimEvents.Kind.STRAIN_LAND:
 			_overlay.add_ring(at, 22.0, Palette.rival(), 0.7)
@@ -222,13 +226,23 @@ func _show_climax(events: SimEvents, index: int) -> void:
 			_overlay.add_sparks(at, 40 if starts else 14, color, 40.0)
 			Audio.play_sfx_pitched(&"shift", (1.0 if starts else 0.75) * (1.0 + 0.12 * value))
 		SimEvents.Kind.STAND:
-			_word(at, "FX_STAND", Palette.nutrient())
-			_overlay.add_ring(at, 92.0, Palette.negative(), 0.9)
+			# The panel says it in words, the dish answers with one wave through the mat.
 			_overlay.ripple(at, 1.0)
 			Audio.play_sfx(&"stand")
-		SimEvents.Kind.HOLE:
-			_overlay.add_sparks(at, 10, Palette.negative(), 14.0)
-			_play_limited(&"fizz")
+		SimEvents.Kind.STAND_MARK:
+			var cue: StringName = STAND_CUES[_dish]
+			if _is_due(cue, CUE_MSEC):
+				Audio.play_sfx(cue, 0.06)
+		SimEvents.Kind.STAND_BLOW:
+			_overlay.add_glow(at, events.second_at(index).x * 1.6, Palette.negative(), 0.7)
+			_overlay.add_sparks(at, 34, Palette.negative(), 34.0)
+			_overlay.ripple(at, 0.8)
+			Audio.play_sfx(STAND_BLOWS[_dish], 0.06)
+		SimEvents.Kind.STAND_PARRY:
+			_overlay.add_glow(at, 24.0, Palette.SPORE, 0.6)
+			_overlay.add_gain(at, roundi(value), 28)
+			_overlay.ripple(at, 0.7)
+			Audio.play_sfx(&"parry", 0.05)
 		SimEvents.Kind.STORE:
 			_overlay.add_glow(at, 20.0, Palette.nutrient(), 0.5)
 			_overlay.add_sparks(at, 30, Palette.nutrient(), 36.0)

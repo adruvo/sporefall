@@ -11,8 +11,6 @@ const HIT_RADIUS: float = 4.2
 const RETARGET_TICKS: int = 25
 const SWIM_SPEED: float = 0.42
 const SWIMMER_FOOD: float = 6.0
-## Swimmers on top of the usual ones in the swarm of the last stand.
-const SWARM_EXTRA: int = 4
 ## Where new food and new swimmers come in.
 const INLET_RING: float = 80.0
 ## Share of the stream a spore in flight gives in to.
@@ -33,6 +31,7 @@ var swimmer_back: PackedInt32Array = PackedInt32Array()
 ## Swimmers killed in the run.
 var kills: int = 0
 
+var _closed: bool = false
 var _grid: DishGrid
 var _spec: DishSpec
 var _params: RunParams
@@ -96,22 +95,14 @@ func carry(from: Vector2, to: Vector2) -> Vector2:
 	return middle + out.rotated(push * ticks * SPORE_DRIFT / maxf(out.length(), 12.0))
 
 
-## The last stand: the pump turns, and every swimmer there is comes in one swarm.
-func swarm(tick: int) -> void:
-	if not is_active():
-		return
+## The last stand: no single swimmers come any more, only schools (StandSchool).
+func keep_out() -> void:
+	_closed = true
+
+
+func turn_pump() -> void:
 	spin = -spin
 	_events.add(SimEvents.Kind.PUMP, DishGrid.CENTER, DishGrid.CENTER, spin)
-	for extra: int in SWARM_EXTRA:
-		swimmer_x.append(0.0)
-		swimmer_y.append(0.0)
-		swimmer_dir.append(0.0)
-		swimmer_back.append(tick + 1)
-	var wait: int = 0
-	for index: int in swimmer_back.size():
-		if swimmer_back[index] != 0:
-			wait += 1
-			swimmer_back[index] = tick + 9 * wait
 
 
 func swimmers_alive() -> int:
@@ -124,9 +115,8 @@ func swimmers_alive() -> int:
 func step(tick: int, front: CellQueue) -> void:
 	if not is_active():
 		return
-	if _spec.pump_period > 0 and tick % _spec.pump_period == 0:
-		spin = -spin
-		_events.add(SimEvents.Kind.PUMP, DishGrid.CENTER, DishGrid.CENTER, spin)
+	if _spec.pump_period > 0 and tick % _spec.pump_period == 0 and not _closed:
+		turn_pump()
 	flow = move_toward(flow, spin, 0.05)
 	_step_swimmers(tick, front)
 
@@ -213,7 +203,7 @@ func _set_down(node: int) -> int:
 func _step_swimmers(tick: int, front: CellQueue) -> void:
 	for index: int in swimmer_back.size():
 		if swimmer_back[index] != 0:
-			if tick >= swimmer_back[index]:
+			if tick >= swimmer_back[index] and not _closed:
 				_enter(index)
 			continue
 		var x: float = swimmer_x[index]

@@ -57,8 +57,11 @@ enum Kind {
 	STAND,
 	## A burst opened stores of food. value is what they paid.
 	STORE,
-	## Poison breaks a hole into the mat during the last stand.
-	HOLE,
+	## A blow of the last stand: announced, landed, or answered in time (value biomass). x2 is
+	## the radius.
+	STAND_MARK,
+	STAND_BLOW,
+	STAND_PARRY,
 }
 
 const STRIDE: int = 5

@@ -28,6 +28,8 @@ var outbreaks: int = 0
 var pressure: float = 1.0
 ## Bursts that burned something out, the needle mark included.
 var cures: int = 0
+## Share of the usual time that the virus needs for a step, below 1 in the last stand.
+var haste: float = 1.0
 
 ## What the last step gave back with apoptosis.
 var energy: float = 0.0
@@ -103,6 +105,24 @@ func set_power(on: bool) -> void:
 	hurry(0.6)
 
 
+## The last stand: no more single needles, and a strain that is much faster.
+func run_wild(share: float) -> void:
+	powered = false
+	mark_tick = -1
+	haste = share
+
+
+## The virus gets in at a spot. No cell is immune to the strain of the last stand.
+func break_out(at: Vector2, strength: int, tick: int) -> void:
+	if not is_active():
+		return
+	outbreaks += 1
+	if haste < 1.0:
+		_immune.fill(0)
+	for cell: int in _grid.cells_in_circle(at.x, at.y, MARK_RADIUS):
+		_infect(cell, strength, tick, 1.0)
+
+
 ## Brings the next needle closer: share of the wait that is over.
 func hurry(share: float) -> void:
 	_wait = maxf(_wait, float(_spec.virus_period) * share)
@@ -155,9 +175,7 @@ func _step_needle(tick: int) -> void:
 		mark_tick = -1
 		if not powered:
 			return
-		outbreaks += 1
-		for cell: int in _grid.cells_in_circle(mark_at.x, mark_at.y, MARK_RADIUS):
-			_infect(cell, int(float(_spec.virus_reach) * pressure * _params.virus_share), tick, 1.0)
+		break_out(mark_at, int(float(_spec.virus_reach) * pressure * _params.virus_share), tick)
 		_events.add(SimEvents.Kind.OUTBREAK, mark_at.x, mark_at.y)
 		return
 	_wait += pressure
@@ -186,7 +204,8 @@ func _infect(cell: int, strength: int, tick: int, far: float) -> void:
 	sick[cell] = mini(strength, 255)
 	sick_cells += 1
 	_grid.set_sick(cell, true)
-	var wait: float = float(STEP_TICKS) * _params.virus_delay * far * _rng.range_float(0.55, 1.45)
+	var wait: float = float(STEP_TICKS) * haste * _params.virus_delay * far
+	wait *= _rng.range_float(0.55, 1.45)
 	if _grid.flow[cell] >= VEIN_FLOW:
 		wait *= 0.5
 	_front.append(cell)

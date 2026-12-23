@@ -235,7 +235,6 @@ static func _fork_params(p: RunParams, levels: Dictionary[String, int]) -> void:
 		p.virus_delay *= 3.0
 		p.virus_share = 0.5
 		p.ice_share = 0.3
-		p.poison_share = 0.5
 		p.uv_resist = 1.0 - (1.0 - p.uv_resist) * 0.5
 	if level_of(levels, "shepherd") > 0:
 		p.steer_cost *= 0.4

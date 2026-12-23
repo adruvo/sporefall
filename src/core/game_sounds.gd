@@ -38,6 +38,9 @@ const PEAKS: Dictionary[StringName, float] = {
 	&"stand": 0.6,
 	&"heart": 0.42,
 	&"shift": 0.36,
+	&"queen": 0.5,
+	&"crevasse": 0.42,
+	&"parry": 0.44,
 }
 
 ## Sounds that come many times in a run, each made in several takes.
@@ -88,6 +91,8 @@ static func _layers(sound: StringName) -> PackedFloat32Array:
 			return _verbs(sound)
 		&"ice", &"frost", &"pump", &"squish", &"needle", &"outbreak", &"rot":
 			return _hazards(sound)
+		&"queen", &"crevasse", &"parry":
+			return _stand(sound)
 		&"stamp", &"fruit", &"power_cut", &"glass", &"turn", &"stand", &"heart", &"shift":
 			return _finale(sound)
 	return _moments(sound)
@@ -126,6 +131,31 @@ static func _hazards(sound: StringName) -> PackedFloat32Array:
 		&"rot":
 			mix = SfxSynth.silence(0.18)
 			SfxSynth.swish(mix, 0.0, 0.15, 900.0, 200.0, 1.0, 0.5, 0.1, 31)
+	return mix
+
+
+## What a dish says and hears in its last stand.
+static func _stand(sound: StringName) -> PackedFloat32Array:
+	var mix: PackedFloat32Array = SfxSynth.silence(0.9)
+	match sound:
+		&"queen":
+			# Something heavy with many legs: a growl of two close notes and a dry rattle.
+			SfxSynth.pluck(mix, 0.0, 61.7, 0.8, 1.2, 1.6)
+			SfxSynth.pluck(mix, 0.02, 65.4, 0.8, 1.0, 1.6)
+			for leg: int in 7:
+				var at: float = 0.12 + 0.055 * float(leg)
+				SfxSynth.swish(mix, at, 0.03, 2600.0, 1100.0, 0.5, 0.7, 0.05, 17 + leg)
+		&"crevasse":
+			# Old ice under load: a deep groan, then one long crack that runs away.
+			SfxSynth.pluck(mix, 0.0, 82.4, 0.6, 1.0, 0.6)
+			SfxSynth.swish(mix, 0.1, 0.1, 5200.0, 1400.0, 0.9, 0.4, 0.02)
+			SfxSynth.swish(mix, 0.24, 0.5, 3800.0, 900.0, 0.5, 0.6, 0.05, 11)
+			SfxSynth.pluck(mix, 0.26, 1568.0, 0.4, 0.3)
+		&"parry":
+			# The one good sound among the bad ones: a thump and a fifth that rings.
+			SfxSynth.pluck(mix, 0.0, 98.0, 0.3, 1.1, 2.4)
+			SfxSynth.pluck(mix, 0.02, 587.3, 0.5, 0.6)
+			SfxSynth.pluck(mix, 0.09, 880.0, 0.6, 0.6)
 	return mix
 
 

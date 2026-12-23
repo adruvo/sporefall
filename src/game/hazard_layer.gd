@@ -4,8 +4,6 @@ extends Control
 ## the inlet of the bioreactor, the needle of the blood agar and the power sockets of the
 ## lab. Reads the sim, never changes it.
 
-const TAIL_POINTS: int = 7
-const NEEDLE_LENGTH: float = 34.0
 const CABLE_REACH: float = 24.0
 
 var view: DishView
@@ -51,7 +49,7 @@ func _draw() -> void:
 
 
 ## An arc around the warm circle says how long it stays, and before it moves on the next
-## coil begins to blink.
+## coil shows in dashes.
 func _draw_coil_clock(sim: DishSim, cell: float) -> void:
 	var frost: FrostField = sim.hazards.frost
 	var warm: int = frost.warm_coil(sim.ticks)
@@ -65,7 +63,7 @@ func _draw_coil_clock(sim: DishSim, cell: float) -> void:
 		return
 	var next: int = (warm + 1) % sim.spec.coils
 	var ahead: Vector2 = view.grid_to_local(Vector2(frost.coil_x[next], frost.coil_y[next]))
-	var blink: float = 0.6 if Juice.reduced_motion else 0.45 + 0.35 * sin(_time * 9.0)
+	var blink: float = 0.6 if Juice.reduced_motion else 0.6 + 0.2 * sin(_time * 2.4)
 	for dash: int in 16:
 		var angle: float = TAU * float(dash) / 16.0
 		var color: Color = Color(Palette.HEAT, blink)
@@ -94,69 +92,25 @@ func _draw_inlet(sim: DishSim, cell: float) -> void:
 	SoftBrush.disc(self, mouth, cell * 1.6, Color(0.0, 0.03, 0.04))
 
 
-## Rod shaped bacteria with a tail that beats faster while they eat.
 func _draw_swimmers(sim: DishSim, cell: float) -> void:
 	var stream: StreamField = sim.hazards.stream
-	var color: Color = Palette.rival()
 	for index: int in stream.swimmer_back.size():
 		if stream.swimmer_back[index] != 0:
 			continue
 		var spot: Vector2 = Vector2(stream.swimmer_x[index], stream.swimmer_y[index])
-		var at: Vector2 = view.grid_to_local(spot)
 		var eats: bool = sim.grid.count_kind_in_circle(spot.x, spot.y, 4.0, DishGrid.MYCELIUM) > 6
 		var dir: Vector2 = Vector2.RIGHT.rotated(stream.swimmer_dir[index])
-		var side: Vector2 = dir.orthogonal()
+		# The tail beats faster while they eat.
 		var beat: float = _time * (17.0 if eats else 10.0) + float(index) * 2.0
-		var tail: PackedVector2Array = PackedVector2Array()
-		for point: int in TAIL_POINTS:
-			var share: float = float(point) / float(TAIL_POINTS - 1)
-			var wave: float = sin(beat - share * 7.0) * share * cell * 1.6
-			tail.append(at - dir * cell * (2.0 + share * 6.5) + side * wave)
-		draw_polyline(tail, color.lightened(0.2), maxf(cell * 0.45, 1.5), true)
-		var head: Vector2 = at + dir * cell * 1.9
-		var rear: Vector2 = at - dir * cell * 1.9
-		_capsule(
-			rear + Vector2(1.5, 3.0), head + Vector2(1.5, 3.0), cell * 2.2, Color(0, 0, 0, 0.35)
-		)
-		_capsule(rear, head, cell * 2.2, Color(0.2, 0.0, 0.12))
-		_capsule(rear, head, cell * 1.75, color)
-		var light: Vector2 = -Vector2(0.5, 0.7) * cell * 0.7
-		_capsule(rear + light, head + light, cell * 0.5, color.lightened(0.6))
-		if eats:
-			draw_arc(at, cell * 5.4, beat * 0.2, beat * 0.2 + 4.4, 20, Color(color, 0.8), 2.5, true)
+		HazardBrush.swimmer(self, view.grid_to_local(spot), dir, beat, cell, eats)
 
 
-func _capsule(from: Vector2, to: Vector2, radius: float, color: Color) -> void:
-	draw_line(from, to, color, radius * 2.0)
-	SoftBrush.disc(self, from, radius, color)
-	SoftBrush.disc(self, to, radius, color)
-
-
-## The injector swings in from the rim and its tip goes down on the marked spot.
 func _draw_needle(sim: DishSim, cell: float) -> void:
 	var virus: VirusFront = sim.hazards.virus
 	var at: Vector2 = view.grid_to_local(virus.mark_at)
 	var share: float = virus.mark_progress(sim.ticks)
 	ChamberLayer.draw_warning(self, at, cell * 7.0, share, cell)
-	var middle: Vector2 = Vector2(DishGrid.CENTER, DishGrid.CENTER)
-	var away: Vector2 = (virus.mark_at - middle).normalized()
-	if away == Vector2.ZERO:
-		away = Vector2.RIGHT
-	away = away.lerp(Vector2(0.6, -0.8), 0.5).normalized()
-	var ease_in: float = share * share
-	var tip: Vector2 = at + away * cell * lerpf(20.0, 0.0, ease_in)
-	var steel: Color = Color("cfdde2")
-	var hub: Vector2 = tip + away * cell * NEEDLE_LENGTH * 0.45
-	var end: Vector2 = tip + away * cell * NEEDLE_LENGTH
-	var drop: Vector2 = Vector2(cell * 2.0, cell * 3.0) * (1.2 - ease_in)
-	SoftBrush.line(self, tip + drop, end + drop, Color(0, 0, 0, 0.3), cell * 3.0)
-	SoftBrush.line(self, tip, hub, steel.darkened(0.3), maxf(cell * 0.8, 2.0))
-	SoftBrush.line(self, tip, hub, steel, maxf(cell * 0.3, 1.0))
-	SoftBrush.line(self, hub, end, steel.darkened(0.65), cell * 5.4)
-	SoftBrush.line(self, hub, end, Palette.SICK.darkened(0.35), cell * 3.6)
-	var shine: Vector2 = away.orthogonal() * cell * 1.1
-	SoftBrush.line(self, hub + shine, end + shine, Color(1, 1, 1, 0.5), cell * 0.6)
-	SoftBrush.line(self, hub - shine * 3.2, hub + shine * 3.2, steel, cell * 1.0)
+	HazardBrush.needle(self, at, HazardBrush.needle_lean(virus.mark_at), share, cell)
 
 
 ## A plug at the rim with the sign of its machine. Growth eats through it, then it is dead.
@@ -170,7 +124,7 @@ func _draw_socket(sim: DishSim, line: int, cell: float) -> void:
 	var ink: Color = color.darkened(0.7).lerp(Color(0.12, 0.12, 0.13), 0.5 if dead else 0.0)
 	var works: bool = sim.hazards.shifts.current == line
 	var wakes: bool = sim.hazards.shifts.coming == line and sim.phase == DishSim.Phase.RUNNING
-	var blink: float = 0.5 if Juice.reduced_motion else 0.5 + 0.5 * sin(_time * 10.0)
+	var blink: float = 0.5 if Juice.reduced_motion else 0.5 + 0.5 * sin(_time * 2.4)
 	# One machine is awake, the others are only there.
 	if not dead and not works:
 		color = color.darkened(0.5 - (0.5 * blink if wakes else 0.0))

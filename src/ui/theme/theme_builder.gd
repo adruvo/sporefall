@@ -175,7 +175,7 @@ static func _panels(theme: Theme) -> void:
 	theme.set_type_variation("HudPanel", "PanelContainer")
 	theme.set_stylebox("panel", "HudPanel", hud)
 
-	var chip: StyleBoxFlat = _box(Color(Palette.BACKGROUND_DEEP, 0.86), Palette.OUTLINE_BRIGHT, 2)
+	var chip: StyleBoxFlat = _box(Color(Palette.BACKGROUND_DEEP, 0.98), Palette.OUTLINE_BRIGHT, 2)
 	chip.set_corner_radius_all(34)
 	chip.content_margin_left = 40.0
 	chip.content_margin_right = 40.0

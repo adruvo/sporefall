@@ -29,6 +29,13 @@ var stand: bool = false:
 			stand = value
 			queue_redraw()
 
+## The ring of the last stand runs back: too much ground is lost.
+var lost: bool = false:
+	set(value):
+		if lost != value:
+			lost = value
+			queue_redraw()
+
 var _font: Font
 
 
@@ -45,7 +52,7 @@ func _ready() -> void:
 func _draw() -> void:
 	var ink: Color = Palette.rival() if alarm else color
 	if stand and not alarm:
-		ink = Palette.nutrient()
+		ink = Palette.negative() if lost else Palette.nutrient()
 	var room: Rect2 = Rect2(Vector2.ZERO, size)
 	var plate: StyleBoxFlat = StyleBoxFlat.new()
 	plate.bg_color = Color("03090b")

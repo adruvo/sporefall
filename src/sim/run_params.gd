@@ -33,6 +33,9 @@ var steer_boost: float = 1.5
 var steer_spread: float = 1.2
 ## How awake pulling alone keeps the mat (Drive).
 var pull_top: float = Drive.PULL_TOP
+## How awake a burst makes the mat, and how much faster it thickens while nobody pulls.
+var burst_wake: float = Drive.BURST_LEVEL
+var hands_off: float = 1.0
 
 var prune_feed: float = 1.0
 var prune_energy: float = 0.35
@@ -41,6 +44,8 @@ var burst_spores: int = 3
 var burst_radius: float = 5.0
 var burst_range: float = 30.0
 var burst_cooldown: int = 60
+## Share of that wait after a burst that hit a mark, a strain, a store or a blow of the dish.
+var hit_reload: float = 1.0
 ## Share of the burst patch that survives.
 var burst_keep: float = 0.0
 var spore_tip_life: float = 0.8
@@ -89,19 +94,27 @@ var adapted: PackedFloat32Array = PackedFloat32Array()
 ## Forks of the web.
 var blade: float = 1.0
 var surge_length: float = 1.0
+## The mat stays wide awake as long as the surge of a cut runs.
+var surge_wakes: bool = false
 var spore_patch: float = 3.0
 var burst_reach: float = 1.0
 var bite_share: float = 1.0
-## Share of the ice, of the virus and of the poison that gets into the mat.
+## Share of the ice and of the virus that gets into the mat.
 var ice_share: float = 1.0
 var virus_share: float = 1.0
-var poison_share: float = 1.0
 var rival_energy: float = 0.0
 ## Ticks of surge that every eaten nutrient starts.
 var food_surge: float = 0.0
 ## Ticks of surge and the energy that a dissolved rival gives on top.
 var kill_surge: float = 0.0
 var kill_energy: float = 0.0
+## Ticks of surge that an answered blow of the last stand starts.
+var parry_surge: float = 0.0
+## Ticks an answered blow closes the ring on top, and the ground that may be lost on top.
+var parry_ring: float = 0.0
+var stand_slack: float = 0.0
+## Share of the mat that withstands a wound of the last stand.
+var scorch_keep: float = 0.0
 
 ## Rule switches. Each one changes how the colony behaves, not only a number.
 var rule_chemotaxis: bool = false
@@ -148,3 +161,8 @@ func weakened(vitality: float) -> RunParams:
 	weak.spore_patch *= lerpf(0.6, 1.0, vitality)
 	weak.burst_cooldown = roundi(float(burst_cooldown) * lerpf(2.5, 1.0, vitality))
 	return weak
+
+
+## Ticks until the next burst, after one that hit something or nothing.
+func cooldown_after(hits: int) -> int:
+	return roundi(float(burst_cooldown) * (hit_reload if hits > 0 else 1.0))

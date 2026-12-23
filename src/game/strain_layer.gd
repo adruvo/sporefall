@@ -35,10 +35,15 @@ func _draw() -> void:
 	var sim: DishSim = view.sim
 	var cell: float = view.cell_size()
 	for colony: int in range(1, sim.threats.colony_count() + 1):
-		if sim.threats.is_colony_alive(colony) and sim.threats.is_strain(colony):
+		if _is_crowned(sim.threats, colony):
 			_draw_crown(view.grid_to_local(sim.threats.core_position(colony)), cell)
 	if sim.phase == DishSim.Phase.RUNNING and sim.hazards.drops.is_marked():
 		_draw_pipette(sim, cell)
+
+
+## The queen of the last stand is drawn by StandLayer.
+static func _is_crowned(threats: DishThreats, colony: int) -> bool:
+	return threats.is_colony_alive(colony) and threats.is_strain(colony) and colony != threats.queen
 
 
 ## White thorns around the core: the one thing on the dish that has to go first.

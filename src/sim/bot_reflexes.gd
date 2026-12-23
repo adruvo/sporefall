@@ -41,6 +41,39 @@ static func urgent_burst(sim: DishSim) -> Vector2:
 	return _beside_strain(sim)
 
 
+## The burst that answers the last stand right now, ZERO without one.
+static func stand_burst(sim: DishSim) -> Vector2:
+	if not sim.stand.is_active():
+		return Vector2.ZERO
+	for spot: Vector2 in sim.stand.assault.burst_spots(sim):
+		for near: Vector2 in [spot, spot + Vector2(3.0, 0.0), spot - Vector2(3.0, 0.0)]:
+			if sim.can_burst(near.x, near.y):
+				return near
+	return Vector2.ZERO
+
+
+static func answer_with_cut(sim: DishSim) -> bool:
+	if not sim.stand.is_active():
+		return false
+	var line: PackedVector2Array = sim.stand.assault.stroke()
+	if line.is_empty():
+		return false
+	sim.prune(line[0], line[1])
+	return true
+
+
+## Holds the pull where the last stand asks for it, energy or not. A strain on the mat comes
+## first: the ring waits for it.
+static func answer_with_pull(sim: DishSim) -> bool:
+	if not sim.stand.is_active() or sim.threats.strains_alive > 0:
+		return false
+	var spot: Vector2 = sim.stand.assault.pull_spot()
+	if spot == Vector2.ZERO:
+		return false
+	sim.set_steer(true, spot.x, spot.y)
+	return true
+
+
 ## A store of food that can be burst open, ZERO without one.
 static func full_store(sim: DishSim) -> Vector2:
 	for spot: Vector2 in sim.stores.spots:

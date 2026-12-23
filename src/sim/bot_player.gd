@@ -19,6 +19,13 @@ enum Style {
 	NOVICE,
 	## Pulls, taps whenever it can and slashes blindly all the time.
 	CARELESS,
+	## Plays as well as ACTIVE until the dish fights back, then goes on as if nothing had changed.
+	HEEDLESS,
+	## Three hands that each know one verb and use the others only to answer the last stand:
+	## pulls and bursts now and then, cuts and never pulls, bursts all the time and nothing else.
+	PULLER,
+	CUTTER,
+	BURSTER,
 }
 
 ## Old growth a cut has to free before the bot bothers.
@@ -29,7 +36,10 @@ const RETARGET_TICKS: int = 12
 const BURST_TICKS: int = 20
 const REST_UNTIL: float = 40.0
 const NOVICE_BURST_TICKS: int = 180
+const NOVICE_ANSWER_TICKS: int = 40
 const SLASH_TICKS: int = 8
+## A burst now and then, at a good moment.
+const RARE_TICKS: int = 100
 
 ## Where the bot is pulling right now, in grid cells. Valid while steering is true.
 var target: Vector2 = Vector2(DishGrid.CENTER, DishGrid.CENTER)
@@ -37,6 +47,7 @@ var steering: bool = false
 
 var _rng: SimRng
 var _resting: bool = false
+var _burst_at: int = 0
 var _style: Style = Style.ACTIVE
 
 
@@ -59,18 +70,28 @@ func act(sim: DishSim) -> void:
 	if _style == Style.NOVICE:
 		_act_novice(sim)
 		return
+	var answers: bool = _answers()
+	if answers and BotReflexes.answer_with_pull(sim):
+		if sim.ticks % BURST_TICKS == 0:
+			_try_burst(sim)
+		return
 	# Rest when the energy is gone and come back once it has built up again.
 	if sim.energy < 4.0:
 		_resting = true
 	elif sim.energy > REST_UNTIL:
 		_resting = false
-	sim.set_steer(steering and not _resting, target.x, target.y)
+	var pulls: bool = _style != Style.CUTTER and _style != Style.BURSTER
+	sim.set_steer(pulls and steering and not _resting, target.x, target.y)
 	if sim.ticks % BURST_TICKS == 0 and sim.ticks >= sim.burst_ready_tick:
 		_try_burst(sim)
-	if _style == Style.ACTIVE and sim.ticks % BotReflexes.REACT_TICKS == 0:
+	if answers and sim.ticks % BotReflexes.REACT_TICKS == 0:
+		if BotReflexes.answer_with_cut(sim):
+			return
+	if _answers() and sim.ticks % BotReflexes.REACT_TICKS == 0:
 		if not BotReflexes.slash_swimmer(sim) and sim.ticks % BotReflexes.SEVER_TICKS == 0:
 			BotReflexes.sever_strain(sim)
-	if _style == Style.ACTIVE and sim.ticks % PRUNE_TICKS == 0 and not sim.pruner.is_surging():
+	var cuts: bool = _style in [Style.ACTIVE, Style.HEEDLESS, Style.CUTTER]
+	if cuts and sim.ticks % PRUNE_TICKS == 0 and not sim.pruner.is_surging():
 		var cut: PackedVector2Array = find_cut(sim)
 		if cut.size() == 2:
 			sim.prune(cut[0], cut[1])
@@ -85,10 +106,23 @@ func act(sim: DishSim) -> void:
 		sim.prune(middle - half, middle + half)
 
 
+func _answers() -> bool:
+	return _style not in [Style.PASSIVE, Style.NOVICE, Style.CARELESS, Style.HEEDLESS]
+
+
 func _act_novice(sim: DishSim) -> void:
 	if sim.ticks % 60 == 0:
 		_resting = _rng.chance(0.5)
 	sim.set_steer(steering and not _resting, target.x, target.y)
+	# Sees what the dish does, but only half of it and late.
+	if sim.stand.is_active() and sim.ticks % NOVICE_ANSWER_TICKS == 0 and _rng.chance(0.6):
+		var spot: Vector2 = BotReflexes.stand_burst(sim)
+		if spot != Vector2.ZERO:
+			sim.burst(spot.x, spot.y)
+		BotReflexes.answer_with_cut(sim)
+	var pull: Vector2 = sim.stand.assault.pull_spot() if sim.stand.is_active() else Vector2.ZERO
+	if pull != Vector2.ZERO and not _resting:
+		sim.set_steer(true, pull.x, pull.y)
 	if sim.ticks % NOVICE_BURST_TICKS == 0:
 		_try_burst(sim)
 
@@ -140,6 +174,8 @@ func aim(sim: DishSim) -> void:
 			steering = true
 	for colony: int in range(1, sim.threats.colony_count() + 1):
 		if not sim.threats.is_colony_alive(colony):
+			continue
+		if colony == sim.threats.queen and not _answers():
 			continue
 		var core: Vector2 = sim.threats.core_position(colony)
 		var distance: float = from.distance_to(core) * 1.4
@@ -222,11 +258,14 @@ func find_burst(sim: DishSim) -> Vector2:
 
 func _try_burst(sim: DishSim) -> void:
 	var spot: Vector2 = Vector2.ZERO
-	if _style == Style.ACTIVE or _style == Style.NO_PRUNE:
+	if _answers():
+		spot = BotReflexes.stand_burst(sim)
+	if spot == Vector2.ZERO and _answers():
 		spot = BotReflexes.urgent_burst(sim)
-	if spot == Vector2.ZERO and _style == Style.ACTIVE:
+	if spot == Vector2.ZERO and (_style == Style.ACTIVE or _style == Style.BURSTER):
 		spot = BotReflexes.full_store(sim)
-	if spot == Vector2.ZERO:
+	var rarely: bool = _style == Style.PULLER and sim.ticks - _burst_at >= RARE_TICKS
+	if spot == Vector2.ZERO and (rarely or _style not in [Style.PULLER, Style.CUTTER]):
 		spot = find_burst(sim)
-	if spot != Vector2.ZERO:
-		sim.burst(spot.x, spot.y)
+	if spot != Vector2.ZERO and sim.burst(spot.x, spot.y):
+		_burst_at = sim.ticks

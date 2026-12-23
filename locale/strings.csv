@@ -381,10 +381,22 @@ PROMISE_2,Ice buries what stands still. Carry your own fire and break it from be
 PROMISE_3,"The ground flows and has teeth. Hold on, or learn to ride the current.","Pôda tečie a má zuby. Drž sa, alebo sa nauč plávať s prúdom."
 PROMISE_4,"A needle, a virus, a race through your own veins. Give up a part to save the rest.","Ihla, vírus a preteky vlastnými žilami. Obetuj časť a zachrániš zvyšok."
 PROMISE_5,"Every machine at once, and the sockets that feed them. The way out is behind the glass.","Všetky stroje naraz a zásuvky, z ktorých žijú. Cesta von je za sklom."
-FX_STAND,The dish fights back!,Miska sa bráni!
+HUD_STAND,The dish fights back!,Miska sa bráni!
+STAND_0,A queen lands in the mat,V poraste pristáva kráľovná
+STAND_1,A storm of flashes,Búrka zábleskov
+STAND_2,Glaciers push in from the rim,Od okraja sa tlačia ľadovce
+STAND_3,Swimmers come as a school,Baktérie plávajú v húfe
+STAND_4,Two needles at once,Dve ihly naraz
+STAND_5,The machines start again,Stroje sa znova zapínajú
+HUD_HOLD_LOST,Too much lost: grow back,"Priveľa strát, dorasť späť"
+HINT_LINGER,The whole dish is yours. Tap to go on,Celá miska je tvoja. Ťukni a ideš ďalej
+HINT_STAND_0,"Tap your growth beside the queen, or pull into her: she shrinks",Ťukni na porast vedľa kráľovnej alebo do nej ťahaj. Scvrkne sa
+HINT_STAND_1,Tap inside every mark before it flashes,"Ťukni do každej značky skôr, než zablesne"
+HINT_STAND_2,Tap your growth in front of a glacier: it breaks,Ťukni na porast pred ľadovcom a rozbije sa
+HINT_STAND_3,Swipe along the whole school in one stroke,Prešvihni celý húf jedným ťahom
+HINT_STAND_4,Tap both marks before the needles land,"Ťukni na obe značky skôr, než dopadnú ihly"
+HINT_STAND_5,Hold the pull on a glowing socket until it dies,"Drž ťah na svietiacej zásuvke, kým nezhasne"
 HUD_HOLD,Hold {seconds} s,Vydrž {seconds} s
-HINT_STAND,Hold the dish until the ring closes,"Udrž misku, kým sa kruh nezavrie"
-HINT_STAND_LOST,You are losing ground: grow back over it,Strácaš porast: dorasť späť
 HINT_SHIFT_0,Next: the lamp,Nasleduje lampa
 HINT_SHIFT_1,Next: the cooling,Nasleduje chladenie
 HINT_SHIFT_2,Next: the injector,Nasleduje injektor

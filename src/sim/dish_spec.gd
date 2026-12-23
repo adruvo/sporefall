@@ -63,7 +63,5 @@ var virus_period: int = 0
 var virus_reach: int = 24
 ## Machines of the last dish that hang on a power line.
 var power_lines: int = 0
-## Cells per tick that the poison of the longest last stand kills.
-var poison: float = 28.0
 ## Coverage share at which the dish counts as consumed.
 var goal: float = 0.9

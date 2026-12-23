@@ -33,8 +33,8 @@ const TURNS: PackedInt32Array = [
 
 ## False once its power line is cut (dish 6): no cold, no new ice, and the rest melts.
 var powered: bool = true
-## Above 0 while the dish makes its last stand: ice breaks in from all sides.
-var fury: float = 0.0
+## True in the last stand: glaciers come instead of new crystals (StandGlaciers).
+var glaciers: bool = false
 var coil_x: PackedFloat32Array = PackedFloat32Array()
 var coil_y: PackedFloat32Array = PackedFloat32Array()
 ## 0 cold to 1 warm, by coil.
@@ -135,7 +135,9 @@ func step(tick: int, front: CellQueue) -> void:
 	_melt(front)
 	if not powered or _spec.ice_growth <= 0.0:
 		return
-	if tick % maxi(int(float(_spec.ice_period) / (1.0 + fury * 4.0)), 1) == 0:
+	if glaciers:
+		return
+	if tick % _spec.ice_period == 0:
 		_seed_ice()
 	_budget += _spec.ice_growth * pressure
 	while _budget >= 1.0:
@@ -144,7 +146,7 @@ func step(tick: int, front: CellQueue) -> void:
 
 
 ## Breaks the ice around a point. Returns the number of cells that came free.
-func shatter(x: float, y: float, reach: float, front: CellQueue) -> int:
+func shatter(x: float, y: float, reach: float, front: CellQueue, by_hand: bool = true) -> int:
 	if ice_cells <= 0:
 		return 0
 	var broken: int = 0
@@ -153,9 +155,19 @@ func shatter(x: float, y: float, reach: float, front: CellQueue) -> int:
 			_free(cell, front)
 			broken += 1
 	if broken > 0:
-		shattered += 1
+		shattered += int(by_hand)
 		_events.add(SimEvents.Kind.ICE_BREAK, x, y, float(broken), reach)
 	return broken
+
+
+## Ice of the last stand: it takes any growth, but not the warm ground over a coil. Growth that
+## is armored against ice lets less of it through.
+func bury(cell: int) -> void:
+	var at: Vector2 = DishGrid.cell_center(cell)
+	if warmth(at.x, at.y) > 0.6:
+		return
+	if _params.ice_share >= 1.0 or _rng.chance(0.55 + 0.45 * _params.ice_share):
+		_freeze(cell, -1)
 
 
 ## A tip chewed through one cell.

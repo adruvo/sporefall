@@ -19,9 +19,6 @@ const TIER_RUNS_LATE: PackedInt32Array = [0, 1, 2, 4, 6]
 ## Share of its ground a colony gets used to by playing on it, by dish, and in how many runs.
 const PRACTICE: PackedFloat32Array = [0.0, 0.0, 0.0, 0.0, 0.0, 0.5]
 const PRACTICE_RUNS: int = 11
-## Cells per tick that the poison of the longest last stand kills. The lamps burn for
-## themselves and need little of it.
-const POISON: PackedFloat32Array = [34.0, 7.0, 30.0, 21.0, 22.0, 24.0]
 
 
 static func name_key(dish: int) -> String:
@@ -50,7 +47,6 @@ static func spec(dish: int, tier: int) -> DishSpec:
 	var result: DishSpec = DishSpec.new()
 	result.dish = clampi(dish, 0, DISH_COUNT - 1)
 	result.tier = clampi(tier, 0, MAX_TIER)
-	result.poison = POISON[result.dish]
 	match result.dish:
 		DISH_UV:
 			_fill_uv(result)

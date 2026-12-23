@@ -63,7 +63,8 @@ func _teach_strain(sim: DishSim, data: Dictionary) -> String:
 	if sim.threats.strains_alive > 0:
 		return "HINT_STRAIN"
 	if sim.stand.is_active():
-		return "HINT_STAND" if sim.stand.is_holding else "HINT_STAND_LOST"
+		# Which verb answers this dish. Whether the ring closes says the plate beside it.
+		return "HINT_STAND_%d" % sim.spec.dish
 	if sim.drive.is_held_back:
 		_asleep_until = sim.ticks + ASLEEP_TICKS
 	return "HINT_ASLEEP" if sim.ticks < _asleep_until else ""

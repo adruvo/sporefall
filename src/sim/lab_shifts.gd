@@ -10,15 +10,11 @@ const SHIFT_TICKS: int = 240
 const PAUSE_TICKS: int = 100
 ## The pause when one machine is left.
 const LONE_PAUSE_TICKS: int = 190
-## Both while the dish makes its last stand.
-const FAST_SHIFT: int = 120
-const FAST_PAUSE: int = 45
 
 ## The machine that works right now, -1 in a pause.
 var current: int = -1
 ## The one whose turn comes next, -1 once all are dead.
 var coming: int = -1
-var hurry: bool = false
 
 var _alive: PackedByteArray = PackedByteArray()
 var _gone: int = 0
@@ -39,6 +35,12 @@ func is_active() -> bool:
 
 func alive() -> int:
 	return _alive.count(1)
+
+
+## The last stand takes over: nobody has a shift any more.
+func stop() -> void:
+	current = -1
+	coming = -1
 
 
 ## Share of the shift or of the pause that is over, 0 to 1.
@@ -78,15 +80,13 @@ func step(held: bool) -> Change:
 	current = coming
 	coming = -1
 	_gone = 0
-	_length = FAST_SHIFT if hurry else SHIFT_TICKS
+	_length = SHIFT_TICKS
 	return Change.STARTED
 
 
 func _rest() -> void:
 	_gone = 0
 	_length = LONE_PAUSE_TICKS if alive() == 1 else PAUSE_TICKS
-	if hurry:
-		_length = FAST_PAUSE
 
 
 func _after(machine: int) -> int:

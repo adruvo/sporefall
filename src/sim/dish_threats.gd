@@ -22,10 +22,15 @@ const STRAIN_PACE: float = 0.7
 const STRAIN_ANSWER: float = 0.2
 const STRAIN_BITE: float = 0.75
 const TIPS_PULLED: float = 2.5
+## The queen of the last stand may swallow this share of the dish.
+const QUEEN_CAP_SHARE: float = 0.26
 
 var colonies_alive: int = 0
 ## Resistant strains that stand on the dish. It cannot fall before they do.
 var strains_alive: int = 0
+## Number of the queen's colony, 0 without one, and how many cells she eats per tick.
+var queen: int = 0
+var queen_pace: float = 0.0
 
 var _grid: DishGrid
 var _spec: DishSpec
@@ -40,6 +45,8 @@ var _growth_budget: float = 0.0
 var _strain: PackedByteArray = PackedByteArray()
 var _strain_front: CellQueue = CellQueue.new(DishGrid.CELLS)
 var _strain_budget: float = 0.0
+var _queen_front: CellQueue = CellQueue.new(DishGrid.CELLS)
+var _queen_budget: float = 0.0
 
 
 func _init(grid: DishGrid, spec: DishSpec, rng: SimRng, events: SimEvents) -> void:
@@ -100,6 +107,38 @@ func land_strain(x: float, y: float, radius: float) -> void:
 		_strain_front.push(cell)
 
 
+## The queen comes down like a strain, but the ring does not wait for her: she cannot be killed.
+## Returns the number of her colony.
+func land_queen(x: float, y: float, radius: float) -> int:
+	land_strain(x, y, radius)
+	strains_alive -= 1
+	queen = _alive.size()
+	for cell: int in _grid.cells_in_circle(x, y, radius):
+		_queen_front.push(cell)
+	return queen
+
+
+## Tears off everything of a colony that is farther from its core than radius, and closes the
+## core again. Returns the cells that came free.
+func shrink(colony_id: int, radius: float) -> PackedInt32Array:
+	var freed: PackedInt32Array = PackedInt32Array()
+	var core: Vector2 = core_position(colony_id)
+	# Row by row over the bytes: a walk over every cell of the dish would cost a frame.
+	var cell: int = _grid.colony.find(colony_id)
+	while cell >= 0:
+		if _grid.kind[cell] == DishGrid.RIVAL:
+			if DishGrid.cell_center(cell).distance_to(core) > radius:
+				_free(cell, colony_id)
+				freed.append(cell)
+		cell = _grid.colony.find(colony_id, cell + 1)
+	for inner: int in _grid.cells_in_circle(core.x, core.y, radius):
+		if _grid.colony[inner] != colony_id:
+			_grid.set_rival(inner, colony_id)
+			_cells[colony_id - 1] += 1
+		_queen_front.push(inner)
+	return freed
+
+
 func is_strain(colony_id: int) -> bool:
 	return colony_id >= 1 and colony_id <= _strain.size() and _strain[colony_id - 1] != 0
 
@@ -109,7 +148,7 @@ func strain_near(x: float, y: float, reach: float) -> int:
 	var best: float = reach
 	var found: int = 0
 	for index: int in _alive.size():
-		if _alive[index] == 0 or _strain[index] == 0:
+		if _alive[index] == 0 or _strain[index] == 0 or index + 1 == queen:
 			continue
 		var distance: float = Vector2(_core_x[index], _core_y[index]).distance_to(Vector2(x, y))
 		if distance <= best:
@@ -246,6 +285,36 @@ func step(
 ) -> void:
 	_grow_rivals(chamber, 0.0 if toxic else _spec.rival_bite * bite_share)
 	_grow_strains(minf(bite_share, 1.3) * STRAIN_BITE, mat_rate)
+	_grow_queen()
+
+
+## She eats her way outward through everything but the glass.
+func _grow_queen() -> void:
+	if queen == 0 or queen_pace <= 0.0:
+		return
+	_queen_budget = minf(_queen_budget + queen_pace, queen_pace * 2.0)
+	var cap: int = int(float(_grid.dish_cells) * QUEEN_CAP_SHARE)
+	var pops: int = int(_queen_budget) * 4
+	while _queen_budget >= 1.0 and _queen_front.count > 0 and pops > 0:
+		pops -= 1
+		var cell: int = _queen_front.pop()
+		if _grid.kind[cell] != DishGrid.RIVAL or _grid.colony[cell] != queen:
+			continue
+		if _cells[queen - 1] >= cap:
+			_queen_front.push(cell)
+			return
+		var start: int = _rng.range_int(0, 7)
+		for step_index: int in 8:
+			var neighbor: int = cell + DishGrid.NEIGHBORS[(start + step_index) & 7]
+			var kind: int = _grid.kind[neighbor]
+			if kind != DishGrid.EMPTY and kind != DishGrid.MYCELIUM:
+				continue
+			_grid.set_rival(neighbor, queen)
+			_cells[queen - 1] += 1
+			_queen_budget -= 1.0
+			_queen_front.push(neighbor)
+			_queen_front.push(cell)
+			break
 
 
 func _grow_strains(bite: float, mat_rate: float) -> void:
@@ -259,7 +328,7 @@ func _grow_strains(bite: float, mat_rate: float) -> void:
 		pops += 1
 		var cell: int = _strain_front.pop()
 		var colony_id: int = _grid.colony[cell]
-		if _grid.kind[cell] != DishGrid.RIVAL or not is_strain(colony_id):
+		if _grid.kind[cell] != DishGrid.RIVAL or not is_strain(colony_id) or colony_id == queen:
 			continue
 		if _cells[colony_id - 1] >= cap:
 			_strain_front.push(cell)

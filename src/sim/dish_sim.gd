@@ -149,6 +149,10 @@ func is_steering() -> bool:
 	return _steering and energy > 0.0 and phase == Phase.RUNNING
 
 
+func pulls_near(spot: Vector2, reach: float) -> bool:
+	return is_steering() and spot.distance_to(Vector2(_steer_x, _steer_y)) <= reach
+
+
 ## Cuts mycelium and tips along a line. The cut mass feeds the tips that are left and
 ## refills energy; sap from old growth breaks out as new tips at the edge and starts a
 ## surge (see Pruner). Returns the number of cells cut.
@@ -220,7 +224,8 @@ func burst(x: float, y: float) -> bool:
 	if not can_burst(x, y):
 		return false
 	var mass: int = 0
-	var count: int = params.burst_spores + hazards.blast(self, x, y)
+	var extra: int = hazards.blast(self, x, y)
+	var count: int = params.burst_spores + extra
 	for cell: int in grid.cells_in_circle(x, y, params.burst_radius):
 		if grid.kind[cell] == DishGrid.MYCELIUM and not _rng.chance(params.burst_keep):
 			lose_cell(cell)
@@ -236,8 +241,8 @@ func burst(x: float, y: float) -> bool:
 		var angle: float = base_angle + TAU * float(spore) / float(count)
 		angle += _rng.range_float(-0.3, 0.3)
 		throw_spore(Vector2(x, y), angle, reach * _rng.range_float(0.6, 1.0))
-	burst_ready_tick = ticks + params.burst_cooldown
-	drive.wake(Drive.BURST_LEVEL)
+	burst_ready_tick = ticks + params.cooldown_after(extra)
+	drive.wake(params.burst_wake)
 	bursts += 1
 	events.add(SimEvents.Kind.BURST, x, y, float(mass))
 	return true
@@ -530,6 +535,8 @@ func take_cell(cell: int, from: int = -1) -> void:
 
 
 func kill_colony(colony_id: int) -> void:
+	if stand.shields(self, colony_id):
+		return
 	var size: int = threats.colony_cells(colony_id)
 	var core: Vector2 = threats.core_position(colony_id)
 	var changed: PackedInt32Array = threats.kill_colony(colony_id, params.rule_symbiosis, ticks)
@@ -579,7 +586,8 @@ func eat_node(node: int, from: int) -> void:
 		)
 		spawn_tip(x, y, angle, params.tip_life, params.max_tips * 2)
 	events.add(SimEvents.Kind.NUTRIENT, x, y, gain, float(chain), content.node_radius[node])
-	pruner.feed_rush(params.food_surge)
+	if _steering:
+		pruner.feed_rush(params.food_surge)
 	if params.rule_store:
 		stores.keep(Vector2(x, y), gain)
 	if params.rule_chain:

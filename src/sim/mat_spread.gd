@@ -24,6 +24,8 @@ func step(sim: DishSim, rng: SimRng) -> void:
 		rate = maxf(rate, 2.0) * Pruner.SPREAD_BOOST
 	if sim.is_steering():
 		rate *= params.steer_spread
+	else:
+		rate *= params.hands_off
 	if params.rule_fever and sim.hazards.virus.is_running():
 		rate *= FEVER
 	rate = sim.drive.temper(minf(rate, params.spread_cap) * sim.vitality)
