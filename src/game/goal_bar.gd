@@ -5,6 +5,9 @@ extends Control
 
 const BAR_HEIGHT: float = 26.0
 const LABEL_SIZE: int = 24
+## In a narrow column the first two marks stand close together.
+const NARROW: float = 460.0
+const NARROW_SIZE: int = 18
 
 ## 0 to 1. Animated by the summary.
 var value: float = 0.0:
@@ -34,6 +37,7 @@ func _draw() -> void:
 		_fill(from, reach * best, Color(Palette.ACCENT, 0.28))
 	if value > 0.0:
 		_fill(from, reach * value, Palette.ACCENT)
+	var letters: int = NARROW_SIZE if size.x < NARROW else LABEL_SIZE
 	var next: float = DishGoals.next_after(maxf(best, value))
 	for step: float in DishGoals.STEPS:
 		var x: float = from.x + reach * step
@@ -46,9 +50,9 @@ func _draw() -> void:
 		var mark: Color = Palette.BACKGROUND_DEEP if value >= step else color
 		draw_line(Vector2(x, 0.0), Vector2(x, BAR_HEIGHT), mark, 4.0)
 		var text: String = "%d%%" % roundi(step * 100.0)
-		var width: float = _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_SIZE).x
-		var at: Vector2 = Vector2(x - width * 0.5, BAR_HEIGHT + 32.0)
-		draw_string(_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_SIZE, color)
+		var width: float = _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x
+		var at: Vector2 = Vector2(x - width * 0.5, BAR_HEIGHT + 8.0 + float(letters))
+		draw_string(_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, letters, color)
 
 
 func _fill(from: Vector2, length: float, color: Color) -> void:

@@ -248,6 +248,12 @@ func _consume(runner: GdUnitSceneRunner, game: Game) -> void:
 	assert_int(game.mode()).is_equal(Game.Mode.TAKEOVER)
 	await await_millis(int(Game.TAKEOVER_SECONDS * 1000.0) + 500)
 	await runner.simulate_frames(3)
+	# The eaten dish is the player's until they go on.
+	assert_bool(game.is_lingering()).is_true()
+	assert_object(runner.find_child("RunSummary", true, false)).is_null()
+	await _action(runner, &"action_primary")
+	await _action(runner, &"action_primary", false)
+	await runner.simulate_frames(3)
 
 
 func test_consuming_dish_one_ends_the_slice_and_unlocks_dish_two() -> void:

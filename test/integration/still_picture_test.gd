@@ -115,10 +115,12 @@ func test_an_eaten_dish_moves_the_picture_once_by_a_few_pixels() -> void:
 		for cell: int in DishGrid.CELLS:
 			game.sim().grid.set_mycelium(cell, 0, 0)
 		game.sim().ticks_left = 2
-		var over: Callable = func() -> bool: return game.mode() == Game.Mode.SUMMARY
+		var over: Callable = func() -> bool:
+			return game.is_lingering() or game.mode() == Game.Mode.SUMMARY
 		var moved: Vector2 = _play(game, bot, over)
 		assert_bool(game.sim().consumed).is_true()
-		assert_int(game.mode()).is_equal(Game.Mode.SUMMARY)
+		# The first time the dish stays until the player goes on, after that the summary comes.
+		assert_bool(game.is_lingering()).is_equal(allowed)
 		if allowed:
 			assert_float(moved.x).is_between(1.0, ScreenShake.MOST)
 			assert_float(moved.y * FRAME).is_less(0.5)

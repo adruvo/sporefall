@@ -15,6 +15,8 @@ const CRACK_FROM: float = 0.5
 ## A stall of the computer must not swallow the celebration.
 const TAKEOVER_MAX_STEP: float = 0.1
 const SUMMARY_DELAY: float = 0.7
+## How dark the dish gets behind the numbers of a run that did not take it.
+const SUMMARY_DIM: float = 0.3
 
 var _sim: DishSim
 var _mode: Mode = Mode.READY
@@ -42,6 +44,8 @@ var _passed: float = 0.0
 var _result: RunResult
 var _beaten: PackedStringArray = PackedStringArray()
 var _was_consumed_before: bool = false
+## The dish is eaten for the first time: it stays on the bench until the player goes on.
+var _lingers: bool = false
 var _pause_menu: PauseMenu
 var _leaving: bool = false
 
@@ -103,8 +107,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		open_pause()
 		return
-	if _mode == Mode.TAKEOVER and event.is_action_pressed(&"action_primary"):
+	if _mode == Mode.TAKEOVER and _is_go_on(event):
+		get_viewport().set_input_as_handled()
 		_skip_takeover()
+		return
 	if _mode != Mode.READY and _mode != Mode.RUNNING:
 		return
 	if event.is_action_pressed(&"page_prev") or event.is_action_pressed(&"page_next"):
@@ -381,7 +387,7 @@ func _show_lessons() -> void:
 func _on_run_ended() -> void:
 	_gesture.cancel()
 	_view.overlay.clear_marker()
-	_hud.set_hint("")
+	_hud.set_hint("", true)
 	_result = RunResult.from_sim(_sim)
 	_beaten = SaveProfile.record_run(Save.data, _result)
 	Save.save_game()
@@ -433,8 +439,13 @@ func _play_takeover(delta: float) -> void:
 	if not Juice.reduced_motion:
 		_view.pivot_offset = _view.size * 0.5
 		_view.scale = Vector2.ONE * (1.0 + 0.035 * smoothstep(0.0, 0.8, share))
-	if share >= 1.0:
+	if share < 1.0:
+		return
+	if _was_consumed_before:
 		_show_summary()
+	elif not _lingers:
+		_lingers = true
+		_hud.set_hint("HINT_LINGER")
 
 
 ## Only the end of a dish moves the picture (ScreenShake), with a short stop of time.
@@ -443,7 +454,19 @@ func _swing(stop_seconds: float) -> void:
 		HitStop.trigger(get_tree(), stop_seconds)
 
 
+func is_lingering() -> bool:
+	return _lingers
+
+
+static func _is_go_on(event: InputEvent) -> bool:
+	return event.is_action_pressed(&"action_primary") or event.is_action_pressed(&"ui_accept")
+
+
+## A press goes on: to the stamp while the wave still runs, to the numbers once it is over.
 func _skip_takeover() -> void:
+	if _lingers:
+		_show_summary()
+		return
 	if _takeover_time > TAKEOVER_SKIP_AFTER:
 		_takeover_time = maxf(_takeover_time, TAKEOVER_SECONDS * TakeoverStage.STAMP_AT)
 
@@ -494,9 +517,12 @@ func _report_to_platform() -> void:
 
 func _show_summary() -> void:
 	_mode = Mode.SUMMARY
+	_lingers = false
 	_hud.hide_banner()
+	_hud.set_hint("", true)
 	_hud.step_back(false)
-	_view.dimmed = 0.5
+	_hud.visible = false
+	_view.dimmed = 0.0 if _result.consumed else SUMMARY_DIM
 	var summary: RunSummary = RunSummary.create(_result, _beaten)
 	summary.mutations_requested.connect(_after_summary.bind(true))
 	summary.again_requested.connect(_after_summary.bind(false))

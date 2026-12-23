@@ -1,10 +1,18 @@
 class_name RunSummary
 extends Control
 ## What a run brought in and what is close: the coverage against the marks of the dish, the
-## biomass and the next mutation it can pay. Leads to the mutation web or the next run.
+## biomass and the next mutation it can pay. Leads to the mutation web or the next run. A
+## narrow column at the side, where the readouts were: the dish is the picture, eaten or not.
 
 signal mutations_requested
 signal again_requested
+
+const WIDTH: float = 400.0
+const PHONE_WIDTH: float = 460.0
+const NUMBER_WIDTH: float = 104.0
+const TITLE_SIZE: int = 38
+const CAPTION_SIZE: int = 24
+const RECORD_SIZE: int = 18
 
 var _result: RunResult
 var _beaten: PackedStringArray = PackedStringArray()
@@ -27,16 +35,15 @@ func _ready() -> void:
 	name = "RunSummary"
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var dim: ColorRect = ColorRect.new()
-	dim.color = Color(Palette.BACKGROUND_DEEP, 0.55)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(dim)
-	_content = PhonePage.frame(self)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	_content = _side_page()
 	_panel = InstrumentPanel.new()
-	_panel.custom_minimum_size = Vector2(820.0, 0.0)
+	_panel.custom_minimum_size = Vector2(PHONE_WIDTH if PhonePage.active() else WIDTH, 0.0)
+	_panel.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_content.add_child(_panel)
 	var column: VBoxContainer = VBoxContainer.new()
-	column.add_theme_constant_override("separation", 12)
+	column.add_theme_constant_override("separation", 8)
 	_panel.add_child(column)
 	var kicker: Label = Label.new()
 	kicker.theme_type_variation = &"SectionLabel"
@@ -47,6 +54,8 @@ func _ready() -> void:
 	title.theme_type_variation = &"HeaderLabel"
 	title.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	title.text = _title_text()
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.add_theme_font_size_override("font_size", TITLE_SIZE)
 	if _result.consumed or _result.goal_reached > 0.0:
 		title.add_theme_color_override("font_color", Palette.ACCENT)
 	column.add_child(title)
@@ -73,8 +82,8 @@ func _ready() -> void:
 	if missing > 0:
 		_line(column, Counted.text("SUMMARY_MISSING", missing), Palette.TEXT_DIM)
 	column.add_child(HSeparator.new())
-	var buttons: HBoxContainer = HBoxContainer.new()
-	buttons.add_theme_constant_override("separation", 20)
+	var buttons: VBoxContainer = VBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 12)
 	column.add_child(buttons)
 	# The green button is the useful one: shopping when something can be bought.
 	var mutations: Button = UiOverlay.card_button(buttons, "SUMMARY_MUTATIONS", missing <= 0)
@@ -88,11 +97,24 @@ func _ready() -> void:
 	column.add_child(hints)
 	_primary = mutations if missing <= 0 else again
 	UiOverlay.focus(_primary)
-	Juice.fade_in(self, 0.2)
+	Juice.fade_in(self, 0.25)
 	_count_up()
-	await get_tree().process_frame
-	_panel.pivot_offset = _panel.size * 0.5
-	Juice.pop(_panel, 0.25, 0.92)
+
+
+## The right side of the screen: where the dials of the run were on a desktop, the free room
+## beside the dish on a phone.
+func _side_page() -> Container:
+	if PhonePage.active():
+		var page: Container = PhonePage.frame(self, true)
+		page.add_theme_constant_override("margin_right", 10)
+		return page
+	var side: MarginContainer = MarginContainer.new()
+	side.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for margin: String in ["margin_right", "margin_top", "margin_bottom"]:
+		side.add_theme_constant_override(margin, int(GameHud.EDGE))
+	SafeArea.keep(side)
+	add_child(side)
+	return side
 
 
 func primary_button() -> Button:
@@ -138,6 +160,7 @@ func _line(parent: Control, text: String, color: Color) -> void:
 	var label: Label = Label.new()
 	label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_color_override("font_color", color)
 	parent.add_child(label)
 
@@ -167,24 +190,28 @@ func _row(parent: Control, caption: String, value: String, record: String) -> La
 	parent.add_child(panel)
 	var row: HBoxContainer = HBoxContainer.new()
 	panel.add_child(row)
+	var words: VBoxContainer = VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	words.add_theme_constant_override("separation", -4)
+	row.add_child(words)
 	var label: Label = Label.new()
 	label.text = caption
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(label)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_font_size_override("font_size", CAPTION_SIZE)
+	words.add_child(label)
 	if _beaten.has(record):
-		var badge: PanelContainer = PanelContainer.new()
-		badge.theme_type_variation = &"BadgePanel"
-		badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var badge_label: Label = Label.new()
-		badge_label.theme_type_variation = &"SectionLabel"
-		badge_label.text = "SUMMARY_RECORD"
-		badge.add_child(badge_label)
-		row.add_child(badge)
+		var badge: Label = Label.new()
+		badge.theme_type_variation = &"SectionLabel"
+		badge.text = "SUMMARY_RECORD"
+		badge.add_theme_font_size_override("font_size", RECORD_SIZE)
+		words.add_child(badge)
 	var number: Label = Label.new()
 	number.theme_type_variation = &"ValueLabel"
 	number.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	number.text = value
-	number.custom_minimum_size = Vector2(170.0, 0.0)
+	number.custom_minimum_size = Vector2(NUMBER_WIDTH, 0.0)
+	number.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	row.add_child(number)
 	return number

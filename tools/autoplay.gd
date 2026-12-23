@@ -254,7 +254,7 @@ func _watch_takeover(label: String) -> void:
 		await _wait(0.05)
 	await _wait(0.3)
 	await _shot(label + "_stamp")
-	await _until("RunSummary")
+	await _go_on()
 
 
 ## Opens a dish with the web a player has by then, after its first runs.
@@ -334,7 +334,7 @@ func _motion() -> void:
 			break
 		await _wait(0.2)
 	for attempt: int in 40:
-		var patch: Vector2 = _dense_patch(sim)
+		var patch: Vector2 = bot.find_burst(sim)
 		if patch != Vector2.ZERO:
 			await _click(game, patch)
 			await _burst_of_shots("burst", 12)
@@ -365,7 +365,7 @@ func _campaign() -> void:
 				% [run, dish + 1, sim.spec.tier, sim.grid.coverage() * 100.0]
 			)
 		)
-		await _until("RunSummary")
+		await _go_on()
 		await _press_until("Mutations", "RunSummary")
 		await _until("EndScreen" if sim.consumed and not seen.has(dish) else "MutationWeb")
 		if get_tree().current_scene.find_child("EndScreen", true, false) != null:
@@ -389,6 +389,19 @@ func _campaign() -> void:
 
 func _open(node_name: String) -> bool:
 	return get_tree().current_scene.find_child(node_name, true, false) != null
+
+
+## An eaten dish waits for a press before it shows its numbers.
+func _go_on() -> void:
+	var game: Game = get_tree().current_scene as Game
+	for attempt: int in 200:
+		if game == null or game.is_lingering() or game.mode() == Game.Mode.SUMMARY:
+			break
+		await _wait(0.05)
+	if game != null and game.is_lingering():
+		await _shot("eaten")
+		await _key(KEY_ENTER)
+	await _until("RunSummary")
 
 
 func _until(node_name: String) -> void:
@@ -465,13 +478,15 @@ func _play_run(shots: Dictionary[int, String], pause_once: bool) -> void:
 		round_index += 1
 		if argument.begins_with("first"):
 			await _read_hint(game)
+		if sim.stand.is_active():
+			await _answer(game, sim)
 		bot.aim(sim)
 		if bot.steering:
 			await _hold_at(game, bot.target, 0.38)
 		else:
 			await _wait(0.2)
 		if round_index % 4 == 0:
-			var patch: Vector2 = _dense_patch(sim)
+			var patch: Vector2 = bot.find_burst(sim)
 			if patch != Vector2.ZERO:
 				await _click(game, patch)
 		if round_index % 4 == 2:
@@ -491,6 +506,19 @@ func _play_run(shots: Dictionary[int, String], pause_once: bool) -> void:
 				await _wait(0.4)
 			else:
 				await _shot(label)
+
+
+## Does what the hint of the last stand asks for: a tap, a stroke or a pull.
+func _answer(game: Node, sim: DishSim) -> void:
+	var spot: Vector2 = BotReflexes.stand_burst(sim)
+	if spot != Vector2.ZERO:
+		await _click(game, spot)
+	var stroke: PackedVector2Array = sim.stand.assault.stroke()
+	if not stroke.is_empty():
+		await _swipe(game, stroke[0], stroke[1])
+	var pull: Vector2 = sim.stand.assault.pull_spot()
+	if pull != Vector2.ZERO:
+		await _hold_at(game, pull, 0.38)
 
 
 ## Somebody new reads a hint before doing what it says. One picture of each.
@@ -522,24 +550,7 @@ func _play_seconds(seconds: float) -> void:
 
 
 func _sim_of(game: Node) -> DishSim:
-	if game == null or not game.has_method("sim"):
-		return null
-	var found: Variant = game.call("sim")
-	if found is DishSim:
-		var sim: DishSim = found
-		return sim
-	return null
-
-
-func _dense_patch(sim: DishSim) -> Vector2:
-	for attempt: int in 40:
-		var angle: float = _rng.range_float(0.0, TAU)
-		var distance: float = sqrt(_rng.next_float()) * (DishGrid.RADIUS - 8.0)
-		var at: Vector2 = Vector2(DishGrid.CENTER, DishGrid.CENTER)
-		at += Vector2.RIGHT.rotated(angle) * distance
-		if sim.can_burst(at.x, at.y):
-			return at
-	return Vector2.ZERO
+	return (game as Game).sim() if game is Game else null
 
 
 ## Every node of the web that is awake at a dish, at its top level, and one side per fork.

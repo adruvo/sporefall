@@ -13,6 +13,8 @@ const SETTINGS_PATH: String = "user://gallery_settings.cfg"
 const SAVE_PATH: String = "user://gallery_save.json"
 ## Ticks of a late run that are looked at.
 const MOMENTS: PackedInt32Array = [150, 420, 700]
+## The same for the last stand, counted from its start.
+const STAND_MOMENTS: Array[int] = [70, 150, 250]
 const STRIP_SHOTS: int = 8
 
 var argument: String = "now"
@@ -143,17 +145,22 @@ func _dish(dish: int) -> void:
 	await _picture(label + "ready")
 	var sim: DishSim = _sim()
 	for moment: int in MOMENTS:
-		if sim.phase == DishSim.Phase.ENDED:
+		if sim.phase == DishSim.Phase.ENDED or sim.stand.is_active():
 			break
 		_fast_forward(moment - sim.ticks)
 		await _wait(0.12)
 		await _picture(label + "%03d" % moment)
+	await _stand(label)
 	_fast_forward(9000)
 	await _wait(0.9)
 	await _picture(label + "takeover")
 	for attempt: int in 60:
 		if get_tree().current_scene.find_child("RunSummary", true, false) != null:
 			break
+		if (get_tree().current_scene as Game).is_lingering():
+			await _wait(0.6)
+			await _picture(label + "eaten")
+			await _key(KEY_ENTER)
 		await _wait(0.2)
 	await _wait(1.5)
 	await _picture(label + "summary")
@@ -162,6 +169,22 @@ func _dish(dish: int) -> void:
 	if sim.consumed:
 		await _press("NextDish" if dish + 1 < DishDefs.DISH_COUNT else "KeepGrowing")
 		await _picture(label + "web")
+
+
+## The last stand, so many ticks after the dish began to fight back.
+func _stand(label: String) -> void:
+	var sim: DishSim = _sim()
+	for tick: int in 1500:
+		if sim.stand.is_active() or sim.phase != DishSim.Phase.RUNNING:
+			break
+		_fast_forward(1)
+	var since: int = sim.ticks
+	for moment: int in STAND_MOMENTS:
+		_fast_forward(since + moment - sim.ticks)
+		if sim.phase != DishSim.Phase.RUNNING:
+			return
+		await _wait(0.12)
+		await _picture(label + "stand_%03d" % moment)
 
 
 ## Eight frames, 100 ms apart, of a late run with the hand on the dish.
