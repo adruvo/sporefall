@@ -3,8 +3,6 @@ extends Control
 ## The things only the UV chamber has, drawn between the dish shader and the overlay:
 ## parasol plates, sun blooms and the flash mark. Empty in every other dish.
 
-const PETALS: int = 7
-
 var view: DishView
 
 var _time: float = 0.0
@@ -94,16 +92,7 @@ func _draw_bloom(sim: DishSim, node: int, cell: float) -> void:
 	var left: int = sim.chamber.open_until[node] - sim.ticks
 	var open: float = clampf(float(left) / 12.0, 0.0, 1.0)
 	var color: Color = Palette.nutrient()
-	var petal: Color = color.darkened(0.55).lerp(color.lightened(0.15), open)
-	var turn: float = _time * 0.25 + float(node)
-	if open > 0.0:
-		SoftBrush.disc(self, at, radius * 2.1, Color(color, 0.16 * open))
-	for index: int in PETALS:
-		var out: Vector2 = Vector2.RIGHT.rotated(turn + TAU * float(index) / float(PETALS))
-		var reach: float = radius * lerpf(0.45, 1.05, open)
-		SoftBrush.disc(self, at + out * reach, radius * lerpf(0.3, 0.46, open), petal)
-	var heart: Color = Palette.SPORE if open > 0.0 else color.darkened(0.3)
-	SoftBrush.disc(self, at, radius * 0.5, heart)
+	HazardBrush.bloom(self, at, radius, open, _time * 0.1 + float(node))
 	if open > 0.0:
 		var total: float = float(UvChamber.BLOOM_TICKS + sim.params.bloom_ticks)
 		var share: float = clampf(float(left) / total, 0.0, 1.0)

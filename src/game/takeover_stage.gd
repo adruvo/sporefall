@@ -13,6 +13,7 @@ const MAX_SPORES: int = 260
 const FIRST_FRUIT: float = 0.3
 const LAST_FRUIT: float = 0.74
 const STAMP_AT: float = 0.8
+const FRUIT_SECONDS: float = 0.7
 const STAMP_SECONDS: float = 0.22
 
 var view: DishView
@@ -138,73 +139,16 @@ func _draw() -> void:
 		_draw_stamp(cell, dish)
 
 
-## A little toadstool, seen from the front and a bit from above: shadow, stem with a ring,
-## gills in the dark under the cap, the cap with its light and its warts.
+## A tuft of fruiting bodies pushes up out of the trunk and lets go of its spores.
 func _draw_fruit(index: int, cell: float, dish: int) -> void:
 	var age: float = _fruit_age[index]
 	var grow: float = 1.0
 	if not Juice.reduced_motion:
-		var t: float = clampf(age / 0.45, 0.0, 1.0)
-		grow = 1.0 + 2.4 * pow(t - 1.0, 3.0) + 1.4 * pow(t - 1.0, 2.0)
+		grow = 1.0 - pow(1.0 - clampf(age / FRUIT_SECONDS, 0.0, 1.0), 3.0)
 	if grow <= 0.01:
 		return
 	var at: Vector2 = view.grid_to_local(_fruit[index])
-	var unit: float = cell * 6.0 * _fruit_size[index] * grow
-	var life: Color = Palette.mycelium(dish)
-	var hot: Color = Palette.mycelium_hot(dish)
-	var lean: float = sin(float(index) * 2.7) * 0.22
-	_oval(at + Vector2(unit * 0.3, unit * 0.1), unit * 0.85, 0.42, Color(0, 0, 0, 0.4))
-	draw_set_transform(at, lean, Vector2.ONE)
-	var stem: PackedVector2Array = PackedVector2Array(
-		[
-			Vector2(-unit * 0.27, unit * 0.06),
-			Vector2(-unit * 0.15, -unit * 0.85),
-			Vector2(unit * 0.15, -unit * 0.85),
-			Vector2(unit * 0.27, unit * 0.06)
-		]
-	)
-	draw_colored_polygon(stem, hot.darkened(0.3))
-	draw_line(
-		Vector2(-unit * 0.12, 0.0), Vector2(-unit * 0.06, -unit * 0.8), hot, unit * 0.12, true
-	)
-	var top: Vector2 = at + Vector2(0.0, -unit * 0.95).rotated(lean)
-	_oval(top, unit * 0.96, 0.4, life.darkened(0.78), lean)
-	_dome(top, unit, lean, life.darkened(0.45))
-	_dome(top - Vector2(unit * 0.05, unit * 0.05), unit * 0.9, lean, life.darkened(0.08))
-	_dome(top - Vector2(unit * 0.12, unit * 0.2), unit * 0.6, lean, life.lightened(0.22))
-	for wart: int in 5:
-		var out: Vector2 = [
-			Vector2(-0.55, -0.22),
-			Vector2(-0.12, -0.52),
-			Vector2(0.32, -0.38),
-			Vector2(0.62, -0.12),
-			Vector2(0.06, -0.14)
-		][wart]
-		_oval(top + (out * unit).rotated(lean), unit * 0.12, 0.7, hot, lean)
-	var pop: float = clampf(1.0 - (age - 0.3) * 2.2, 0.0, 1.0) if age > 0.3 else 0.0
-	if pop > 0.0:
-		var ring: float = unit * lerpf(2.6, 0.9, pop)
-		draw_arc(top, ring, 0.0, TAU, 32, Color(hot, pop * 0.7), cell * 0.7 * pop, true)
-
-
-func _oval(at: Vector2, radius: float, flat: float, color: Color, turn: float = 0.0) -> void:
-	draw_set_transform(at, turn, Vector2(1.0, flat))
-	draw_circle(Vector2.ZERO, radius, color, true, -1.0, true)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-
-## The upper half of the cap, closed below by a flat curve.
-func _dome(at: Vector2, radius: float, turn: float, color: Color) -> void:
-	var line: PackedVector2Array = PackedVector2Array()
-	for step: int in 17:
-		var angle: float = PI + PI * float(step) / 16.0
-		line.append(Vector2(cos(angle) * radius, sin(angle) * radius * 0.78))
-	for step: int in range(1, 8):
-		var angle: float = PI * float(step) / 8.0
-		line.append(Vector2(cos(angle) * radius, sin(angle) * radius * 0.24))
-	draw_set_transform(at, turn, Vector2.ONE)
-	draw_colored_polygon(line, color)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	FruitBrush.tuft(self, at, cell * 11.0 * _fruit_size[index], grow, dish, index)
 
 
 ## A rubber stamp on the lower edge of the dish: name of the dish and the verdict.

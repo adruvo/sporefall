@@ -180,6 +180,7 @@ func _clock(at: Vector2, share: float) -> void:
 	draw_line(at, at + Vector2.UP.rotated(TAU * share) * radius * 0.5, Palette.TEXT, 3.0, true)
 
 
+## A crystal: flat facets around a raised top, each with its own light.
 func _ice(at: Vector2, radius: float) -> void:
 	if radius < 1.0:
 		return
@@ -187,9 +188,27 @@ func _ice(at: Vector2, radius: float) -> void:
 	for corner: int in 7:
 		var out: Vector2 = Vector2.RIGHT.rotated(TAU * float(corner) / 7.0 + 0.3)
 		edge.append(at + out * radius * (1.0 if corner % 2 == 0 else 0.74))
-	draw_colored_polygon(edge, Color(Palette.ICE.darkened(0.25), 0.75))
-	draw_polyline(edge + PackedVector2Array([edge[0]]), Color.WHITE, 2.0, true)
-	draw_line(edge[0], edge[3], Color(1, 1, 1, 0.6), 1.5, true)
+	var top: Vector2 = at - Vector2(0.14, 0.2) * radius
+	draw_circle(
+		at + Vector2(0.08, 0.16) * radius, radius * 0.92, Color(0, 0, 0, 0.3), true, -1.0, true
+	)
+	for corner: int in 7:
+		var from: Vector2 = edge[corner]
+		var to: Vector2 = edge[(corner + 1) % 7]
+		var out: Vector2 = ((from + to) * 0.5 - at).normalized()
+		var light: float = 0.5 + 0.5 * out.dot(Vector2(-0.6, -0.8))
+		var tone: Color = Palette.ICE.darkened(lerpf(0.62, 0.12, light))
+		var rise: Color = tone.lightened(0.2)
+		draw_polygon(
+			PackedVector2Array([from, to, top.lerp(to, 0.45), top.lerp(from, 0.45)]),
+			PackedColorArray([tone, tone, rise, rise])
+		)
+		draw_line(top.lerp(from, 0.45), from, Color(1, 1, 1, 0.35), 1.0, true)
+	var crown: PackedVector2Array = PackedVector2Array()
+	for corner: int in 7:
+		crown.append(top.lerp(edge[corner], 0.45))
+	draw_colored_polygon(crown, Palette.ICE.lightened(0.25))
+	draw_polyline(edge + PackedVector2Array([edge[0]]), Color(1, 1, 1, 0.55), 1.4, true)
 
 
 func _swimmer(at: Vector2, dir: float, alive: bool = true) -> void:
@@ -209,40 +228,33 @@ func _swimmer(at: Vector2, dir: float, alive: bool = true) -> void:
 	_disc(at - out * _unit() * 0.09, _unit() * 0.08, Palette.rival())
 
 
+## A cone of light with soft sides, brightest in the middle.
 func _beam(x: float, wide: float) -> void:
 	var top: float = _lane.position.y
 	var low: float = _lane.end.y
 	var middle: float = _at(x).x
 	var half: float = _lane.size.x * wide * 0.5
-	draw_colored_polygon(
-		PackedVector2Array(
-			[
-				Vector2(middle - half * 0.5, top),
-				Vector2(middle + half * 0.5, top),
-				Vector2(middle + half, low),
-				Vector2(middle - half, low)
-			]
-		),
-		Color(Palette.LAMP, 0.55)
-	)
-	draw_line(
-		Vector2(middle - half * 0.5, top), Vector2(middle - half, low), Color("e2d4ff"), 2.5, true
-	)
-	draw_line(
-		Vector2(middle + half * 0.5, top), Vector2(middle + half, low), Color("e2d4ff"), 2.5, true
-	)
+	for side: float in [-1.0, 1.0]:
+		for part: int in 2:
+			var from: float = 0.0 if part == 0 else 0.55
+			var to: float = 0.55 if part == 0 else 1.0
+			var near: Color = Color(Palette.LAMP.lightened(0.25 * (1 - part)), 0.62 - 0.18 * part)
+			var far: Color = Color(Palette.LAMP, 0.44 if part == 0 else 0.0)
+			draw_polygon(
+				PackedVector2Array(
+					[
+						Vector2(middle + half * 0.5 * from * side, top),
+						Vector2(middle + half * 0.5 * to * side, top),
+						Vector2(middle + half * to * side, low),
+						Vector2(middle + half * from * side, low)
+					]
+				),
+				PackedColorArray([near, far, far, near])
+			)
 
 
 func _flower(at: Vector2, open: float) -> void:
-	var color: Color = Palette.nutrient()
-	for petal: int in 7:
-		var out: Vector2 = Vector2.RIGHT.rotated(TAU * float(petal) / 7.0)
-		_disc(
-			at + out * _unit() * lerpf(0.06, 0.17, open),
-			_unit() * lerpf(0.05, 0.09, open),
-			color.darkened(0.5 * (1.0 - open))
-		)
-	_disc(at, _unit() * 0.08, Palette.SPORE if open > 0.3 else color.darkened(0.4))
+	HazardBrush.bloom(self, at, _unit() * 0.2, open, 0.3)
 
 
 func _socket(at: Vector2, eaten: float) -> void:
