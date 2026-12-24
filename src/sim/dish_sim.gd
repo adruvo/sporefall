@@ -31,6 +31,7 @@ var chamber: UvChamber
 var mat: MatSpread = MatSpread.new()
 var pruner: Pruner
 ## How awake the mat is: the verbs drive it.
+var tempo: BurstTempo = BurstTempo.new()
 var drive: Drive
 ## The climax: holding a dish that fights back.
 var stand: LastStand = LastStand.new()
@@ -123,13 +124,13 @@ func drop_spore(x: float, y: float) -> bool:
 		return false
 	phase = Phase.RUNNING
 	origin = Vector2(x, y)
-	_seed_colony(x, y, START_TIPS, params.tip_life)
+	seed_colony(x, y, START_TIPS, params.tip_life)
 	events.add(SimEvents.Kind.DROP, x, y)
 	if params.rule_twin:
 		var twin_x: float = DishGrid.CENTER * 2.0 - x
 		var twin_y: float = DishGrid.CENTER * 2.0 - y
 		if can_drop(twin_x, twin_y) and Vector2(x, y).distance_to(Vector2(twin_x, twin_y)) > 12.0:
-			_seed_colony(twin_x, twin_y, START_TIPS, params.tip_life)
+			seed_colony(twin_x, twin_y, START_TIPS, params.tip_life)
 			events.add(SimEvents.Kind.DROP, twin_x, twin_y)
 	return true
 
@@ -241,8 +242,9 @@ func burst(x: float, y: float) -> bool:
 		var angle: float = base_angle + TAU * float(spore) / float(count)
 		angle += _rng.range_float(-0.3, 0.3)
 		throw_spore(Vector2(x, y), angle, reach * _rng.range_float(0.6, 1.0))
-	burst_ready_tick = ticks + params.cooldown_after(extra)
+	burst_ready_tick = ticks + params.cooldown_after(extra, stand.is_active())
 	drive.wake(params.burst_wake)
+	tempo.burst(ticks, params, extra > 0)
 	bursts += 1
 	events.add(SimEvents.Kind.BURST, x, y, float(mass))
 	return true
@@ -280,7 +282,7 @@ func step() -> void:
 		# A spent colony never dies out: it keeps pushing weak tips out of its edge.
 		_tip_at_edge(params.tip_life * 0.5, MAX_TIPS)
 	if grid.mycelium_cells == 0 and ticks % 30 == 0:
-		_start_over()
+		SporeLanding.start_over(self)
 	if grid.mycelium_cells > peak_cells:
 		@warning_ignore("integer_division")
 		var paid: int = peak_cells / COVER_CELLS_PER_BIOMASS
@@ -322,17 +324,6 @@ func _end() -> void:
 	_steering = false
 
 
-## Everything was lost to the enemy of the dish: one spore survived somewhere.
-func _start_over() -> void:
-	for attempt: int in 30:
-		var out: float = float(attempt) * 2.0
-		var spot: Vector2 = origin + Vector2.RIGHT.rotated(_rng.range_float(0.0, TAU)) * out
-		if can_drop(spot.x, spot.y):
-			_seed_colony(spot.x, spot.y, START_TIPS, params.tip_life)
-			events.add(SimEvents.Kind.DROP, spot.x, spot.y)
-			return
-
-
 func random_turn() -> float:
 	return _rng.range_float(0.0, TAU)
 
@@ -350,7 +341,7 @@ func throw_spore(from: Vector2, angle: float, distance: float) -> void:
 	spores.launch(from.x, from.y, angle, distance)
 
 
-func _seed_colony(x: float, y: float, tips: int, life: float) -> void:
+func seed_colony(x: float, y: float, tips: int, life: float) -> void:
 	grow(DishGrid.index_of(x, y))
 	var base_angle: float = _rng.range_float(0.0, TAU)
 	for tip: int in tips:
@@ -411,15 +402,17 @@ func _step_tips() -> void:
 		elif params.rule_chemotaxis and (index + ticks) % 3 == 0:
 			dir = _food.bend(node_alive, x, y, dir)
 		dir += _rng.range_float(-params.wander, params.wander)
-		if chamber.lit(x, y):
+		# The pulled tips of a runner run through everything the dish puts in their way.
+		var free: bool = params.rule_trail and bite > 1.0
+		if chamber.lit(x, y) and not free:
 			life -= 2.0 * (1.0 - params.uv_resist)
 		elif params.rule_dark:
 			speed *= 1.5
-		if cold:
+		if cold and not free:
 			speed *= hazards.frost.pace(x, y)
 		var next_x: float = x + cos(dir) * speed
 		var next_y: float = y + sin(dir) * speed
-		if streams:
+		if streams and not free:
 			var push: Vector2 = hazards.stream.at(x, y)
 			var along: float = maxf(cos(dir) * push.x + sin(dir) * push.y, 0.0)
 			next_x += push.x * params.drift + cos(dir) * along * params.slipstream
@@ -440,7 +433,7 @@ func _step_tips() -> void:
 				if tip_count < params.max_tips and _rng.chance(params.branch_chance):
 					_branch(index, next_x, next_y, dir, life)
 					life = tip_life[index]
-			elif cell_kind == DishGrid.SCAB:
+			elif cell_kind == DishGrid.SCAB and not free:
 				# A closed cut: the tip has to look for another way.
 				tip_dir[index] = dir + _rng.range_float(1.8, 4.4)
 				tip_life[index] = life
@@ -546,7 +539,7 @@ func kill_colony(colony_id: int) -> void:
 		else:
 			wake_around(cell)
 	if params.rule_symbiosis:
-		_seed_colony(core.x, core.y, DishThreats.SYMBIONT_TIPS, params.tip_life)
+		seed_colony(core.x, core.y, DishThreats.SYMBIONT_TIPS, params.tip_life)
 	var gain: float = (25.0 + float(size) * 0.04) * params.bounty_mult
 	biomass += gain
 	colonies_killed += 1

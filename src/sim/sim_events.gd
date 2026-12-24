@@ -62,6 +62,8 @@ enum Kind {
 	STAND_MARK,
 	STAND_BLOW,
 	STAND_PARRY,
+	## Whole waves were answered: the dish gets angrier. value is the step of fury.
+	STAND_FURY,
 }
 
 const STRIDE: int = 5

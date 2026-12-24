@@ -204,3 +204,84 @@ func test_barren_ground_opens_again_by_itself() -> void:
 	ground.step(sim)
 	assert_int(ground.count()).is_equal(0)
 	assert_int(sim.grid.kind[cells[0]]).is_equal(DishGrid.EMPTY)
+
+
+func test_answered_waves_make_the_dish_furious_and_a_blow_cools_it() -> void:
+	for dish: int in DishDefs.DISH_COUNT:
+		var sim: DishSim = _taken(dish)
+		var assault: StandAssault = sim.stand.assault
+		assert_int(assault.fury_level()).is_equal(0)
+		var plain: float = _pay(sim)
+		for blow: int in 12:
+			_pay(sim)
+		assert_int(assault.fury_level()).is_equal(int(StandAssault.MOST_FURY))
+		assert_int(sim.events.count_of(SimEvents.Kind.STAND_FURY)).is_between(1, 3)
+		assert_float(_pay(sim)).is_equal_approx(plain * 2.5, 0.01)
+		assault._land(sim, Vector2(C, C), 5.0)
+		assert_float(assault.fury).is_equal(0.0)
+
+
+func test_only_quick_answers_make_a_dish_furious() -> void:
+	var sim: DishSim = _taken(DishDefs.DISH_UV)
+	var assault: StandAssault = sim.stand.assault
+	for blow: int in 12:
+		assault._parry(sim, Vector2(C, C), 5.0, 0.95)
+	assert_int(assault.fury_level()).is_equal(0)
+	assault._parry(sim, Vector2(C, C), 5.0, 0.1)
+	assert_int(assault.fury_level()).is_equal(1)
+	_wait(sim, 200)
+	assert_int(assault.fury_level()).is_equal(0)
+
+
+func test_a_dish_goes_easy_on_somebody_who_tries_and_fails() -> void:
+	var sim: DishSim = _taken(DishDefs.DISH_UV)
+	var assault: StandAssault = sim.stand.assault
+	assault.landed = 0
+	var full: int = assault._count(3)
+	for blow: int in StandAssault.CARELESS_AFTER:
+		assault._land(sim, Vector2(C, C), 5.0)
+	# Nobody has answered anything yet: idling is not helped.
+	assert_int(assault._count(3)).is_equal(full)
+	assault._parry(sim, Vector2(C, C), 5.0, 1.0)
+	for blow: int in StandAssault.CARELESS_AFTER:
+		assault._land(sim, Vector2(C, C), 5.0)
+	assert_int(assault._count(3)).is_equal(full - 1)
+
+
+func _pay(sim: DishSim) -> float:
+	var before: float = sim.biomass
+	sim.stand.assault._parry(sim, Vector2(C, C), 5.0, 0.0)
+	return sim.biomass - before
+
+
+func test_fury_brings_more_and_faster_blows() -> void:
+	var calm: DishSim = _taken(DishDefs.DISH_UV)
+	var hot: DishSim = _taken(DishDefs.DISH_UV)
+	hot.stand.assault.fury = StandAssault.MOST_FURY
+	_wait_for_warning(calm)
+	_wait_for_warning(hot)
+	var plain: StandFlashes = calm.stand.assault as StandFlashes
+	var angry: StandFlashes = hot.stand.assault as StandFlashes
+	assert_int(angry.spots.size()).is_greater(plain.spots.size())
+	assert_int(angry.warning).is_less(plain.warning)
+	var schools: DishSim = _taken(DishDefs.DISH_REACTOR)
+	schools.stand.assault.fury = StandAssault.MOST_FURY
+	_wait(schools, StandAssault.FIRST_WAVE + 1)
+	assert_int((schools.stand.assault as StandSchool).schools.size()).is_greater(1)
+
+
+func test_a_heavy_spore_answers_from_afar() -> void:
+	# The queen has to land first and a school to swim in from the rim.
+	var more: PackedInt32Array = [100, 24, 24, 60, 24, 24]
+	for dish: int in DishDefs.DISH_COUNT:
+		var sim: DishSim = _taken(dish, MutationRules.params({"mortar": 1}))
+		var assault: StandAssault = sim.stand.assault
+		_wait(sim, StandAssault.FIRST_WAVE + 1)
+		_wait(sim, more[dish])
+		var targets: PackedVector2Array = sim.hazards.dangers(sim)
+		assert_int(targets.size()).override_failure_message("dish %d" % (dish + 1)).is_greater(0)
+		sim.burst_ready_tick = sim.ticks + 500
+		sim.hazards.crash(sim, targets[0])
+		assert_int(sim.burst_ready_tick).is_less(sim.ticks + 500)
+		if dish != DishDefs.DISH_LAB:
+			assert_int(assault.parried).override_failure_message("dish %d" % (dish + 1)).is_equal(1)

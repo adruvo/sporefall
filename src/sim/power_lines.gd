@@ -14,6 +14,7 @@ const COVER: float = 0.6
 ## Ticks of cover that cut a line.
 const CUT_TICKS: float = 90.0
 const LINE_FOOD: float = 90.0
+const NEARLY: float = 0.98
 
 var socket_x: PackedFloat32Array = PackedFloat32Array()
 var socket_y: PackedFloat32Array = PackedFloat32Array()
@@ -53,6 +54,17 @@ func is_cut(line: int) -> bool:
 
 func socket(line: int) -> Vector2:
 	return Vector2(socket_x[line], socket_y[line])
+
+
+## A heavy blow beside a socket eats a share of its line. Returns how many lines it hit. The
+## line falls on the next step in which growth covers it.
+func gnaw(at: Vector2, reach: float, share: float) -> int:
+	var hits: int = 0
+	for line: int in eaten.size():
+		if not is_cut(line) and socket(line).distance_to(at) <= reach + RADIUS:
+			eaten[line] = minf(eaten[line] + share, NEARLY)
+			hits += 1
+	return hits
 
 
 ## Returns the machine that lost its power on this tick, -1 for none.

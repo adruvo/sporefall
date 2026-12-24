@@ -33,10 +33,11 @@ func scorch(sim: DishSim, cells: PackedInt32Array, ticks: int, keep: float, rng:
 		var cell: int = burnt[index]
 		burnt[index] = burnt[other]
 		burnt[other] = cell
+	var rest: int = int(float(ticks) * sim.params.heal_time)
 	for index: int in burnt.size():
 		_cells.append(burnt[index])
 		@warning_ignore("integer_division")
-		_due.append(sim.ticks + ticks + index * SPREAD / burnt.size())
+		_due.append(sim.ticks + rest + index * SPREAD / burnt.size())
 	return gone
 
 

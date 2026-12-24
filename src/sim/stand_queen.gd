@@ -12,6 +12,16 @@ const STUMP_RADIUS: float = 6.0
 const STUN: int = 42
 ## So long after a blow she calls nobody.
 const HUSH: int = 50
+## So many ticks awake and she has eaten her fill: that is a blow that landed. A step of fury
+## takes HOT_PATIENCE of them away.
+const PATIENCE: int = 52
+const HOT_PATIENCE: float = 11.0
+## What a step of fury adds to her hunger, and takes from the ticks she is stunned, keeps quiet
+## and waits between two daughters.
+const HOT_PACE: float = 0.35
+const HOT_STUN: float = 7.0
+const HOT_HUSH: float = 8.0
+const HOT_PAUSE: float = 25.0
 ## How far from her edge a burst may be and still shake her.
 const EDGE_REACH: float = 1.0
 const SPOT_REACH: float = 34.0
@@ -24,6 +34,9 @@ var at: Vector2 = Vector2.ZERO
 var colony: int = 0
 var lands_on: int = -1
 var stunned_until: int = 0
+var struck_at: int = -HUSH
+
+var _fed: bool = false
 
 
 func warnings(sim: DishSim) -> PackedVector3Array:
@@ -75,19 +88,34 @@ func burst_spots(sim: DishSim) -> PackedVector2Array:
 	return spots
 
 
+## Her daughters hold up the ring, so they come first.
+func heavy_spots(sim: DishSim) -> PackedVector2Array:
+	var spots: PackedVector2Array = PackedVector2Array()
+	for other: int in range(1, sim.threats.colony_count() + 1):
+		if other != colony and sim.threats.is_colony_alive(other) and sim.threats.is_strain(other):
+			spots.append(sim.threats.core_position(other))
+	if colony > 0 and not is_stunned(sim.ticks):
+		spots.append(at)
+	return spots
+
+
 ## With no mat close enough to burst, tips have to fight their way in.
 func pull_spot() -> Vector2:
 	return at if colony > 0 else Vector2.ZERO
 
 
+func _blows() -> float:
+	return 2.0
+
+
 func _pause() -> int:
-	return 110
+	return 135 - int(HOT_PAUSE * _heat())
 
 
 ## Every wave is a daughter, falling like any strain of the lab.
 func _send_wave(sim: DishSim) -> void:
 	if waves > 1:
-		sim.hazards.drops.summoned = sim.ticks > stunned_until - STUN + HUSH
+		sim.hazards.drops.summoned = sim.ticks > struck_at + HUSH - int(HOT_HUSH * _heat())
 		return
 	at = _spot_on_mat(sim, SPOT_REACH, PackedVector2Array(), 0.0)
 	if at == Vector2.ZERO:
@@ -100,14 +128,26 @@ func _send_wave(sim: DishSim) -> void:
 func _advance(sim: DishSim) -> void:
 	if lands_on >= 0 and sim.ticks >= lands_on:
 		lands_on = -1
+		stunned_until = sim.ticks
 		colony = sim.threats.land_queen(at.x, at.y, LANDING_RADIUS)
 		_land(sim, at, LANDING_RADIUS)
-	sim.threats.queen_pace = 0.0 if is_stunned(sim.ticks) else PACE * (0.5 + 0.5 * force)
+	var hunger: float = PACE * (0.5 + 0.5 * force) * (1.0 + HOT_PACE * _heat())
+	if colony > 0 and not _fed and sim.ticks >= stunned_until + _patience():
+		_fed = true
+		_land(sim, at, LANDING_RADIUS)
+	sim.threats.queen_pace = 0.0 if is_stunned(sim.ticks) else hunger
+
+
+func _patience() -> int:
+	return PATIENCE - int(HOT_PATIENCE * _heat())
 
 
 func _throw_back(sim: DishSim) -> void:
-	stunned_until = sim.ticks + STUN
+	var late: float = _late(sim, stunned_until + _patience(), _patience())
+	struck_at = sim.ticks
+	_fed = false
+	stunned_until = sim.ticks + STUN - int(HOT_STUN * _heat())
 	var freed: PackedInt32Array = sim.threats.shrink(colony, STUMP_RADIUS)
 	for cell: int in freed:
 		sim.wake_around(cell)
-	_parry(sim, at, LANDING_RADIUS + sqrt(float(freed.size())) * 0.5)
+	_parry(sim, at, LANDING_RADIUS + sqrt(float(freed.size())) * 0.5, late)

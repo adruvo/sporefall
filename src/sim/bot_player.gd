@@ -26,6 +26,8 @@ enum Style {
 	PULLER,
 	CUTTER,
 	BURSTER,
+	## Pulls and keeps every burst for something that is worth it.
+	AIMER,
 }
 
 ## Old growth a cut has to free before the bot bothers.
@@ -40,6 +42,8 @@ const NOVICE_ANSWER_TICKS: int = 40
 const SLASH_TICKS: int = 8
 ## A burst now and then, at a good moment.
 const RARE_TICKS: int = 100
+## Somebody who aims takes this long between two shots, outside the last stand.
+const PATIENT_TICKS: int = 45
 
 ## Where the bot is pulling right now, in grid cells. Valid while steering is true.
 var target: Vector2 = Vector2(DishGrid.CENTER, DishGrid.CENTER)
@@ -80,7 +84,7 @@ func act(sim: DishSim) -> void:
 		_resting = true
 	elif sim.energy > REST_UNTIL:
 		_resting = false
-	var pulls: bool = _style != Style.CUTTER and _style != Style.BURSTER
+	var pulls: bool = _style not in [Style.CUTTER, Style.BURSTER]
 	sim.set_steer(pulls and steering and not _resting, target.x, target.y)
 	if sim.ticks % BURST_TICKS == 0 and sim.ticks >= sim.burst_ready_tick:
 		_try_burst(sim)
@@ -260,12 +264,21 @@ func _try_burst(sim: DishSim) -> void:
 	var spot: Vector2 = Vector2.ZERO
 	if _answers():
 		spot = BotReflexes.stand_burst(sim)
-	if spot == Vector2.ZERO and _answers():
+	if _style == Style.AIMER:
+		if spot == Vector2.ZERO and sim.ticks - _burst_at >= PATIENT_TICKS:
+			spot = BotReflexes.aimed_burst(sim)
+			if spot == Vector2.ZERO:
+				spot = BotReflexes.full_store(sim)
+	elif _style == Style.BURSTER and sim.threats.strains_alive == 0:
+		# Taps wherever the growth is thick and looks at nothing.
+		pass
+	elif spot == Vector2.ZERO and _answers():
 		spot = BotReflexes.urgent_burst(sim)
-	if spot == Vector2.ZERO and (_style == Style.ACTIVE or _style == Style.BURSTER):
+	if spot == Vector2.ZERO and _style in [Style.ACTIVE, Style.BURSTER]:
 		spot = BotReflexes.full_store(sim)
-	var rarely: bool = _style == Style.PULLER and sim.ticks - _burst_at >= RARE_TICKS
-	if spot == Vector2.ZERO and (rarely or _style not in [Style.PULLER, Style.CUTTER]):
+	var rare: bool = _style in [Style.PULLER, Style.CUTTER, Style.AIMER]
+	var due: bool = _style == Style.PULLER and sim.ticks - _burst_at >= RARE_TICKS
+	if spot == Vector2.ZERO and (due or not rare):
 		spot = find_burst(sim)
 	if spot != Vector2.ZERO and sim.burst(spot.x, spot.y):
 		_burst_at = sim.ticks

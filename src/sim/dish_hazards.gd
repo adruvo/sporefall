@@ -13,6 +13,12 @@ const BARB_SPORES: int = 2
 ## Radius of the patch a heavy spore lands as.
 const MORTAR_PATCH: float = 8.5
 const AIM_TRIES: int = 24
+const ICE_RINGS: int = 9
+const ICE_RAYS: int = 20
+## Hostile cells that a heavy spore has to break to count as a hit.
+const MORTAR_BREAKS: int = 12
+## Share of a power line that a heavy spore eats at its socket.
+const MORTAR_GNAW: float = 0.5
 
 var chamber: UvChamber
 var frost: FrostField
@@ -127,28 +133,52 @@ func slash(sim: DishSim, from: Vector2, to: Vector2) -> void:
 ## Called for a burst, before the patch is gone. Returns how many extra spores it throws.
 func blast(sim: DishSim, x: float, y: float) -> int:
 	var spot: Vector2 = Vector2(x, y)
+	var answers: int = sim.stand.answers()
 	var extra: int = sim.stand.blast(sim, x, y)
 	if chamber.in_flash(x, y):
 		# Out just in time: the patch was lost anyway, so it throws everything it has.
 		extra += UvChamber.ESCAPE_SPORES
 		sim.biomass += UvChamber.ESCAPE_BIOMASS
 		sim.events.add(SimEvents.Kind.ESCAPE, x, y, UvChamber.ESCAPE_BIOMASS)
-	if drops.catch_at(x, y, sim.params.burst_radius):
-		extra += StrainDrops.CATCH_SPORES
-		var prize: float = StrainDrops.CATCH_FOOD * float(sim.spec.dish + 1)
-		sim.biomass += prize
-		sim.events.add(SimEvents.Kind.CAUGHT, x, y, prize, StrainDrops.MARK_RADIUS)
-	var strain: int = sim.threats.strain_near(
-		x, y, sim.params.burst_radius + StrainDrops.CORE_REACH
-	)
-	if strain > 0:
-		sim.kill_colony(strain)
 	var stores: Vector2 = sim.stores.open_near(spot, sim.params.burst_radius)
 	if stores.x > 0.0:
 		extra += mini(int(stores.x) * FoodStores.SPORES, FoodStores.MOST_SPORES)
 		sim.biomass += stores.y
 		sim.events.add(SimEvents.Kind.STORE, x, y, stores.y)
-	var reach: float = sim.params.burst_radius + BURST_CLEAN
+	extra += _clean(sim, x, y, sim.params.burst_radius)
+	# Whatever answered a blow has hit something.
+	return maxi(extra, int(sim.stand.answers() > answers))
+
+
+## Called where the heavy spore of a mortar comes down. It does what a burst does to the enemies
+## of the dish, in the whole patch it lands as, and a hit reloads the mortar.
+## broken is how many hostile cells it took. Returns whether that is a hit.
+func crash(sim: DishSim, at: Vector2, broken: int = 0) -> bool:
+	var answers: int = sim.stand.answers()
+	var hits: int = sim.stand.crash(sim, at)
+	var kills: int = stream.kills
+	hits += _clean(sim, at.x, at.y, MORTAR_PATCH) + stream.kills - kills
+	hits += int(broken >= MORTAR_BREAKS) + sim.stand.answers() - answers
+	hits += lines.gnaw(at, MORTAR_PATCH, MORTAR_GNAW)
+	if hits > 0:
+		var ready: int = sim.ticks + sim.params.cooldown_after(hits)
+		sim.burst_ready_tick = mini(sim.burst_ready_tick, ready)
+	return hits > 0
+
+
+## Strains, sick growth, ice and swimmers in reach of a blow. Returns the extra spores.
+func _clean(sim: DishSim, x: float, y: float, radius: float) -> int:
+	var extra: int = 0
+	if drops.catch_at(x, y, radius):
+		extra += StrainDrops.CATCH_SPORES
+		var prize: float = StrainDrops.CATCH_FOOD * float(sim.spec.dish + 1)
+		sim.biomass += prize
+		sim.events.add(SimEvents.Kind.CAUGHT, x, y, prize, StrainDrops.MARK_RADIUS)
+	var strain: int = sim.threats.strain_near(x, y, radius + StrainDrops.CORE_REACH)
+	if strain > 0:
+		sim.kill_colony(strain)
+	var spot: Vector2 = Vector2(x, y)
+	var reach: float = radius + BURST_CLEAN
 	if virus.burn_out(x, y, reach) > 0:
 		extra += CURE_SPORES
 		sim.biomass += CURE_BIOMASS
@@ -158,13 +188,45 @@ func blast(sim: DishSim, x: float, y: float) -> int:
 	return extra
 
 
-## Where a heavy spore from a point does the most: a rival core, a disc, ice or an open
-## socket in reach, otherwise the barest ground.
+## Everything a mortar should be aimed at, the most urgent first: the blows of the last stand,
+## what is about to land, strains, swimmers and the cores of rivals.
+func dangers(sim: DishSim) -> PackedVector2Array:
+	var spots: PackedVector2Array = PackedVector2Array()
+	if sim.stand.is_active():
+		spots.append_array(sim.stand.assault.heavy_spots(sim))
+	if drops.is_marked():
+		spots.append(drops.mark_at)
+	if virus.mark_tick >= 0:
+		spots.append(virus.mark_at)
+	for index: int in stream.swimmer_back.size():
+		if stream.swimmer_back[index] == 0:
+			spots.append(Vector2(stream.swimmer_x[index], stream.swimmer_y[index]))
+	for colony: int in range(sim.threats.colony_count(), 0, -1):
+		if sim.threats.is_colony_alive(colony) and colony != sim.threats.queen:
+			spots.append(sim.threats.core_position(colony))
+	if frost.ice_cells > 0:
+		_add_ice(sim.grid, spots)
+	return spots
+
+
+## The ice that has come farthest in, on a few lines from the middle to the rim.
+func _add_ice(grid: DishGrid, spots: PackedVector2Array) -> void:
+	for ring: int in ICE_RINGS:
+		for ray: int in ICE_RAYS:
+			var reach: float = DishGrid.RADIUS * float(ring + 1) / float(ICE_RINGS + 1)
+			var out: Vector2 = Vector2.RIGHT.rotated(TAU * float(ray) / float(ICE_RAYS))
+			var spot: Vector2 = Vector2(DishGrid.CENTER, DishGrid.CENTER) + out * reach
+			if grid.kind[DishGrid.index_of(spot.x, spot.y)] == DishGrid.ICE:
+				spots.append(spot)
+
+
+## Where a heavy spore from a point does the most: a danger in reach, then a disc, ice or an open
+## socket, otherwise the barest ground.
 func mortar_target(sim: DishSim, x: float, y: float, reach: float) -> Vector2:
 	var from: Vector2 = Vector2(x, y)
-	var strain: int = sim.threats.strain_near(x, y, reach)
-	if strain > 0:
-		return sim.threats.core_position(strain)
+	for danger: Vector2 in dangers(sim):
+		if danger.distance_to(from) <= reach:
+			return danger
 	var best: Vector2 = from
 	var best_worth: float = -1.0
 	for attempt: int in AIM_TRIES:

@@ -7,7 +7,8 @@ extends RefCounted
 ## EDGE is the share of the mat that lies open after four seconds, high for a net and low for
 ## a cushion. STAND is the second in which the dish began to fight back, LOW the least the
 ## colony held from then on, WAITED how long the ring stood still. SURGES counts the good
-## cuts, RIVALS the seconds in which a rival lived, LOST the cells that enemies took.
+## cuts, RIVALS the seconds in which a rival lived, LOST the cells that enemies took. FURY is the
+## worst step of it, PARRIED and LANDED count the blows of the last stand.
 enum Score {
 	TAKEN,
 	SECONDS,
@@ -27,6 +28,9 @@ enum Score {
 	SURGES,
 	RIVALS,
 	LOST,
+	FURY,
+	PARRIED,
+	LANDED,
 }
 
 const EDGE_TICK: int = 120
@@ -65,7 +69,9 @@ static func play(
 		sim.step()
 		score[Score.TIPS] += float(sim.tip_count)
 		score[Score.PULLED] += second * float(sim.is_steering())
-		score[Score.SURGED] += second * float(sim.pruner.is_surging())
+		if not sim.stand.is_active():
+			# In the last stand every answered blow starts a surge, whatever has grown.
+			score[Score.SURGED] += second * float(sim.pruner.is_surging())
 		score[Score.STRAINS] += second * float(mini(sim.threats.strains_alive, 1))
 		score[Score.SURGES] += float(int(sim.pruner.surge > 0.0 and not surging))
 		surging = sim.pruner.surge > 0.0
@@ -77,6 +83,10 @@ static func play(
 			if score[Score.STAND] <= 0.0:
 				score[Score.STAND] = float(sim.ticks) * second
 			low = minf(low, sim.grid.coverage())
+			var assault: StandAssault = sim.stand.assault
+			score[Score.FURY] = maxf(score[Score.FURY], float(assault.fury_level()))
+			score[Score.PARRIED] = float(assault.parried)
+			score[Score.LANDED] = float(assault.landed)
 			score[Score.WAITED] += second * float(not sim.stand.is_holding)
 		score[Score.SPORES] += float(sim.events.count_of(SimEvents.Kind.SPORE_LAND))
 		sim.events.clear()

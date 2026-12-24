@@ -9,7 +9,7 @@ extends RefCounted
 const SHARE: float = 0.5
 const MOST_TICKS: float = 465.0
 ## The colony may fall this far below the goal before the ring stops closing.
-const SLACK: float = 0.05
+const SLACK: float = 0.07
 ## Ticks of the ring that every tick below that line costs.
 const BACK: float = 0.6
 
@@ -55,14 +55,24 @@ func step(sim: DishSim) -> bool:
 	return held >= float(total)
 
 
-## An answered blow may close the ring a little further.
+## An answered blow may close the ring a little further, one of a furious dish tears it open.
 func gain(ticks: float) -> void:
-	held = minf(held + ticks, float(total))
+	held = clampf(held + ticks, 0.0, float(total))
+
+
+## Blows answered so far.
+func answers() -> int:
+	return assault.parried if assault != null else 0
 
 
 ## Both are called for the verbs of the player while the cells under them are still there.
 func blast(sim: DishSim, x: float, y: float) -> int:
 	return assault.blast(sim, x, y) if assault != null else 0
+
+
+## Called where a heavy spore came down.
+func crash(sim: DishSim, at: Vector2) -> int:
+	return assault.crash(sim, at) if assault != null else 0
 
 
 func slash(sim: DishSim, from: Vector2, to: Vector2) -> void:

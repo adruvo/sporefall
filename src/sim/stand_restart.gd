@@ -11,12 +11,21 @@ const MOST: int = 2
 ## Ticks of pulling that choke a socket, and how near the pull has to be.
 const CHOKE_TICKS: float = 26.0
 const HOLD_REACH: float = 17.0
+const CRASH_CHOKE: float = 0.4
 const VENT_RADIUS: float = 11.0
 const BARREN_TICKS: int = 140
 const FLASHES: int = 4
 const FLASH_RADIUS: float = 17.0
 const ICE_RADIUS: float = 20.0
 const STRENGTH: int = 60
+## Share of the load speed that a step of fury adds.
+const HOT_LOAD: float = 0.5
+## How much longer a furious socket has to be choked, by step of fury.
+const HOT_CHOKE: float = 0.12
+## Ticks less between two waves, by step of fury.
+const HOT_PAUSE: float = 20.0
+## The heat at which all three sockets load.
+const ALL_FROM: float = 0.9
 
 ## 0 to 1 by socket: how far it is loaded and how far it is choked. A charge below 0 waits.
 var charge: PackedFloat32Array = PackedFloat32Array()
@@ -56,6 +65,15 @@ func pull_spot() -> Vector2:
 	return spot
 
 
+## A heavy spore on a socket does most of the choking at a blow.
+func crash(sim: DishSim, at: Vector2) -> int:
+	for socket: int in _spots.size():
+		if is_loading(socket) and _spots[socket].distance_to(at) <= HOLD_REACH:
+			choke[socket] += CRASH_CHOKE * sim.params.line_speed
+			return 1
+	return 0
+
+
 func _prepare(sim: DishSim) -> void:
 	sim.hazards.stop_shifts(sim.ticks)
 	sim.hazards.virus.run_wild(StandPlague.HASTE)
@@ -67,12 +85,16 @@ func _prepare(sim: DishSim) -> void:
 	_next_socket = _rng.range_int(0, maxi(_spots.size() - 1, 0))
 
 
+func _blows() -> float:
+	return 1.9
+
+
 func _pause() -> int:
-	return 122
+	return 122 - int(HOT_PAUSE * _heat())
 
 
 func _send_wave(sim: DishSim) -> void:
-	for index: int in mini(_count(MOST), _spots.size()):
+	for index: int in mini(_count(MOST) + int(_heat() >= ALL_FROM), _spots.size()):
 		var socket: int = _next_socket
 		_next_socket = (_next_socket + 1) % _spots.size()
 		if active[socket] != 0:
@@ -89,14 +111,15 @@ func _advance(sim: DishSim) -> void:
 		if active[socket] == 0:
 			continue
 		var before: float = charge[socket]
-		charge[socket] += 1.0 / float(LOAD_TICKS)
+		charge[socket] += (1.0 + HOT_LOAD * _heat()) / float(LOAD_TICKS)
 		if before < 0.0 and charge[socket] >= 0.0:
 			_vent(sim, _spots[socket])
 		if charge[socket] >= 0.0 and sim.pulls_near(_spots[socket], HOLD_REACH):
-			choke[socket] += sim.params.line_speed / CHOKE_TICKS * 0.6
+			var grip: float = sim.params.line_speed / CHOKE_TICKS * 0.6
+			choke[socket] += grip / (1.0 + HOT_CHOKE * _heat())
 		if choke[socket] >= 1.0:
 			active[socket] = 0
-			_parry(sim, _spots[socket], VENT_RADIUS)
+			_parry(sim, _spots[socket], VENT_RADIUS, charge[socket])
 		elif charge[socket] >= 1.0:
 			active[socket] = 0
 			_fire(sim, socket)

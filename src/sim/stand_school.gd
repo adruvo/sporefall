@@ -14,6 +14,15 @@ const BARREN_TICKS: int = 120
 ## The school turns this much toward the middle on its way round.
 const RING: float = 50.0
 const FOOD: float = 6.0
+const CRASH_REACH: float = 14.0
+## Ticks in the dish after which a school has eaten its fill: that is a blow that landed.
+const MEAL_TICKS: int = 84
+## By step of fury: share of the pace more, schools more at once from all around, ticks less for
+## their meal and between two waves.
+const HOT_PACE: float = 0.3
+const HOT_SCHOOLS: float = 0.5
+const HOT_MEAL: float = 15.0
+const HOT_PAUSE: float = 18.0
 
 ## Every school as the middle of its line, its direction and which of its swimmers live.
 var schools: Array[School] = []
@@ -26,6 +35,8 @@ class School:
 	var spin: float = 1.0
 	var alive: PackedByteArray = PackedByteArray()
 	var size: int = 0
+	var ticks: int = 0
+	var fed: bool = false
 
 	func place(index: int) -> Vector2:
 		var side: Vector2 = Vector2.RIGHT.rotated(dir + PI * 0.5)
@@ -68,7 +79,7 @@ func slash(sim: DishSim, from: Vector2, to: Vector2) -> void:
 			sim.events.add(SimEvents.Kind.SWIMMER_DEAD, spot.x, spot.y, FOOD)
 			sim.hazards.throw_barbs(sim, spot)
 		if school.size == 0:
-			_parry(sim, school.at, 16.0)
+			_parry(sim, school.at, 16.0, float(school.ticks) / float(MEAL_TICKS))
 			schools.remove_at(index)
 
 
@@ -78,23 +89,52 @@ func blast(sim: DishSim, x: float, y: float) -> int:
 	return 0
 
 
+## A heavy spore comes down in the middle of a school and leaves few of it.
+func crash(sim: DishSim, at: Vector2) -> int:
+	var before: int = sim.hazards.stream.kills
+	for school: School in schools.duplicate():
+		if school.at.distance_to(at) <= CRASH_REACH:
+			var line: PackedVector2Array = school.line()
+			slash(sim, line[0], line[1])
+	return mini(sim.hazards.stream.kills - before, 1)
+
+
+func heavy_spots(_sim: DishSim) -> PackedVector2Array:
+	var spots: PackedVector2Array = PackedVector2Array()
+	for school: School in schools:
+		if DishGrid.inside_dish(school.at.x, school.at.y):
+			spots.append(school.at)
+	return spots
+
+
 func _prepare(sim: DishSim) -> void:
 	sim.hazards.stream.keep_out()
 
 
+func _blows() -> float:
+	return 0.45
+
+
 func _pause() -> int:
-	return 118
+	return 118 - int(HOT_PAUSE * _heat())
 
 
 func _send_wave(sim: DishSim) -> void:
 	var stream: StreamField = sim.hazards.stream
 	stream.turn_pump()
+	var side: float = PI if waves % 2 == 0 else 0.0
+	_send_school(sim, stream.inlet + side)
+	var more: int = int(HOT_SCHOOLS * _heat() + 0.4)
+	for index: int in more:
+		_send_school(sim, stream.inlet + side + TAU * float(index + 1) / float(more + 1))
+
+
+func _send_school(sim: DishSim, turn: float) -> void:
 	var school: School = School.new()
-	school.spin = stream.spin
+	school.spin = sim.hazards.stream.spin
 	school.size = LEAST + roundi(float(MORE) * force)
 	school.alive.resize(school.size)
 	school.alive.fill(1)
-	var turn: float = stream.inlet + (PI if waves % 2 == 0 else 0.0)
 	school.at = Vector2(DishGrid.CENTER, DishGrid.CENTER)
 	school.at += Vector2.RIGHT.rotated(turn) * (DishGrid.RADIUS + 8.0)
 	school.dir = turn + PI
@@ -105,7 +145,12 @@ func _send_wave(sim: DishSim) -> void:
 func _advance(sim: DishSim) -> void:
 	ground.step(sim)
 	for index: int in schools.size():
-		_swim(sim, schools[index])
+		var school: School = schools[index]
+		_swim(sim, school)
+		school.ticks += 1
+		if not school.fed and school.ticks >= MEAL_TICKS - int(HOT_MEAL * _heat()):
+			school.fed = true
+			_land(sim, school.at, 14.0)
 
 
 ## Straight in from the rim, then round the middle with the stream, slowly winding.
@@ -116,7 +161,7 @@ func _swim(sim: DishSim, school: School) -> void:
 	var home: float = clampf((out.length() - RING) / 26.0, -1.0, 1.0)
 	var wanted: float = (along * (1.0 - absf(home) * 0.7) - out.normalized() * home).angle()
 	school.dir += clampf(angle_difference(school.dir, wanted), -0.045, 0.045)
-	school.at += Vector2.RIGHT.rotated(school.dir) * PACE
+	school.at += Vector2.RIGHT.rotated(school.dir) * PACE * (1.0 + HOT_PACE * _heat())
 	var keep: float = 1.0 - sim.params.graze_share
 	for swimmer: int in school.alive.size():
 		if school.alive[swimmer] == 0 or (sim.ticks + swimmer) % 3 != 0:

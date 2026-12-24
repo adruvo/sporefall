@@ -46,6 +46,8 @@ var burst_range: float = 30.0
 var burst_cooldown: int = 60
 ## Share of that wait after a burst that hit a mark, a strain, a store or a blow of the dish.
 var hit_reload: float = 1.0
+## Ticks for which the rhythm of a cloud holds after a burst (BurstTempo), 0 for none.
+var breath_ticks: int = 0
 ## Share of the burst patch that survives.
 var burst_keep: float = 0.0
 var spore_tip_life: float = 0.8
@@ -113,6 +115,10 @@ var parry_surge: float = 0.0
 ## Ticks an answered blow closes the ring on top, and the ground that may be lost on top.
 var parry_ring: float = 0.0
 var stand_slack: float = 0.0
+## Share of the reload that a miss costs during the last stand.
+var stand_reload: float = 1.0
+## Share of the time that a wound of the last stand stays bare.
+var heal_time: float = 1.0
 ## Share of the mat that withstands a wound of the last stand.
 var scorch_keep: float = 0.0
 
@@ -136,6 +142,7 @@ var rule_apoptosis: bool = false
 var rule_fever: bool = false
 var rule_legion: bool = false
 var rule_mortar: bool = false
+var rule_trail: bool = false
 ## How the colony looks, no rule reads it. Edge: 1 for a ragged net, -1 for a plump cushion.
 ## Skin: 1 for armor plates, -1 for thorns.
 var look_edge: float = 0.0
@@ -163,6 +170,9 @@ func weakened(vitality: float) -> RunParams:
 	return weak
 
 
-## Ticks until the next burst, after one that hit something or nothing.
-func cooldown_after(hits: int) -> int:
-	return roundi(float(burst_cooldown) * (hit_reload if hits > 0 else 1.0))
+## Ticks until the next burst, after one that hit something or nothing. In the last stand a miss
+## is forgiven sooner.
+func cooldown_after(hits: int, in_stand: bool = false) -> int:
+	if hits > 0:
+		return roundi(float(burst_cooldown) * hit_reload)
+	return roundi(float(burst_cooldown) * (stand_reload if in_stand else 1.0))

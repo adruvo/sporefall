@@ -369,6 +369,7 @@ HINT_STRAIN_MARK,A strain is coming: tap the mark and catch it,Letí sem kmeň: 
 HINT_STRAIN,Pull into the core or burst beside it: only that breaks a strain,Ťahaj do jadra alebo ťukni vedľa neho. Inak kmeň nezlomíš
 HINT_ASLEEP,"The mat has slowed down. Pull, cut or burst wakes it","Porast zaspal. Zobudí ho ťah, rez alebo výtrusy"
 FX_CAUGHT,Caught!,Chytený!
+FX_FURY,Fury! Pays x{pay},Zúri! Platí x{pay}
 FX_SEVER,Cut off!,Odrezané!
 WEB_LOCKED,Opens when dish {dish} falls,"Otvorí sa, keď padne miska {dish}"
 WEB_LOCKED_DEMO,Waits in the full game,Čaká v plnej hre

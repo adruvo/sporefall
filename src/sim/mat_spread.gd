@@ -29,6 +29,7 @@ func step(sim: DishSim, rng: SimRng) -> void:
 	if params.rule_fever and sim.hazards.virus.is_running():
 		rate *= FEVER
 	rate = sim.drive.temper(minf(rate, params.spread_cap) * sim.vitality)
+	rate *= sim.tempo.share(sim.ticks, params)
 	last_rate = rate
 	_budget = minf(_budget + rate, params.spread_cap * 2.0)
 	var furnace: bool = params.rule_furnace and surging

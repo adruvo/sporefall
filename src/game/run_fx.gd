@@ -28,6 +28,8 @@ var _tree: SceneTree
 var _last_played: Dictionary[StringName, int] = {}
 var _surge_words: int = 0
 var _dish: int = 0
+## In the last stand only what answers a blow is worth a number or a word.
+var _fighting: bool = false
 ## Machines of the lab that still have power.
 var _lines_left: int = 0
 
@@ -48,6 +50,7 @@ func consume(sim: DishSim) -> void:
 	var events: SimEvents = sim.events
 	_lines_left = sim.hazards.lines.lines_left
 	_dish = sim.spec.dish
+	_fighting = sim.stand.is_active()
 	for index: int in events.count:
 		_show(events, index)
 	events.clear()
@@ -69,7 +72,8 @@ func _show(events: SimEvents, index: int) -> void:
 			var color: Color = Palette.nutrient()
 			_overlay.add_glow(at, second.y * 4.5, color, 0.45)
 			_overlay.add_sparks(at, 10 + mini(chain, 10) * 2, color, 24.0)
-			_overlay.add_gain(at, roundi(value), 20 + mini(chain, 8))
+			if not _fighting:
+				_overlay.add_gain(at, roundi(value), 20 + mini(chain, 8))
 			if second.y >= DishLayout.CRYSTAL_RADIUS:
 				_overlay.ripple(at, 0.6)
 			Audio.play_sfx_pitched(&"nutrient", chain_pitch(chain))
@@ -243,6 +247,14 @@ func _show_climax(events: SimEvents, index: int) -> void:
 			_overlay.add_gain(at, roundi(value), 28)
 			_overlay.ripple(at, 0.7)
 			Audio.play_sfx(&"parry", 0.05)
+		SimEvents.Kind.STAND_FURY:
+			var pay: float = 1.0 + StandAssault.FURY_PAY * value
+			var rage: String = _overlay.tr("FX_FURY").format({"pay": String.num(pay, 1)})
+			var middle: Vector2 = Vector2(DishGrid.CENTER, DishGrid.CENTER)
+			# Above the number that the same blow pays.
+			var spot: Vector2 = middle + (at - middle).limit_length(46.0) - Vector2(0.0, 11.0)
+			_overlay.add_text(spot, rage, Palette.negative().lightened(0.35), 30)
+			Audio.play_sfx_pitched(&"stand", 1.0 + 0.08 * value)
 		SimEvents.Kind.STORE:
 			_overlay.add_glow(at, 20.0, Palette.nutrient(), 0.5)
 			_overlay.add_sparks(at, 30, Palette.nutrient(), 36.0)
@@ -264,7 +276,7 @@ func _show_surge(at: Vector2) -> void:
 	if not _is_due(&"surge", SURGE_QUIET_MSEC):
 		return
 	Audio.play_sfx(&"surge", 0.06)
-	if _surge_words < SURGE_WORDS:
+	if _surge_words < SURGE_WORDS and not _fighting:
 		_surge_words += 1
 		_word(at, "FX_SURGE", sap)
 

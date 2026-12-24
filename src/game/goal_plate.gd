@@ -4,6 +4,7 @@ extends Control
 ## toward it. While a strain stands it turns into the warning that the dish cannot fall yet.
 
 const HEIGHT: float = 62.0
+const SPARK: float = 26.0
 
 ## Share of the way from the last mark to the next, 0 to 1.
 var share: float = 0.0:
@@ -34,6 +35,13 @@ var lost: bool = false:
 	set(value):
 		if lost != value:
 			lost = value
+			queue_redraw()
+
+## Steps of fury of the dish, shown as sparks at the end of the plate.
+var fury: int = 0:
+	set(value):
+		if fury != value:
+			fury = value
 			queue_redraw()
 
 var _font: Font
@@ -77,10 +85,31 @@ func _draw() -> void:
 			PackedVector2Array([at + Vector2(1, 0), at + Vector2(22, 7), at + Vector2(1, 14)]), ink
 		)
 	var font_size: int = 26
-	var width: float = size.x - 74.0
+	var angry: bool = stand and not alarm and not lost
+	var width: float = size.x - (74.0 + SPARK * 3.0 if angry else 74.0)
 	while font_size > 15:
 		if _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= width:
 			break
 		font_size -= 1
 	var base: Vector2 = Vector2(58.0, 24.0 + float(font_size) * 0.36)
 	draw_string(_font, base, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ink.lightened(0.35))
+	for step: int in int(StandAssault.MOST_FURY) if angry else 0:
+		_draw_spark(Vector2(size.x - 20.0 - SPARK * float(2 - step), 25.0), step < fury)
+
+
+## One step of fury: a small flame, cold until the dish has got that angry.
+func _draw_spark(at: Vector2, hot: bool) -> void:
+	var points: PackedVector2Array = PackedVector2Array(
+		[
+			at + Vector2(1.0, -14.0),
+			at + Vector2(8.0, -2.0),
+			at + Vector2(6.0, 8.0),
+			at + Vector2(0.0, 11.0),
+			at + Vector2(-6.0, 8.0),
+			at + Vector2(-8.0, 0.0),
+			at + Vector2(-3.0, -4.0),
+		]
+	)
+	draw_colored_polygon(points, Palette.negative() if hot else Color(Palette.OUTLINE, 0.8))
+	if hot:
+		SoftBrush.disc(self, at + Vector2(0.0, 5.0), 3.6, Palette.nutrient().lightened(0.4))

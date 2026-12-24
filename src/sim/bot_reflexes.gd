@@ -82,6 +82,19 @@ static func full_store(sim: DishSim) -> Vector2:
 	return Vector2.ZERO
 
 
+## A patch from which a throw reaches something that threatens the colony, ZERO without one.
+static func aimed_burst(sim: DishSim) -> Vector2:
+	var reach: float = sim.params.burst_range * sim.params.burst_reach
+	for danger: Vector2 in sim.hazards.dangers(sim):
+		for side: int in 6:
+			var out: Vector2 = Vector2.RIGHT.rotated(TAU * float(side) / 6.0)
+			for share: float in [0.35, 0.75]:
+				var spot: Vector2 = danger + out * reach * share
+				if DishGrid.inside_dish(spot.x, spot.y) and sim.can_burst(spot.x, spot.y):
+					return spot
+	return Vector2.ZERO
+
+
 ## A patch right next to the core of a strain, ZERO without one.
 static func _beside_strain(sim: DishSim) -> Vector2:
 	if sim.threats.strains_alive <= 0:

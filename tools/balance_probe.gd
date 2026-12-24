@@ -14,7 +14,7 @@ const MIDDLE: Dictionary[String, int] = {
 }
 
 const MAX_RUNS: int = 40
-const THREADS: int = 5
+const THREADS: int = 4
 
 var _seeds: int = 8
 var _last_dish: int = DishDefs.DISH_COUNT - 1

@@ -208,6 +208,7 @@ func refresh(sim: DishSim, bank: int) -> void:
 		var hold: String = "HUD_HOLD" if sim.stand.is_holding else "HUD_HOLD_LOST"
 		goal_text = tr(hold).format({"seconds": ceili(sim.stand.seconds_left())})
 		_goal.lost = not sim.stand.is_holding
+		_goal.fury = sim.stand.assault.fury_level()
 	if _stand_card.visible != _goal.stand:
 		_stand_card.visible = _goal.stand
 		_stand_name.text = "STAND_%d" % sim.spec.dish

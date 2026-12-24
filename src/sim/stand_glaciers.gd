@@ -15,6 +15,9 @@ const INNER: float = 12.0
 const HALF_WIDTH: float = 17.0
 ## Reach of a burst against a head, on top of its radius.
 const HEAD_REACH: float = 13.0
+## Glaciers more in a wave and share of the pace more, by step of fury.
+const HOT_HEADS: float = 1.0
+const HOT_PACE: float = 0.3
 
 ## Angle of every glacier and how far its head is from the middle.
 var angles: PackedFloat32Array = PackedFloat32Array()
@@ -59,8 +62,9 @@ func blast(sim: DishSim, x: float, y: float) -> int:
 		var at: Vector2 = head(index)
 		if at.distance_to(Vector2(x, y)) > reach:
 			continue
+		var late: float = (DishGrid.RADIUS - heads[index]) / (DishGrid.RADIUS - INNER)
 		_break(sim, index)
-		_parry(sim, at, HALF_WIDTH)
+		_parry(sim, at, HALF_WIDTH, late)
 		extra += 3
 	return extra
 
@@ -69,12 +73,16 @@ func _prepare(sim: DishSim) -> void:
 	sim.hazards.frost.glaciers = true
 
 
+func _blows() -> float:
+	return 1.3
+
+
 func _pause() -> int:
 	return 96
 
 
 func _send_wave(sim: DishSim) -> void:
-	for index: int in _count(MOST):
+	for index: int in _count(MOST) + int(HOT_HEADS * _heat()):
 		if angles.size() >= CROWD:
 			return
 		for attempt: int in 16:
@@ -100,7 +108,7 @@ func _advance(sim: DishSim) -> void:
 				_forget(index)
 			continue
 		var before: float = heads[index]
-		heads[index] = maxf(before - PACE, INNER)
+		heads[index] = maxf(before - PACE * (1.0 + HOT_PACE * _heat()), INNER)
 		_freeze_front(sim, index, before)
 		if heads[index] <= INNER:
 			_land(sim, head(index), HALF_WIDTH)
