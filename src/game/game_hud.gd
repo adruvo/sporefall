@@ -11,11 +11,8 @@ const LEGEND_RUNS_PHONE: int = 6
 const LEGEND_RUNS: int = 12
 const PANEL_WIDTH: float = 400.0
 const PHONE_SCALE: float = 1.3
+const LEGEND_LIFT: float = 96.0
 const EDGE: float = 40.0
-## How far under the edge the hint waits, and how long one stays at least.
-const HINT_DEPTH: float = 110.0
-const HINT_GAP: float = 4.0
-const HINT_LEAST_MSEC: int = 1400
 
 var _dish_label: Label
 var _run_label: Label
@@ -39,8 +36,7 @@ var _legend_chip: PanelContainer
 var _panels: Array[PanelContainer] = []
 var _energy_bar: Vial
 var _burst_bar: Vial
-var _hint_chip: PanelContainer
-var _hint: Label
+var _hint: HintLine
 var _banner: Label
 var _mutations: Button
 var _pause: Button
@@ -51,7 +47,6 @@ var _shown_biomass: int = -1
 var _shown_seconds: int = -1
 var _shown_percent: int = -1
 var _shown_chain: int = 0
-var _hint_key: String = ""
 var _first_run: bool = false
 var _taught: int = 0
 var _run_number: int = 1
@@ -59,9 +54,7 @@ var _shown_bank: int = -1
 var _counted_at: int = -1000
 var _stand_card: VBoxContainer
 var _stand_name: Label
-var _hint_dock: CenterContainer
-var _hint_slide: Tween
-var _hinted_at: int = -10000
+var _dial_captions: Array[Label] = []
 
 
 func _ready() -> void:
@@ -128,6 +121,8 @@ func set_lessons(taught: int, with_keys: bool) -> void:
 ## Buttons that only make sense before the spore is dropped.
 func set_ready_mode(ready: bool) -> void:
 	_mutations.visible = ready and not _first_run
+	var room: float = _mutations.size.x * _mutations.scale.x + EDGE + 16.0
+	_hint.blocked = room if _mutations.visible else 0.0
 	if not ready and _news.visible:
 		set_news("")
 	if not ready and _dish_row.visible:
@@ -156,9 +151,9 @@ func _wants_legend() -> bool:
 	return _taught > 0 and _run_number <= (LEGEND_RUNS_PHONE if Mobile.is_phone() else LEGEND_RUNS)
 
 
-## The readouts step back while the dish has its great moment.
+## The readouts leave while the dish has its great moment.
 func step_back(back: bool) -> void:
-	var alpha: float = 0.18 if back else 1.0
+	var alpha: float = 0.0 if back else 1.0
 	for panel: PanelContainer in _panels:
 		create_tween().tween_property(panel, "modulate:a", alpha, 0.35)
 	_legend_chip.visible = not back and _wants_legend()
@@ -212,6 +207,10 @@ func refresh(sim: DishSim, bank: int) -> void:
 	if _stand_card.visible != _goal.stand:
 		_stand_card.visible = _goal.stand
 		_stand_name.text = "STAND_%d" % sim.spec.dish
+		# The card takes the place of the words under the dials: the panel must not grow into the
+		# instrument below it.
+		for caption: Label in _dial_captions:
+			caption.visible = not _goal.stand
 		_fit_panels()
 	# Set once: every other text is a new drawing.
 	_goal.text = goal_text
@@ -227,49 +226,18 @@ func refresh(sim: DishSim, bank: int) -> void:
 			_chain.text = ""
 
 
-## One contextual line at the bottom. Empty key hides it. It is always solid: it slides in from
-## under the edge and out again, and it stays long enough to be read (unless at_once).
+## One contextual line beside the dish (HintLine). Empty key hides it.
 func set_hint(key: String, at_once: bool = false) -> void:
-	if key == _hint_key:
-		return
-	var now: int = Time.get_ticks_msec()
-	if key.is_empty() and not at_once and now - _hinted_at < HINT_LEAST_MSEC:
-		return
-	var was_up: bool = not _hint_key.is_empty()
-	_hint_key = key
-	if key.is_empty():
-		_slide_hint(false)
-		return
-	_hinted_at = now
-	_hint.text = key
-	if not was_up:
-		_slide_hint(true)
-
-
-func _slide_hint(up: bool) -> void:
-	if _hint_slide != null:
-		_hint_slide.kill()
-	if up:
-		_hint_dock.visible = true
-	if Juice.reduced_motion:
-		_place_hint(0.0 if up else HINT_DEPTH)
-		_hint_dock.visible = up
-		return
-	_hint_slide = create_tween()
-	_hint_slide.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT if up else Tween.EASE_IN)
-	var from: float = _hint_dock.offset_bottom + HINT_GAP
-	_hint_slide.tween_method(_place_hint, from, 0.0 if up else HINT_DEPTH, 0.22)
-	if not up:
-		_hint_slide.tween_callback(_hint_dock.hide)
-
-
-func _place_hint(down: float) -> void:
-	_hint_dock.offset_top = down - 90.0
-	_hint_dock.offset_bottom = down - HINT_GAP
+	_hint.show_key(key, at_once)
 
 
 func hint_key() -> String:
-	return _hint_key
+	return _hint.key()
+
+
+## Where the dish stands, in the coordinates of the readouts: nothing may cover its ring.
+func set_dish_place(at: Vector2, radius: float) -> void:
+	_hint.set_dish(at, radius)
 
 
 ## Big word across the dish for the moment a run ends.
@@ -346,8 +314,11 @@ func _build_right() -> void:
 	var title: Label = _label(_stand_card, &"HintLabel")
 	title.text = "HUD_STAND"
 	title.add_theme_color_override("font_color", Palette.nutrient())
+	title.visible = not Mobile.is_phone()
 	_stand_name = _label(_stand_card, &"DimLabel")
 	_stand_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if Mobile.is_phone():
+		_stand_name.add_theme_color_override("font_color", Palette.nutrient())
 	_energy = _meter(column, "HUD_ENERGY")
 	_energy_bar = _vial(_energy, Palette.ACCENT)
 	_burst = _meter(column, "HUD_BURST")
@@ -369,23 +340,13 @@ func _dial(parent: Control, caption: String, color: Color) -> Dial:
 	label.text = caption
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_dial_captions.append(label)
 	return dial
 
 
 func _build_bottom() -> void:
-	_hint_chip = PanelContainer.new()
-	_hint_chip.theme_type_variation = &"ChipPanel"
-	_hint_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hint_dock = CenterContainer.new()
-	_hint_dock.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hint_dock.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	_place_hint(HINT_DEPTH)
-	_hint_dock.visible = false
-	add_child(_hint_dock)
-	_hint_dock.add_child(_hint_chip)
-	_hint = Label.new()
-	_hint.theme_type_variation = &"HintLabel"
-	_hint_chip.add_child(_hint)
+	_hint = HintLine.new()
+	add_child(_hint)
 	_pause = _corner_button("GAME_PAUSE", Control.PRESET_BOTTOM_RIGHT, &"pause")
 	_pause.name = "PauseButton"
 	_pause.pressed.connect(pause_pressed.emit)
@@ -399,8 +360,16 @@ func _build_bottom() -> void:
 	_legend_chip.add_child(_legend)
 	add_child(_legend_chip)
 	_pin(_legend_chip, Control.PRESET_BOTTOM_LEFT)
-	_legend_chip.offset_top -= 96.0
-	_legend_chip.offset_bottom -= 96.0
+	_legend_chip.offset_top -= LEGEND_LIFT
+	_legend_chip.offset_bottom -= LEGEND_LIFT
+	_hint.placed.connect(_lift_legend)
+
+
+## The legend stands above the line of advice, however many lines that takes.
+func _lift_legend(top: float) -> void:
+	var tall: float = _legend_chip.offset_bottom - _legend_chip.offset_top
+	_legend_chip.offset_bottom = minf(-EDGE - LEGEND_LIFT, top - 14.0 - _hint.size.y)
+	_legend_chip.offset_top = _legend_chip.offset_bottom - tall
 
 
 ## Pins a control to a corner with the edge margin and lets it grow away from that corner.

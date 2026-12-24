@@ -97,6 +97,7 @@ func _process(delta: float) -> void:
 	_view.shake_offset = _shake.update(delta)
 	_backdrop.glow = maxf(_sim.grid.coverage() * 0.7, _view.takeover)
 	_place_backdrop()
+	_place_hud()
 	Audio.set_growth(_sim.grid.coverage() if _mode == Mode.RUNNING else 0.0)
 	_hud.refresh(_sim, SaveProfile.biomass(Save.data))
 	_update_pointer()
@@ -302,6 +303,7 @@ func _pointer_button(pressed: bool, cut: bool) -> void:
 		return
 	if _mode == Mode.READY:
 		if not cut and _sim.drop_spore(_pointer.x, _pointer.y):
+			_hud.set_hint("", true)
 			_mode = Mode.RUNNING
 			_hud.set_ready_mode(false)
 			_fx.consume(_sim)
@@ -503,6 +505,14 @@ func _dish_radius() -> float:
 func _place_backdrop() -> void:
 	if _mode != Mode.TAKEOVER:
 		_backdrop.place_dish(_dish_middle(), _dish_radius())
+
+
+## The readouts live inside the safe area of the screen, the dish may swell for its end.
+func _place_hud() -> void:
+	if _mode == Mode.TAKEOVER:
+		return
+	var in_hud: Transform2D = _hud.get_global_transform().affine_inverse()
+	_hud.set_dish_place(in_hud * (get_global_transform() * _dish_middle()), _dish_radius())
 
 
 func _report_to_platform() -> void:
