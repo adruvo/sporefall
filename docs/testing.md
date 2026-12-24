@@ -136,7 +136,8 @@ hazards take (what the player cuts or bursts does not count as lost).
 
 `test/unit/fork_hands_test.gd` asks which hand a side is made for. Bots that lean on one habit play
 both sides of a fork: one that pulls all the time (PULLER), one that cuts (CUTTER), one that bursts
-(BURSTER) and one that never answers the last stand (HEEDLESS). Each side has to be clearly faster
+(BURSTER), one that waits and bursts only at a target (AIMER) and one that never answers the last stand
+(HEEDLESS). A bot that never pulls wears the cushion under the side that is asked about. Each side has to be clearly faster
 for its own hand. Until 0.7.0 a test asked instead that each side be the faster one in some dish
 for the same all-round bot. To see the numbers:
 
@@ -146,22 +147,28 @@ godot --headless --path . -s res://tools/late_probe.gd -- --forks --seeds=16   b
 godot --headless --path . -s res://tools/late_probe.gd -- --hands --seeds=8    both sides, each with the hand it is made for
 ```
 
-Measured on 2026-12-23 (0.8.0), 24 seeds, hardest tier, everything grown. Share of the runs in which
-the dish fell, and for the active bot when the stand begins and the dish falls. The heedless bot
-plays as well as the active one until the last stand and then ignores it:
+Measured on 2026-12-23 (0.9.0), 24 seeds, hardest tier, everything grown. Share of the runs in which
+the dish fell, for the active bot also when the stand begins and the dish falls, and how many blows
+it answered and took:
 
-| Dish | Idle | Active | Active 0.7.0 | Novice 0.7.0 -> 0.8.0 | Heedless |
-| --- | --- | --- | --- | --- | --- |
-| 1 | 0% | 96%, 11.6 > 24.9 s | 100%, 14.2 > 25.2 s | 100% -> 96% | 25% |
-| 2 | 0% | 100%, 10.5 > 21.2 s | 100%, 14.0 > 24.9 s | 79% -> 71% | 0% |
-| 3 | 0% | 100%, 13.9 > 25.0 s | 100%, 16.5 > 27.5 s | 88% -> 58% | 4% |
-| 4 | 0% | 100%, 12.2 > 25.3 s | 100%, 14.7 > 25.6 s | 67% -> 88% | 0% |
-| 5 | 0% | 100%, 12.3 > 24.4 s | 100%, 14.5 > 25.5 s | 46% -> 75% | 0% |
-| 6 | 0% | 100%, 10.5 > 22.0 s | 100%, 12.6 > 23.6 s | 100% -> 79% | 0% |
+| Dish | Active 0.8.0 | Active 0.9.0 | Answered : landed | Novice 0.8.0 -> 0.9.0 |
+| --- | --- | --- | --- | --- |
+| 1 | 96%, 11.6 > 24.9 s | 92%, 9.7 > 24.8 s | 7.7 : 1.3 | 96% -> 67% |
+| 2 | 100%, 10.5 > 21.2 s | 100%, 9.1 > 24.4 s | 10.7 : 1.8 | 71% -> 96% |
+| 3 | 100%, 13.9 > 25.0 s | 100%, 11.8 > 27.7 s | 10.7 : 1.3 | 58% -> 75% |
+| 4 | 100%, 12.2 > 25.3 s | 100%, 10.7 > 26.7 s | 6.1 : 0.3 | 88% -> 88% |
+| 5 | 100%, 12.3 > 24.4 s | 100%, 11.5 > 26.9 s | 7.8 : 0.7 | 75% -> 79% |
+| 6 | 100%, 10.5 > 22.0 s | 100%, 9.3 > 22.5 s | 8.1 : 0.0 | 79% -> 92% |
 
-Whole campaigns, twelve seeds: 49.2 runs and 34 minutes for the active bot (0.7.0: 49.0 and 34), 61.2
-runs and 42 minutes for the novice (64.9 and 45). Runs per dish 10.2, 6.3, 10.8, 6.9, 8.0, 7.1 and 16.2,
-3.8, 10.7, 12.5, 9.8, 8.3.
+The active bot answers without ever hesitating, so it still takes nearly every dish. What the fury
+changes is the way there: it stands for 13 to 16 s instead of 11 to 13, under more blows that come
+faster, and a blow that gets through tears the ring open again. Dish 4 and 6 still hardly touch it. The
+novice does better than before in most dishes and worse in the first one, where the queen eats while
+its bursts reload. An idle colony takes nothing in either version.
+
+Whole campaigns, twelve seeds: 46.8 runs and 32 minutes for the active bot (0.8.0: 49.2 and 34), 61.6
+runs and 43 minutes for the novice (61.2 and 42). Runs per dish 10.2, 6.1, 10.1, 8.0, 5.2, 7.3 and 16.0,
+3.9, 10.6, 12.8, 9.1, 9.2.
 
 Test runs set `NO_STEAM=1` and never use a real Steam account. The real client is checked
 by hand with `tools\steam_check.cmd` (see `docs/steam-integration.md`).
@@ -206,8 +213,8 @@ Frames over 50 ms during a late run are printed with their tick. It needs a real
 code 0 and the line `AUTOPLAY OK` mean every step saw the screen it expected.
 
 `campaign` plays from an empty save to the epilogue with real input at six times the speed
-(about ten minutes) and prints a line per run. Last result, 0.8.0, 2026-12-23: 63 runs (17, 4, 11, 16, 10, 5
-per dish), 44.4 minutes inside runs, every ending seen (0.7.0: 61 runs, 42.9 minutes). The walk
+(about ten minutes) and prints a line per run. Last result, 0.9.0, 2026-12-24: 63 runs (17, 4, 11, 13, 13, 5
+per dish), 44.3 minutes inside runs, every ending seen (0.8.0: 63 runs, 44.4 minutes). The walk
 answers the last stand as its hint says; one that ignores it loses the dish.
 
 The screenshots are for looking at. After any visible change open them and check: nothing
@@ -230,7 +237,9 @@ fork. Run it before and after a visual change and put the pairs side by side.
 A run of dish 6 is filmed (`--write-movie`, 30 pictures a second) and every tile of the picture is
 checked for light that swings 2 to 15 times a second. In 30 seconds of play the mean swing went from
 1.96 (0.7.0) to 1.36 of 255 steps, and the share of the picture that swings by more than 3 steps from
-18 to 12 percent. Two films, one each, with different runs in them.
+18 to 12 percent. Two films, one each, with different runs in them. Filmed again for 0.9.0 with a later run of
+dish 6 that ends with the takeover: 1.72 (0.8.0) and 1.70, so the fury brought no new flicker, and the
+glass moves in the same rare moments as before, a dead machine and the takeover.
 
 ### Start and hitches
 
@@ -273,22 +282,23 @@ With `stand` at the end (`900d6stand`) the dish can fall, so the last stand is i
 Without it the goal is out of reach and the dish stays full until the clock ends.
 
 Measured on the development PC (RTX 3070 Ti, Ryzen 7 3700X) at 1920x1080, 900 frames, vsync off,
-2026-12-23. 0.7.0 and 0.8.0 took turns, twice each. Other programs used 63 to 100 percent of the
-processor, so the numbers are higher than on a quiet PC and only the pairs can be compared.
-Mean (p95, worst frame of both runs) in ms:
+2026-12-23 and 24. 0.8.0 and 0.9.0 took turns, two to four times each, on 8 of the 16 threads and at
+low priority, while other programs used 4 to 77 percent of the processor. Only the pairs can be
+compared. Mean (p95, worst frame of all runs) in ms:
 
-| Dish | 0.7.0 | 0.8.0 | 0.7.0, last stand | 0.8.0, last stand | 0.7.0, simple | 0.8.0, simple |
+| Dish | 0.8.0 | 0.9.0 | 0.8.0, last stand | 0.9.0, last stand | 0.8.0, simple | 0.9.0, simple |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 2.8 (6.2, 24) | 2.6 (5.2, 34) | 1.8 (3.2, 8) | 2.2 (4.4, 8) | 1.7 (3.2, 8) | 1.9 (3.7, 7) |
-| 2 | 3.7 (7.1, 54) | 2.9 (6.1, 20) | 2.7 (5.3, 14) | 2.3 (4.9, 8) | 2.5 (4.9, 9) | 2.1 (4.6, 8) |
-| 3 | 2.5 (4.7, 8) | 2.4 (4.8, 9) | 2.0 (3.7, 7) | 2.1 (4.1, 9) | 2.2 (4.2, 12) | 2.2 (4.7, 9) |
-| 4 | 2.1 (4.0, 14) | 2.2 (3.9, 8) | 2.1 (4.0, 8) | 2.0 (3.9, 8) | 2.0 (3.8, 9) | 2.1 (3.9, 8) |
-| 5 | 2.1 (3.9, 7) | 2.1 (3.8, 10) | 1.9 (3.4, 7) | 2.0 (3.9, 7) | 2.0 (3.9, 8) | 1.8 (3.2, 9) |
-| 6 | 2.2 (4.1, 10) | 2.1 (3.9, 10) | 2.2 (4.3, 10) | 2.1 (4.2, 11) | 2.1 (3.9, 10) | 2.3 (4.7, 12) |
+| 1 | 1.6 (3.2, 7) | 1.9 (3.8, 9) | 1.9 (3.5, 8) | 1.9 (3.9, 10) | 1.6 (3.2, 7) | 1.6 (3.2, 9) |
+| 2 | 1.4 (2.9, 6) | 1.8 (4.1, 7) | 1.5 (3.3, 6) | 1.9 (4.2, 8) | 1.6 (3.6, 8) | 2.0 (4.3, 9) |
+| 3 | 1.6 (3.0, 8) | 1.5 (2.8, 8) | 1.7 (3.3, 8) | 1.7 (3.5, 10) | 1.4 (2.5, 8) | 1.6 (3.2, 18) |
+| 4 | 1.8 (3.4, 9) | 1.5 (2.8, 6) | 1.9 (3.6, 8) | 1.5 (2.8, 8) | 1.4 (2.8, 6) | 1.5 (2.8, 8) |
+| 5 | 1.6 (2.9, 8) | 2.3 (4.4, 9) | 1.6 (2.9, 7) | 1.8 (3.6, 8) | 1.4 (2.6, 6) | 1.4 (2.6, 6) |
+| 6 | 2.4 (5.2, 12) | 2.3 (4.9, 11) | 1.9 (4.1, 10) | 1.9 (3.8, 12) | 1.6 (3.1, 9) | 2.0 (3.8, 10) |
 
-The two versions are equal within the noise. On a quieter PC 0.7.0 took 1.1 to 1.6 ms. Simple graphics
-takes the graphics card 0.26 to 0.31 ms instead of 0.54 to 0.87, and saves next to nothing on the
-processor: what is left there is the sim (1.3 to 2.8 ms a step) and the readouts.
+Over all 18 rows 0.9.0 takes 1.8 ms and 0.8.0 1.7 ms. Dish 5 is the dearest step, 0.7 ms more in the
+full dish: its sim step went from 1.2 to 1.7 ms. The new sun blooms first cost 110 draw calls and 1 ms
+in dish 2, until each one became a single mesh. Simple graphics takes the graphics card about 0.3 ms
+instead of 0.4.
 
 The limit is 5 ms on average. The time went into draw calls from script: every antialiased circle
 and line is a drawing of its own. `SoftBrush` paints them from one texture, which halved the calls.

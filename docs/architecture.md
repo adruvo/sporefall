@@ -44,12 +44,14 @@ DishSim            one run: phases, tips, mat spread, nutrients, payout
   MatSpread        the mat behind the tips: a frontier queue with a budget per tick
   Drive            how awake the mat is: a large one creeps until the player pulls, cuts or bursts
   LastStand        the climax: a dish at its goal fights back until it was held long enough
-    StandAssault   what it fights with: blows that are announced, land or are answered. One per
+    StandAssault   what it fights with: blows that are announced, land or are answered, and the
+                   fury that quick answers wake. One per
                    dish: StandQueen, StandFlashes, StandGlaciers, StandSchool, StandPlague,
                    StandRestart. The view, the hints and the bot ask it where the answer is
     BarrenGround   burnt gel that some of them leave and that opens again by itself
   FoodStores       the honey of a hoarder, opened by a burst
   SporeLanding     what a spore does where it comes down
+  BurstTempo       the rhythm of the bursts: what a cloud gains by tapping on, a mortar by hitting
   DishHazards      everything a dish does to the colony in one place, stepped once per tick
     UvChamber      dish 2: lamps, plate shadows, sun blooms, flash marks
     FrostField     dish 3: heat coils in turns, ice that grows, melts and shatters
@@ -91,15 +93,15 @@ no seam at the edge. Both textures are full: a new value needs a channel that ca
 antibiotic never appear in one dish; the shader knows which one from the dish.
 
 The view (`src/game/`) is `Game` (input, loop, flow), `DishView` (uploads the two buffers
-and runs `dish.gdshader`), `ChamberLayer` (lamps, plates, blooms, flash
+and runs `dish.gdshader`), `ThreatPools` (where the mat gives up its light around a danger), `ChamberLayer` (lamps, plates, blooms, flash
 marks of dish 2), `HazardLayer` (coil clock, inlet, swimmers, needle, sockets), `StrainLayer`
 (pipette and crown of a strain), `StandLayer` (the queen, flashes, glaciers, schools, needles and
 sockets of the last stand), `RimLayer` (coverage, last stand
 and shifts on the rim), `DishOverlay` (nodes, tips, spores, sparks, numbers, pointer),
 `RunFx` (turns `SimEvents` into sound, light and particles; the picture itself stands still,
 see `ScreenShake`), `RunCoach` (hints and their
-markers in the dish), `GameHud` with `GoalPlate`, `FeatList` and `ControlsLegend`, `RunSummary` with `GoalBar`,
-`TakeoverStage` (fruiting bodies, spores and the stamp over an eaten dish), `Overrun` (the
+markers in the dish), `GameHud` with `HintLine` (one line of advice, never over the dish or its ring), `GoalPlate`, `FeatList` and `ControlsLegend`, `RunSummary` with `GoalBar`,
+`TakeoverStage` (fruiting bodies by `FruitBrush`, spores and the stamp over an eaten dish), `Overrun` (the
 colony leaves the last dish), `MutationWeb` and `EndScreen`. The web is a `WebStage` (lens,
 hyphae, fork marks) with `MutationNode` buttons, one `PageTab` per dish and the drawings of
 `MutationIcons`. `MutationMovie` shows a node at work; its scenes are `MovieGrowth` and
@@ -110,6 +112,12 @@ Small round and straight shapes go through `SoftBrush`: discs and lines cut from
 the engine puts into one drawing. `draw_circle` and `draw_line` with smooth edges are a drawing
 each, and with hundreds of them the readouts and layers cost more than the dish. `Grain` holds
 the noise patterns of all shaders, painted once behind the boot screen.
+
+A finished mat steps back. The more of the dish is covered, the calmer the shader draws growth
+that is no longer young: less light, less vein, less grain. Light belongs to the open front, to
+the heart of the colony and to what threatens. `ThreatPools` hands the shader up to twelve spots
+with strains, marks and blows; around them the mat goes dark, so the danger lies in a hole and
+not on a carpet. Judge a change there with the picture shrunk to a third.
 
 Rules of the view: a ring in the dish means danger, good news is a glow
 (`DishOverlay.add_glow`), and what is new in a dish stands in the left panel

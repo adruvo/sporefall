@@ -6,7 +6,7 @@ extends "res://tools/autoplay_hands.gd"
 ## Run: tools\gallery.cmd NAME [WxH]     files go to out\gallery\NAME, or below the folder in
 ##   the environment variable GALLERY_DIR
 ##   a name that ends in _sk is Slovak, --phone shows the phone layout, --demo the demo menu
-##   --only=dishes, screens or strip takes just that part, --dish=N one dish
+##   --only=dishes, screens, forks or strip takes just that part, --dish=N one dish
 ##   --young: the page of the dish is not grown yet, --other: the second side of every fork
 
 const SETTINGS_PATH: String = "user://gallery_settings.cfg"
@@ -57,7 +57,26 @@ func _ready() -> void:
 			await _dish(dish)
 		if only == "strip":
 			await _strip(dish)
+	if only.is_empty() or only == "forks":
+		await _forks()
 	get_tree().quit(1 if _failed else 0)
+
+
+## The panel of every side of a fork in the web.
+func _forks() -> void:
+	await _open_dish(1)
+	await _press("MutationsButton")
+	var web: MutationWeb = get_tree().root.find_child("MutationWeb", true, false) as MutationWeb
+	if web == null:
+		_fail("no mutation web")
+		return
+	web.show_page(0)
+	await _wait(0.8)
+	for def: MutationDef in MutationDefs.all():
+		if def.is_fork():
+			web.node_for(def.id).grab_focus()
+			await _wait(0.5)
+			await _picture("fork_" + def.id)
 
 
 func _picture(label: String) -> void:
