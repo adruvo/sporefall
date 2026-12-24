@@ -5,13 +5,14 @@ extends GdUnitTestSuite
 
 const SEEDS: int = 6
 const WIDE_SEEDS: int = 4
+const GROWTH: Array[String] = ["runner", "cushion"]
 ## Side, the hand it is made for, and a dish in which that shows.
 const HANDS: Array[Array] = [
 	["runner", BotPlayer.Style.PULLER, DishDefs.DISH_LAB],
 	["cushion", BotPlayer.Style.CUTTER, DishDefs.DISH_UV],
-	["glutton", BotPlayer.Style.PULLER, DishDefs.DISH_UV],
-	["cloud", BotPlayer.Style.BURSTER, DishDefs.DISH_AGAR],
-	["mortar", BotPlayer.Style.BURSTER, DishDefs.DISH_UV],
+	["glutton", BotPlayer.Style.PULLER, DishDefs.DISH_LAB],
+	["cloud", BotPlayer.Style.BURSTER, DishDefs.DISH_REACTOR],
+	["mortar", BotPlayer.Style.AIMER, DishDefs.DISH_UV],
 	["parasite", BotPlayer.Style.ACTIVE, DishDefs.DISH_COLD],
 	["fortress", BotPlayer.Style.HEEDLESS, DishDefs.DISH_BLOOD],
 	["shepherd", BotPlayer.Style.PULLER, DishDefs.DISH_UV],
@@ -26,7 +27,7 @@ func test_every_side_wins_in_the_hand_it_is_made_for() -> void:
 		var dish: int = row[2]
 		var other: String = MutationDefs.by_id(side).other_side
 		var mine: float = _score(side, hand, dish)[LateRun.Score.SECONDS]
-		var theirs: float = _score(other, hand, dish)[LateRun.Score.SECONDS]
+		var theirs: float = _score(other, hand, dish, WIDE_SEEDS)[LateRun.Score.SECONDS]
 		var note: String = (
 			"%s in dish %d: %s %.1f, %s %.1f"
 			% [BotPlayer.Style.keys()[hand], dish + 1, side, mine, other, theirs]
@@ -49,6 +50,48 @@ func test_the_growth_fork_follows_the_hand_over_the_whole_game() -> void:
 		var note: String = "%s is %.1f s faster over six dishes" % [side, ahead]
 		print("balance: ", note)
 		assert_float(ahead).override_failure_message(note).is_greater(0.5)
+
+
+func test_the_spore_fork_follows_the_hand_over_the_whole_game() -> void:
+	# Whoever taps in a rhythm is made for the cloud, whoever waits for a target for the mortar.
+	for row: Array in [["cloud", BotPlayer.Style.BURSTER], ["mortar", BotPlayer.Style.AIMER]]:
+		var side: String = row[0]
+		var hand: BotPlayer.Style = row[1]
+		var other: String = MutationDefs.by_id(side).other_side
+		var ahead: float = 0.0
+		for dish: int in DishDefs.DISH_COUNT:
+			ahead += _score(other, hand, dish, WIDE_SEEDS)[LateRun.Score.SECONDS]
+			ahead -= _score(side, hand, dish, WIDE_SEEDS)[LateRun.Score.SECONDS]
+		ahead /= float(DishDefs.DISH_COUNT)
+		var note: String = "%s is %.1f s faster over six dishes" % [side, ahead]
+		print("balance: ", note)
+		assert_float(ahead).override_failure_message(note).is_greater(0.5)
+
+
+func test_the_rhythm_of_a_cloud_and_the_aim_of_a_mortar() -> void:
+	var tempo: BurstTempo = BurstTempo.new()
+	assert_float(tempo.share(0, RunParams.new())).is_equal(1.0)
+	var cloud: RunParams = MutationRules.params({"cloud": 1})
+	assert_float(tempo.share(0, cloud)).is_equal(BurstTempo.FLAT)
+	tempo.burst(0, cloud, false)
+	assert_float(tempo.share(1, cloud)).is_equal(BurstTempo.FLAT)
+	tempo.burst(20, cloud, false)
+	assert_float(tempo.share(19 + cloud.breath_ticks, cloud)).is_equal(BurstTempo.BREATH)
+	assert_float(tempo.share(20 + cloud.breath_ticks, cloud)).is_equal(BurstTempo.FLAT)
+	var mortar: RunParams = MutationRules.params({"mortar": 1})
+	var gun: BurstTempo = BurstTempo.new()
+	gun.burst(10, mortar, false)
+	gun.landed(20, false)
+	assert_bool(gun.is_tired(21)).is_true()
+	assert_float(gun.share(21, mortar)).is_equal(BurstTempo.TIRED)
+	gun.landed(30, true)
+	assert_float(gun.share(31, mortar)).is_equal(BurstTempo.STRUCK)
+	assert_bool(gun.is_quick(31)).is_true()
+	# A burst that hit something itself is never a miss.
+	var paid: BurstTempo = BurstTempo.new()
+	paid.burst(10, mortar, true)
+	paid.landed(20, false)
+	assert_float(paid.share(21, mortar)).is_equal(1.0)
 
 
 func test_the_hoarder_pays_a_player_who_bursts() -> void:
@@ -101,7 +144,12 @@ func test_a_glutton_only_surges_on_food_it_was_pulled_to() -> void:
 		assert_bool(rushed).is_equal(pulls)
 
 
+## Whoever never pulls has no use for the runner that a grown colony starts with, so these hands
+## wear the cushion under the side that is asked about.
 func _score(
 	side: String, hand: BotPlayer.Style, dish: int, seeds: int = SEEDS
 ) -> PackedFloat32Array:
-	return LateRun.average(dish, {side: 1}, hand, seeds)
+	var wish: Dictionary[String, int] = {side: 1}
+	if hand in [BotPlayer.Style.CUTTER, BotPlayer.Style.BURSTER] and side not in GROWTH:
+		wish["cushion"] = 1
+	return LateRun.average(dish, wish, hand, seeds)

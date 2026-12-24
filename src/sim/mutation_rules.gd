@@ -197,40 +197,49 @@ static func _late_params(p: RunParams, levels: Dictionary[String, int]) -> void:
 static func _fork_params(p: RunParams, levels: Dictionary[String, int]) -> void:
 	if level_of(levels, "runner") > 0:
 		p.look_edge = 1.0
-		p.tip_speed *= 1.9
-		p.tip_life *= 1.5
+		p.tip_speed *= 1.6
+		p.steer_boost *= 1.45
+		p.tip_life *= 1.35
 		p.max_tips = roundi(float(p.max_tips) * 1.4)
 		p.pull_top = 1.0
-		p.spread_per_thousand *= 0.7
-		p.steer_spread *= 1.8
-		p.hands_off = 0.8
+		p.rule_trail = true
+		p.spread_per_thousand *= 0.5
+		p.steer_spread *= 2.8
+		p.hands_off = 1.05
 	elif level_of(levels, "cushion") > 0:
 		p.look_edge = -1.0
 		p.spread_per_thousand *= 1.55
 		p.spread_cap *= 1.15
-		p.hands_off = 1.8
+		p.hands_off = 2.3
+		p.steer_spread *= 0.6
 		p.calm_rate *= 2.4
 		p.pull_top = 0.35
+		p.heal_time = 0.45
 		p.tip_speed *= 0.7
-		p.max_tips = roundi(float(p.max_tips) * 0.35)
+		p.max_tips = roundi(float(p.max_tips) * 0.33)
 	if level_of(levels, "hoarder") > 0:
 		p.nutrient_mult *= 1.5
 		p.nutrient_sprouts = 0
 		p.rule_store = true
 	elif level_of(levels, "glutton") > 0:
 		p.nutrient_mult *= 0.6
-		p.food_surge = 130.0
+		p.food_surge = 240.0
 	if level_of(levels, "mortar") > 0:
 		p.rule_mortar = true
-		p.burst_cooldown = roundi(float(p.burst_cooldown) * 4.0)
-		p.hit_reload = 0.35
+		p.burst_cooldown = roundi(float(p.burst_cooldown) * 8.0)
+		p.stand_reload = 0.55
+		p.burst_reach = 0.65
+		p.hit_reload = 0.2
 		p.burst_wake = 1.0
 	elif level_of(levels, "cloud") > 0:
-		p.burst_spores = roundi(float(p.burst_spores) * 1.6)
+		p.burst_spores = roundi(float(p.burst_spores) * 2.0)
 		p.burst_reach = 0.7
+		p.pull_top *= 0.6
 		p.burst_cooldown = roundi(float(p.burst_cooldown) * 0.35)
 		p.burst_wake = 1.0
-		p.spore_patch = 2.5
+		p.spore_patch = 3.0
+		p.breath_ticks = 30
+		p.burst_keep = 1.0 - (1.0 - p.burst_keep) * 0.55
 	if level_of(levels, "parasite") > 0:
 		p.look_skin = -1.0
 		p.attack_power *= 2.2
@@ -257,12 +266,12 @@ static func _fork_params(p: RunParams, levels: Dictionary[String, int]) -> void:
 		p.steer_turn *= 1.4
 		p.steer_spread *= 1.35
 		p.pull_top = 1.0
-		p.surge_length = 0.3
+		p.surge_length = 0.15
 	elif level_of(levels, "reaper") > 0:
 		p.steer_cost *= 1.8
-		p.steer_spread *= 0.5
+		p.steer_spread *= 0.35
 		p.blade = 2.4
 		p.prune_energy *= 2.0
 		p.surge_length = 2.8
 		p.surge_wakes = true
-		p.pull_top = minf(p.pull_top, 0.4)
+		p.pull_top = minf(p.pull_top, 0.3)

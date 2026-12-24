@@ -49,3 +49,8 @@ func name_key() -> String:
 
 func description_key() -> String:
 	return "MUT_%s_DESC" % id.to_upper()
+
+
+## Which way of playing a side of a fork is made for.
+func made_for_key() -> String:
+	return "MUT_%s_FOR" % id.to_upper()

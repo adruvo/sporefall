@@ -29,6 +29,7 @@ var _title: Label
 var _badge: PanelContainer
 var _badge_text: Label
 var _description: Label
+var _made_for: Label
 var _picture: MutationMovie
 var _hints: HintBar
 var _level: Label
@@ -393,6 +394,8 @@ func _build_detail() -> void:
 	_description = _label(column, &"Label")
 	_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_description.custom_minimum_size = Vector2(_detail_width - 100.0, 116.0)
+	_made_for = _label(column, &"Label")
+	_made_for.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_level = _label(column, &"DimLabel")
 	_effect = _label(column, &"ValueLabel")
 	_cost = _label(column, &"AccentLabel")
@@ -504,11 +507,14 @@ func _show_detail() -> void:
 	_picture.page = _page
 	_picture.sealed = _is_sealed()
 	_buy.visible = true
+	_made_for.visible = false
 	if _is_sealed():
 		_show_sealed()
 		return
 	_badge.visible = false
+	_made_for.visible = def.is_fork()
 	_effect.text = ""
+	_effect.visible = not def.is_fork()
 	_cost.text = ""
 	_title.text = tr(def.name_key())
 	_description.text = tr(def.description_key())
@@ -567,6 +573,8 @@ func _is_sealed() -> bool:
 func _show_fork(def: MutationDef, node: MutationNode, color: Color) -> void:
 	var other: MutationDef = MutationDefs.by_id(def.other_side)
 	_level.text = tr("WEB_FORK_OTHER").format({"name": tr(other.name_key())})
+	_made_for.text = tr(def.made_for_key())
+	_made_for.add_theme_color_override("font_color", color.lightened(0.3))
 	if node.level > 0:
 		_cost.text = tr("WEB_FORK_ACTIVE")
 		_cost.add_theme_color_override("font_color", color)

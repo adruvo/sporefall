@@ -284,25 +284,35 @@ FX_CURED,Stopped!,Zastavený!
 FX_LINE,Power cut!,Bez prúdu!
 FX_SHATTER,Shattered,Rozbitý
 MUT_RUNNER_NAME,Runner,Bežec
-MUT_RUNNER_DESC,"Tips run almost twice as fast, and there are more of them. The mat is wide awake while you pull and slows down when you let go.","Hroty bežia skoro dvakrát rýchlejšie a je ich viac. Kým ťaháš, porast rastie naplno. Keď pustíš, spomalí."
+MUT_RUNNER_DESC,"Pulled tips run more than twice as fast, through cold, current, lamplight and scabs alike. Let go and the mat slows to half its pace.","Ťahané hroty bežia viac než dvakrát rýchlejšie, aj cez zimu, prúd, lampu a chrasty. Keď pustíš, porast spomalí na polovicu."
+MUT_RUNNER_FOR,"For you if you never let go of the pull","Pre teba, ak ťah nikdy nepustíš"
 MUT_CUSHION_NAME,Cushion,Vankúš
-MUT_CUSHION_DESC,"Hands off: while you do not pull, the mat thickens much faster in round tufts and hardly falls asleep. Pulling hardly wakes it, and less than half the tips are left.","Ruky preč: kým neťaháš, porast hustne oveľa rýchlejšie v okrúhlych trsoch a skoro nezaspí. Ťah ho sotva zobudí a hrotov ostane menej než polovica."
+MUT_CUSHION_DESC,"Hands off: while you do not pull, the mat thickens much faster and wounds close in half the time. Pulling hardly wakes it, and a third of the tips are left.","Ruky preč: kým neťaháš, porast hustne oveľa rýchlejšie a rany sa zacelia za polovicu času. Ťah ho sotva zobudí a ostane tretina hrotov."
+MUT_CUSHION_FOR,"For you if you let it grow and only cut","Pre teba, ak necháš rásť a iba strihneš"
 MUT_HOARDER_NAME,Hoarder,Škrečok
 MUT_HOARDER_DESC,"Food pays half again as much and stays in the mat as honey. A burst beside it opens it: more biomass and more spores. Nothing sprouts from food.","Potrava dá o polovicu viac a ostane v poraste ako med. Rozprsknutie vedľa neho ho otvorí: viac biomasy a viac výtrusov. Z potravy nič nevyrazí."
+MUT_HOARDER_FOR,"For you if you burst all the time","Pre teba, ak stále rozprskávaš"
 MUT_GLUTTON_NAME,Glutton,Pažravec
 MUT_GLUTTON_DESC,"Every bite you pull the colony to starts a long surge. Food pays not much more than half, and without pulling there is no surge.","Každé sústo, ku ktorému porast ťaháš, spustí dlhý príval. Potrava dá len o niečo viac než polovicu a bez ťahania príval nie je."
+MUT_GLUTTON_FOR,"For you if you steer from bite to bite","Pre teba, ak ťaháš od sústa k sústu"
 MUT_MORTAR_NAME,Mortar,Mažiar
-MUT_MORTAR_DESC,"A burst is rare, but it wakes the whole mat and throws one heavy spore at the worst thing in reach. It breaks discs, ice and rivals. A burst that hits something reloads quickly.","Rozprsknutie je vzácne, ale zobudí celý porast a vystrelí jeden ťažký výtrus na najhoršiu vec v dosahu. Rozbije disky, ľad aj súperov. Keď niečo zasiahneš, nabije sa rýchlo."
+MUT_MORTAR_DESC,"A burst is rare and throws one heavy spore at the worst thing close by. A hit reloads it quickly and sets the whole mat growing. A miss tires the mat.","Vzácne rozprsknutie: jeden ťažký výtrus letí na najhoršiu vec nablízku. Zásah ho hneď nabije a rozbehne porast, minutie porast unaví."
+MUT_MORTAR_FOR,"For you if you wait and aim","Pre teba, ak počkáš a mieriš"
 MUT_CLOUD_NAME,Cloud,Oblak
-MUT_CLOUD_DESC,"Half again as many spores, ready almost three times as often. Keep bursting and the mat never dozes off. They fly less far and land as small patches.","O polovicu viac výtrusov, nabité skoro trikrát častejšie. Kým rozprskávaš, porast nikdy nezaspí. Doletia menej ďaleko a dopadnú ako malé trsy."
+MUT_CLOUD_DESC,"Twice the spores, ready almost three times as often. Keep the rhythm and the mat grows faster, pause and it slows. They land close, as small patches.","Dvakrát viac výtrusov, nabité skoro trikrát častejšie. Kým držíš rytmus, porast rastie rýchlejšie, v prestávke spomalí. Dopadnú blízko ako malé trsy."
+MUT_CLOUD_FOR,"For you if you tap without a pause","Pre teba, ak ťukáš bez prestávky"
 MUT_PARASITE_NAME,Parasite,Parazit
 MUT_PARASITE_DESC,Thorns: you eat rivals more than twice as fast. Each one you dissolve and each blow you answer in the last stand starts a surge. They bite twice as hard.,Tŕne: súperov žerieš viac než dvakrát rýchlejšie. Každý rozpustený súper a každý odvrátený úder na konci spustí príval. Hryzú dvakrát silnejšie.
+MUT_PARASITE_FOR,"For you if you answer every blow","Pre teba, ak odvrátiš každý úder"
 MUT_FORTRESS_NAME,Fortress,Pevnosť
 MUT_FORTRESS_DESC,"Armor plates: bites, swimmers, ice, virus and flashes hardly get through, and the ring closes even with some ground lost. You eat rivals slower.","Pancier: uhryznutia, baktérie, ľad, vírus ani záblesky skoro neprejdú a kruh sa zatvára aj s menším porastom. Súperov žerieš pomalšie."
+MUT_FORTRESS_FOR,"For you if you would rather sit it out","Pre teba, ak to radšej prečkáš"
 MUT_SHEPHERD_NAME,Shepherd,Pastier
 MUT_SHEPHERD_DESC,"Pulling costs less than half, reaches the whole dish and turns tips harder. Surges are much shorter.","Ťahanie stojí menej než polovicu, dosiahne po celej miske a hroty stáča prudšie. Prívaly sú oveľa kratšie."
+MUT_SHEPHERD_FOR,"For you if you steer the whole dish","Pre teba, ak riadiš celú misku"
 MUT_REAPER_NAME,Reaper,Žnec
 MUT_REAPER_DESC,"The blade is more than twice as wide, a cut gives back twice the energy and surges last longer. Pulling is costly and weak.","Čepeľ je viac než dvakrát širšia, rez vráti dvojnásobok energie a prívaly trvajú dlhšie. Ťahanie je drahé a slabé."
+MUT_REAPER_FOR,"For you if the blade is your tool","Pre teba, ak je tvoj nástroj čepeľ"
 MUT_ANTIFREEZE_NAME,Antifreeze,Nemrznúca šťava
 MUT_ANTIFREEZE_DESC,The cold slows growth less.,Zima spomaľuje rast menej.
 MUT_EMBER_NAME,Ember,Uhlík
