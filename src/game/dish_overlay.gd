@@ -376,11 +376,13 @@ func _draw_crystal(at: Vector2, radius: float, color: Color) -> void:
 
 
 ## What a hoarder saves: sealed cells of honey in the mat, waiting for a burst. Flat and dark,
-## so they are never taken for food.
+## so they are never taken for food. On a full dish only those close to the pointer stay clear.
 func _draw_stores(sim: DishSim, cell: float) -> void:
-	var color: Color = Palette.nutrient()
+	var calm: float = 0.62 * view.settled()
 	var half: Vector2 = Vector2(cell, cell) * 2.4
 	for spot: Vector2 in sim.stores.spots:
+		var far: float = smoothstep(14.0, 30.0, spot.distance_to(pointer_grid))
+		var color: Color = Color(Palette.nutrient(), 1.0 - calm * far)
 		draw_texture_rect(_comb, Rect2(view.grid_to_local(spot) - half, half * 2.0), false, color)
 
 

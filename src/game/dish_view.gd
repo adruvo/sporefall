@@ -15,6 +15,11 @@ const MAX_RIPPLES: int = 4
 const RIPPLE_SECONDS: float = 0.7
 ## How far the ring of the strongest blow gets, in dish radii.
 const RIPPLE_REACH: float = 1.1
+## Coverage from which finished growth steps back, and at which it has done so.
+const SETTLE_FROM: float = 0.35
+const SETTLE_AT: float = 0.8
+## More ticks than this between two frames are no play.
+const SKIPPED_TICKS: int = 25
 ## How fast the drawn current turns for one cell per tick of the real one.
 const SWIRL_SPEED: float = 1.3
 
@@ -52,6 +57,9 @@ var _swirl: float = 0.0
 var _lamp: float = 0.0
 var _cold: float = 0.0
 var _stand: float = 0.0
+var _settle: float = 0.0
+var _ordered_tick: int = 0
+var _pools: ThreatPools = ThreatPools.new()
 var _drawn_tick: int = -1
 var _drawn_shake: Vector2 = Vector2.ZERO
 var _since: float = 0.0
@@ -106,6 +114,9 @@ func set_sim(value: DishSim) -> void:
 	crack = 0.0
 	ticks_after = 0
 	_surge = 0.0
+	_settle = 0.0
+	_ordered_tick = 0
+	_pools.reset()
 	_ripple_age.fill(RIPPLE_SECONDS)
 	if overlay != null:
 		overlay.reset()
@@ -127,7 +138,8 @@ func _process(delta: float) -> void:
 		_drawn_shake = shake_offset
 	_upload(false)
 	_surface.position = _quad_rect().position + shake_offset
-	var surging: bool = sim.pruner.is_surging() and sim.phase == DishSim.Phase.RUNNING
+	var surging: bool = sim.pruner.is_surging() or sim.tempo.is_quick(sim.ticks)
+	surging = surging and sim.phase == DishSim.Phase.RUNNING
 	# The light of the whole mat turns up and down slowly, never at a stroke.
 	_surge = move_toward(_surge, 1.0 if surging else 0.0, delta * (0.8 if surging else 0.45))
 	if not Juice.reduced_motion:
@@ -135,7 +147,9 @@ func _process(delta: float) -> void:
 	_material.set_shader_parameter("time", _time)
 	_material.set_shader_parameter("pulse_phase", _pulse)
 	_material.set_shader_parameter("surge", _surge)
-	var asleep: bool = sim.drive.is_held_back and sim.phase == DishSim.Phase.RUNNING
+	# A mat that a missed shot has tired looks as dull as one that dozes.
+	var asleep: bool = sim.drive.is_held_back or sim.tempo.is_tired(sim.ticks)
+	asleep = asleep and sim.phase == DishSim.Phase.RUNNING
 	_awake = move_toward(_awake, 0.0 if asleep else 1.0, delta * (0.6 if asleep else 1.2))
 	_material.set_shader_parameter("awake", _awake)
 	@warning_ignore("integer_division")
@@ -148,6 +162,30 @@ func _process(delta: float) -> void:
 	_material.set_shader_parameter("crack", crack)
 	_update_hazards(delta)
 	_update_ripples(delta)
+	_update_order(delta)
+
+
+## 0 to 1, how far the finished growth has stepped back.
+func settled() -> float:
+	return _settle
+
+
+## The order of the eye on a full dish: the threat, the open edge, the heart of the colony, and
+## last the growth that is done.
+func _update_order(delta: float) -> void:
+	# A picture of a later moment (gallery, bench) is not faded into.
+	if sim.ticks - _ordered_tick > SKIPPED_TICKS:
+		delta = 10.0
+	_ordered_tick = sim.ticks
+	var running: bool = sim.phase == DishSim.Phase.RUNNING
+	var share: float = smoothstep(SETTLE_FROM, SETTLE_AT, sim.grid.coverage())
+	_settle = move_toward(_settle, share if running else _settle, delta * 0.8)
+	_material.set_shader_parameter("settle", _settle)
+	var pools: PackedVector4Array = _pools.update(sim, delta)
+	_material.set_shader_parameter("pool_count", pools.size())
+	if not pools.is_empty():
+		pools.resize(ThreatPools.MOST)
+		_material.set_shader_parameter("pools", pools)
 
 
 ## Something hit the colony here. power is 0 to 1. A weak blow does not push out a strong one.

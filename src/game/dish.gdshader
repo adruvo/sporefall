@@ -39,6 +39,13 @@ uniform float takeover = 0.0;
 uniform vec4 ripples[4];
 // The last stand: gold burns in the veins, more and more.
 uniform float stand = 0.0;
+// How finished the dish is. Growth that is old and has no open ground near it steps back then:
+// one quiet tone, so that the front, the threats and the heart of the colony lead.
+uniform float settle = 0.0;
+// Where danger is: x, y and radius (-1..1 of the dish) and how strong. The mat pulls its light
+// away from there (ThreatPools).
+uniform vec4 pools[12];
+uniform int pool_count = 0;
 // The sides of the forks. Edge: 1 ragged net, -1 plump cushion. Skin: 1 plates, -1 thorns.
 uniform float look_edge = 0.0;
 uniform float look_skin = 0.0;
@@ -293,11 +300,18 @@ void fragment() {
 	vec3 myc = mix(mature, col_myc * 0.85, young);
 	myc = mix(myc, mix(col_hot, col_myc, 0.25), fresh * 0.75);
 	float marked = clamp(symbiont, 0.0, 1.0);
-	myc = mix(myc, col_symbiont * 0.6, marked * 0.6 * (1.0 - virus));
+	myc = mix(myc, col_symbiont * 0.6, marked * 0.6 * (1.0 - virus) * (1.0 - 0.8 * settle));
 	// Growth in the cold is stiff and pale.
 	float chill = step(0.001, cold) * (1.0 - warmth) * (1.0 - takeover);
 	myc = mix(myc, vec3(dot(myc, vec3(0.3, 0.5, 0.2))) * vec3(0.7, 0.9, 1.15), chill * 0.45);
 	myc *= mix(0.6 + 0.62 * fiber, 1.0, max(fresh * 0.6, plump * 0.7));
+	// Growth that is done: old and closed all around. Trunks close to the first spore keep more.
+	float closed = smoothstep(0.7, 0.97, halo.r + halo.g * 0.5);
+	float calm = settle * closed * (1.0 - smoothstep(0.45, 0.85, young)) * (1.0 - takeover);
+	float heart = exp(-depth * depth * 60.0);
+	vec3 quiet = mix(col_deep, col_myc * 0.3, 0.3 + 0.14 * band) * 0.94;
+	myc = mix(myc, quiet * (0.86 + 0.28 * fiber), calm * 0.9);
+	fiber = mix(fiber, 0.5, calm * 0.6);
 	// A cushion stands in round tufts, a net lets the gel show through.
 	float tuft = smoothstep(0.3, 0.72, noise_c);
 	myc *= 1.0 + plump * (0.75 * tuft - 0.22);
@@ -314,7 +328,7 @@ void fragment() {
 	float height = a.r * 0.5 + vein * 1.1;
 	vec2 slope = vec2(ax.r * 0.5 + bx.a * 1.1, ay.r * 0.5 + by.a * 1.1) - height;
 	float light = dot(slope, vec2(0.6, 0.8));
-	myc *= clamp(1.0 + light * (2.2 + 1.6 * plump), 0.35, 1.9);
+	myc *= clamp(1.0 + light * (2.2 + 1.6 * plump) * (1.0 - 0.55 * calm), 0.35, 1.9);
 
 	// Veins: twigs are thin and dim, trunks wide and bright. Pulses run out along them.
 	float twig = smoothstep(0.1, 0.34, vein);
@@ -324,14 +338,19 @@ void fragment() {
 	float pulse = wave * wave;
 	vec3 vein_col = mix(col_myc, col_hot, 0.18 + 0.5 * trunk);
 	vein_col = mix(vein_col, col_rival, thorny * 0.5 * (1.0 - trunk));
-	vein_col = mix(vein_col, col_sap * 1.15, stand * 0.75);
+	vein_col = mix(vein_col, col_sap * 1.15, stand * 0.75 * (1.0 - 0.7 * calm));
+	vein_col = mix(vein_col, col_myc * 0.8, calm * 0.92 * (1.0 - heart));
 	float vein_light = (twig * 0.3 + trunk * 0.55) * (1.0 + 0.4 * ragged - 0.35 * plump);
 	vein_light *= 0.86 + 0.3 * pulse * (0.35 + trunk);
+	// Twigs sink into the mat, trunks stay as its bones, the heart keeps its light.
+	vein_light *= 1.0 - calm * (1.0 - 0.75 * heart) * mix(0.84, 0.62, trunk);
 	myc = myc * (1.0 - 0.6 * trunk) + vein_col * vein_light;
-	myc += col_myc * vein_glow * (0.3 + 0.12 * pulse);
+	float lit_veins = 1.0 - 0.86 * calm * (1.0 - 0.8 * heart);
+	myc += col_myc * vein_glow * (0.3 + 0.12 * pulse) * lit_veins;
 	// A surge is golden sap that races through the trunks.
-	myc += col_sap * surge * (trunk * (0.5 + 0.25 * pulse) + vein_glow * 0.18);
-	myc += col_sap * stand * (trunk * (0.34 + 0.2 * pulse) + twig * 0.06 + vein_glow * 0.14);
+	myc += col_sap * surge * (trunk * (0.5 + 0.25 * pulse) + vein_glow * 0.18) * lit_veins;
+	float gold = trunk * (0.34 + 0.2 * pulse) + twig * 0.06 + vein_glow * 0.14;
+	myc += col_sap * stand * gold * lit_veins * lit_veins;
 	// A blow far away or close by: the picture stands still, the colony carries it.
 	for (int i = 0; i < 4; i++) {
 		if (ripples[i].w > 0.0) {
@@ -349,6 +368,16 @@ void fragment() {
 	// A sleeping mat loses its light and its color.
 	float dull = (1.0 - awake) * (1.0 - takeover);
 	myc = mix(myc, vec3(dot(myc, vec3(0.3, 0.5, 0.2))), dull * 0.45) * (1.0 - 0.38 * dull);
+	// The mat pulls its light away from what threatens it.
+	float danger = smoothstep(0.0, 0.42, halo.g);
+	for (int i = 0; i < pool_count; i++) {
+		float away_from = length(p - pools[i].xy);
+		float inside_pool = smoothstep(pools[i].z * 2.1, pools[i].z * 0.9, away_from);
+		danger = max(danger, inside_pool * pools[i].w);
+	}
+	danger *= 1.0 - takeover;
+	float grey = dot(myc, vec3(0.3, 0.5, 0.2));
+	myc = mix(myc, mix(vec3(grey), col_deep, 0.5) * 0.42, danger * (0.45 + 0.4 * settle));
 	col = mix(col, myc, body);
 
 	// A bright living rim where the colony is still growing.
@@ -356,6 +385,8 @@ void fragment() {
 	vec3 rim_glow = mix(col_myc, col_rival, thorny * 0.75);
 	rim_glow = mix(rim_glow, col_rim, plated * 0.7);
 	col += rim_glow * rim_line * (0.1 + 0.55 * young) * (1.0 - 0.35 * ragged) + rim_glow * rim_line * 0.22 * (plated + thorny);
+	// Late in a run the open edge is where the work is: it leads.
+	col += mix(rim_glow, col_hot, 0.35) * rim_line * settle * 0.55 * (1.0 - takeover);
 
 	// Scars: dry amber craters where nutrients were eaten.
 	float scar_rim = smoothstep(0.5, 0.75, a.a);
@@ -381,10 +412,19 @@ void fragment() {
 	float rival = smoothstep(0.24 + wobble, 0.5 + wobble, a.g);
 	float rival_core = smoothstep(0.6, 1.0, a.g);
 	float wet = dot(vec2(ax.g, ay.g) - a.g, vec2(0.6, 0.8));
-	vec3 rival_col = col_rival * (0.4 + 0.4 * rival_core + 0.4 * noise_b);
+	// A dark slick with folds, like a real colony of bacteria: the edge and the folds carry the
+	// color, wet light runs along them.
+	vec2 fold_at = guv * 6.5 + (vec2(noise_a.g, noise_b) - 0.5) * 0.5;
+	float fold_a = texture(noise_tex, fold_at).r;
+	float fold_b = texture(noise_tex, fold_at + vec2(0.012, 0.016)).r;
+	float fold = 1.0 - smoothstep(0.0, 0.2, abs(fold_a - 0.5));
+	float gloss = clamp((fold_a - fold_b) * 5.0, 0.0, 1.0);
+	vec3 rival_col = col_rival * (0.24 + 0.16 * noise_b + 0.5 * fold * (0.4 + 0.6 * rival_core));
 	rival_col *= clamp(1.0 + wet * 2.4, 0.4, 2.0);
+	rival_col += (col_rival * 0.5 + 0.5) * gloss * 0.3 * rival_core;
 	col = mix(col, rival_col, rival);
-	col += col_rival * rival * (1.0 - rival_core) * 0.25;
+	// Its edge is lit, the more the calmer the mat around it is.
+	col += col_rival * rival * (1.0 - rival_core) * (0.5 + 0.35 * settle);
 
 	// The borders of the beam burn through everything: the lamp is the danger here.
 	col = mix(col, col_lamp, beam * 0.3 * (1.0 - takeover));
